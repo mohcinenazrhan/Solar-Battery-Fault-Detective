@@ -1,7 +1,7 @@
 package com.solarfaultdetective.game.app
 
 /** App destinations. [Play] is the mission or, once solved, its debrief; the engine phase decides which. */
-enum class Route { Home, Play, Casebook, Settings, About, Privacy, Guide }
+enum class Route { Home, Play, Casebook, Settings, About, Privacy, Guide, Profile }
 
 /**
  * A tiny back stack that round-trips through one saveable String, so the current screen and its Back destination survive

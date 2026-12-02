@@ -101,16 +101,16 @@ internal fun BrandHeader(onOpenGuide: () -> Unit, onOpenSettings: () -> Unit) {
 
 /** Real progress only: solved callouts out of the playable callouts, and the best score earned (a dash until one exists). */
 @Composable
-internal fun FieldRecordCard(cases: List<CaseDef>, states: Map<String, MissionState>) {
+internal fun FieldRecordCard(cases: List<CaseDef>, states: Map<String, MissionState>, onOpenProfile: (() -> Unit)? = null) {
     val solved = cases.count { isSolved(states.getValue(it.id)) }
     val total = cases.size
     val best = cases.maxOfOrNull { states.getValue(it.id).bestScore } ?: 0
     val summary = "$solved of $total callouts solved"
     Row(
-        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(horizontal = 12.dp, vertical = 10.dp)
-            .clearAndSetSemantics {
-                contentDescription = "Field record. $summary. " + if (best > 0) "Best score $best out of 100." else "No best score yet."
-            },
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
+            .then(if (onOpenProfile != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open profile", onClick = onOpenProfile) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtImage("home_field_record", Modifier.size(40.dp))
@@ -141,6 +141,10 @@ internal fun FieldRecordCard(cases: List<CaseDef>, states: Map<String, MissionSt
                     Text("No score yet", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2)
                 }
             }
+        }
+        if (onOpenProfile != null) {
+            Spacer(Modifier.width(6.dp))
+            SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
         }
     }
 }

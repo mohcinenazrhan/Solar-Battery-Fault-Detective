@@ -30,6 +30,7 @@ import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.SolarTheme
 import com.solarfaultdetective.game.feature.home.CasebookScreen
 import com.solarfaultdetective.game.feature.home.HomeScreen
+import com.solarfaultdetective.game.feature.home.ProfileScreen
 import com.solarfaultdetective.game.feature.home.HowToPlayScreen
 import com.solarfaultdetective.game.feature.mission.MissionScreen
 import com.solarfaultdetective.game.feature.results.DebriefScreen
@@ -159,6 +160,7 @@ class MainActivity : ComponentActivity() {
                                             stackRaw = NavStack.encode(listOf(Route.Home, Route.Play))
                                         },
                                         onOpenCasebook = { navigate(Route.Casebook) },
+                                        onOpenProfile = { navigate(Route.Profile) },
                                         onOpenGuide = { navigate(Route.Guide) },
                                         onOpenSettings = { navigate(Route.Settings) },
                                     )
@@ -167,6 +169,7 @@ class MainActivity : ComponentActivity() {
                                         if (s.phase == Phase.DEBRIEF) DebriefScreen(case, s, { dispatch(Intent.Replay) }, { goHome() })
                                         else MissionScreen(case, s, dispatch, onExitToHome = { goHome() })
                                     }
+                                    Route.Profile -> ProfileScreen(host.cases, host.states, rememberScrollState(), ::back)
                                     Route.Casebook -> CasebookScreen(
                                         host.cases, host.states, case.id, rememberScrollState(),
                                         onOpenCase = { id -> host.select(id); player.cue(Cue.Click); goHome() },

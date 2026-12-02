@@ -31,7 +31,7 @@ import com.solarfaultdetective.game.designsystem.SimulationNote
 fun HomeScreen(
     cases: List<CaseDef>, states: Map<String, MissionState>, activeId: String,
     onSelect: (String) -> Unit, onStart: () -> Unit,
-    onOpenCasebook: () -> Unit, onOpenGuide: () -> Unit, onOpenSettings: () -> Unit,
+    onOpenCasebook: () -> Unit, onOpenProfile: () -> Unit, onOpenGuide: () -> Unit, onOpenSettings: () -> Unit,
 ) {
     val case = cases.first { it.id == activeId }
     val state = states.getValue(activeId)
@@ -50,7 +50,7 @@ fun HomeScreen(
             val callouts = cases.filter { caseNumber(it.id) == 3 }
             if (caseNumber(case.id) == 3 && callouts.size > 1) CalloutPicker(callouts, states, activeId, onSelect)
         }
-        FieldRecordCard(cases, states)
+        FieldRecordCard(cases, states, onOpenProfile)
         CasebookCard(chapters, onOpenCasebook)
         ToolsCard(case.tools) { toolsOpen = true }
         HowToPlayRow(onOpenGuide)
