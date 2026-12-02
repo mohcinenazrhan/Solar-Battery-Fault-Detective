@@ -1,6 +1,8 @@
 package com.solarfaultdetective.game.feature.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -62,26 +66,34 @@ fun HowToPlayScreen(firstRun: Boolean, scroll: ScrollState, onBack: () -> Unit, 
         },
     ) {
         Text(stringResource(R.string.guide_intro), color = Palette.Text, fontSize = 15.sp, lineHeight = 22.sp)
+        val thumbnailWidth = if (LocalDensity.current.fontScale >= 1.3f) 72.dp else 104.dp
         steps.forEachIndexed { i, (title, body) ->
-            Column(
-                Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            val thumbnail = when (i) {
+                0 -> R.drawable.guide_inspect
+                1 -> R.drawable.guide_evidence
+                2 -> R.drawable.ui_notebook
+                else -> R.drawable.guide_verify
+            }
+            Row(
+                Modifier.fillMaxWidth().panel(Radius.Large).padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    NumberBadge(i + 1)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(title), color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                        Text(stringResource(body), color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+                Image(
+                    painterResource(thumbnail), null,
+                    Modifier.size(width = thumbnailWidth, height = 72.dp)
+                        .clip(RoundedCornerShape(Radius.Small)).background(Palette.AppBackground),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NumberBadge(i + 1)
+                        Text(stringResource(title), color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
                     }
-                    if (i == 2) Image(painterResource(R.drawable.ui_notebook), null, Modifier.size(36.dp))
+                    Text(stringResource(body), color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
                 }
-                val screenshot = when (i) {
-                    0 -> R.drawable.guide_inspect
-                    1 -> R.drawable.guide_evidence
-                    3 -> R.drawable.guide_verify
-                    else -> null
-                }
-                if (screenshot != null) Image(painterResource(screenshot), null, Modifier.fillMaxWidth())
             }
         }
         Column(
