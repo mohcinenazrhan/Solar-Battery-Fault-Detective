@@ -231,6 +231,12 @@ data class MissionState(
     val incompleteAttempts: List<String> = emptyList(),
     /** Set by migration for v1 saves that already passed the old evidence gate, so score is not reduced. */
     val evidenceCredit: Boolean = false,
+    /** Hint ladder: what the current hint is about (a clue id, or "DIAGNOSE"), how far it has escalated (1-3), and its text. */
+    val hintTarget: String = "",
+    val hintLevel: Int = 0,
+    val hintText: String = "",
+    /** Hint steps revealed in this run; each costs one efficiency point (at most five in total). */
+    val hintsUsed: Int = 0,
 )
 
 sealed interface Intent {
@@ -241,6 +247,8 @@ sealed interface Intent {
     data class Repair(val optionId: String) : Intent
     /** Observation cases only: accept the case's confirmation/context action after the correct diagnosis. */
     data object ConfirmResolution : Intent
+    /** Inspection only: reveal the next step of the hint ladder (nudge, then direction, then explanation). */
+    data object RequestHint : Intent
     data class ToggleCheck(val checkId: String) : Intent
     data object RunVerification : Intent
     data object Replay : Intent

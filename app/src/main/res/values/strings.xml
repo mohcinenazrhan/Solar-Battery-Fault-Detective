@@ -100,7 +100,7 @@
     <string name="privacy_title">Privacy</string>
     <string name="privacy_lead">Everything stays on this device.</string>
     <string name="privacy_stored_title">What is stored</string>
-    <string name="privacy_stored_body">Your case progress (scores, notebook readings and the step you reached in each callout) is saved in a private file in the app\'s own storage. Your settings, whether you have seen the first-time guide, and whether the in-case guide is on for each callout are kept in private app preferences. Other apps cannot read these files.</string>
+    <string name="privacy_stored_body">Your case progress (scores, notebook readings, hints used and the step you reached in each callout) is saved in a private file in the app\'s own storage. Your settings, whether you have seen the first-time guide, and whether the in-case guide is on for each callout are kept in private app preferences. Other apps cannot read these files.</string>
     <string name="privacy_never_title">What the app does not do</string>
     <string name="privacy_never_body">There is no account or sign-in, no ads, no analytics or tracking and no purchases. The app does not ask for your name, email, location, contacts, photos or microphone. It declares no internet permission, so it cannot send data over the network, and it has no outbound links.</string>
     <string name="privacy_system_title">Device settings it reads</string>

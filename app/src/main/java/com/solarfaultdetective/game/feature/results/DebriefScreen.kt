@@ -59,6 +59,7 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
                 wrong = state.wrongGuesses.size + state.wrongRepairs.size,
                 repeats = state.duplicateTaps,
                 incomplete = state.incompleteAttempts.size,
+                hints = state.hintsUsed,
             )
             SimulationNote(case.disclaimer, Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
         }
@@ -141,7 +142,7 @@ private fun Modifier.sheenPanel(): Modifier {
 }
 
 @Composable
-private fun Breakdown(sc: Engine.Score, safetyLabel: String, wrong: Int, repeats: Int, incomplete: Int) {
+private fun Breakdown(sc: Engine.Score, safetyLabel: String, wrong: Int, repeats: Int, incomplete: Int, hints: Int) {
     Column(Modifier.fillMaxWidth().sheenPanel().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("SCORE BREAKDOWN", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         ScoreRow("Diagnosis", sc.diagnosis, 35)
@@ -153,6 +154,7 @@ private fun Breakdown(sc: Engine.Score, safetyLabel: String, wrong: Int, repeats
         Stat("Wrong picks", wrong, Modifier.fillMaxWidth())
         Stat("Repeated inspections", repeats, Modifier.fillMaxWidth())
         Stat("Incomplete verifications", incomplete, Modifier.fillMaxWidth())
+        Stat("Hints used", hints, Modifier.fillMaxWidth())
     }
 }
 

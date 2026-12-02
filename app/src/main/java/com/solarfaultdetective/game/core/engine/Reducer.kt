@@ -22,7 +22,7 @@ object Engine {
     fun scoreBreakdown(case: CaseDef, s: MissionState): Score {
         val found = case.requiredClues.count { it in cluesFound(case, s) }
         val passed = s.verification?.passed == true
-        val slips = s.wrongGuesses.size + s.duplicateTaps + s.wrongRepairs.size + s.incompleteAttempts.size
+        val slips = s.wrongGuesses.size + s.duplicateTaps + s.wrongRepairs.size + s.incompleteAttempts.size + s.hintsUsed
         return Score(
             diagnosis = if (s.phase >= Phase.DIAGNOSED) 35 else 0,
             evidence = when {
@@ -42,6 +42,24 @@ object Engine {
 
     private fun key(checks: List<String>) = checks.sorted().joinToString(",")
 
+    const val DIAGNOSE_HINT = "DIAGNOSE"
+
+    /** Nudge, directional hint, explanation. Evidence hints follow the authored guide; once evidence is complete they cover the diagnosis. */
+    private fun hintText(case: CaseDef, s: MissionState, step: GuideStep?, level: Int): String {
+        if (step != null) return when (level) {
+            1 -> "Ask yourself: ${step.question}"
+            2 -> Guide.instruction(case, step)
+            else -> "${Guide.instruction(case, step)} ${render(case, step.meaning)}"
+        }
+        val decoy = case.hypotheses.firstOrNull { !it.correct && it.id !in s.wrongGuesses }
+        val right = case.hypotheses.first { it.correct }
+        return when (level) {
+            1 -> "You have the key clues. Which cause explains every reading in your notebook, not just one?"
+            2 -> if (decoy != null) "Rule one out: ${render(case, decoy.feedback)}" else "Only one cause is left that fits all your readings."
+            else -> "Your readings point to: ${right.label}."
+        }
+    }
+
     fun reduce(case: CaseDef, s: MissionState, intent: Intent): Step {
         fun reject(r: Reject, msg: String) = Step(s.copy(feedback = msg), Outcome.Rejected(r))
         fun ok(n: MissionState) = Step(n, Outcome.Accepted)
@@ -59,7 +77,7 @@ object Engine {
                     ?: return ok(s.copy(feedback = case.fallbackObservation))
                 val text = "${obs.title}: ${view.fill(obs.text)}"
                 if (obs.id in s.observations) ok(s.copy(duplicateTaps = s.duplicateTaps + 1, feedback = "Already in your notebook — $text"))
-                else ok(s.copy(observations = s.observations + obs.id, feedback = text))
+                else ok(s.copy(observations = s.observations + obs.id, feedback = text, hintText = if (obs.clue == s.hintTarget) "" else s.hintText))
             }
 
             is Intent.SubmitHypothesis -> {
@@ -74,6 +92,16 @@ object Engine {
                     h.id in s.wrongGuesses -> ok(s.copy(feedback = "Already ruled out. $text"))
                     else -> ok(s.copy(wrongGuesses = s.wrongGuesses + h.id, feedback = "$text Try another hypothesis."))
                 }
+            }
+
+            Intent.RequestHint -> {
+                if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Hints are available while inspecting.")
+                val step = Guide.next(case, s)
+                val target = step?.clue ?: DIAGNOSE_HINT
+                val level = if (target == s.hintTarget) (s.hintLevel + 1).coerceAtMost(3) else 1
+                val text = hintText(case, s, step, level)
+                val used = if (target == s.hintTarget && level == s.hintLevel) s.hintsUsed else s.hintsUsed + 1
+                ok(s.copy(hintTarget = target, hintLevel = level, hintText = text, hintsUsed = used))
             }
 
             Intent.EnterSafeState ->

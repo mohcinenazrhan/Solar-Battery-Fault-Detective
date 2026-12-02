@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.solarfaultdetective.game.core.engine.*
+import com.solarfaultdetective.game.designsystem.GhostButton
 import com.solarfaultdetective.game.designsystem.Palette
+import com.solarfaultdetective.game.designsystem.SolarSheet
 
 private sealed interface Overlay {
     data object None : Overlay
@@ -25,6 +27,7 @@ private sealed interface Overlay {
     data object Verify : Overlay
     data object SystemInfo : Overlay
     data object Pause : Overlay
+    data object Hint : Overlay
 }
 
 /**
@@ -77,7 +80,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
 
     // Each sheet closes itself once its step is accepted.
     val shown = when {
-        overlay is Overlay.Choice && !inspecting -> Overlay.None
+        (overlay is Overlay.Choice || overlay is Overlay.Hint) && !inspecting -> Overlay.None
         overlay is Overlay.Repair && state.phase != Phase.SAFE -> Overlay.None
         overlay is Overlay.Verify && state.phase != Phase.REPAIRED -> Overlay.None
         else -> overlay
@@ -107,7 +110,12 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
         }
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MissionTopBar(case, state, onPause = { overlay = Overlay.Pause }, onNotebook = { overlay = Overlay.Notebook })
+                MissionTopBar(case, state, onPause = { overlay = Overlay.Pause }, onNotebook = { overlay = Overlay.Notebook },
+                    onHint = if (inspecting && !guideOn) ({
+                        // Reopening shows the current hint for free; the sheet's own button escalates.
+                        if (state.hintText.isBlank()) dispatch(Intent.RequestHint)
+                        overlay = Overlay.Hint
+                    }) else null)
                 MissionStepper(stepsFor(case), stepIndex(case, state), compact)
             }
             Column(
@@ -174,6 +182,10 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
             Engine.telemetry(case, state),
             showBms = Engine.bmsRevealed(case, state),
         ) { overlay = Overlay.None }
+        Overlay.Hint -> SolarSheet({ overlay = Overlay.None }) {
+            HintPanel(state) { dispatch(Intent.RequestHint) }
+            GhostButton("Back to inspecting", Modifier.fillMaxWidth().padding(top = 8.dp), minHeight = MissionCtaHeight) { overlay = Overlay.None }
+        }
         Overlay.Pause -> PauseDialog(onResume = { overlay = Overlay.None }, onSaveExit = onExitToHome)
     }
 }

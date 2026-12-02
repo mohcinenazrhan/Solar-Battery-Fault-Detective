@@ -70,7 +70,7 @@ internal fun goalText(case: CaseDef, s: MissionState): String = when (s.phase) {
 /** Persistent compact bar: pause, case + goal, notebook with evidence count. */
 @Composable
 internal fun MissionTopBar(
-    case: CaseDef, state: MissionState, onPause: () -> Unit, onNotebook: () -> Unit,
+    case: CaseDef, state: MissionState, onPause: () -> Unit, onNotebook: () -> Unit, onHint: (() -> Unit)? = null,
 ) {
     val found = Engine.cluesFound(case, state)
     val req = case.requiredClues.count { it in found }
@@ -81,6 +81,10 @@ internal fun MissionTopBar(
             // No line cap: at 200% text the goal wraps rather than clipping.
             Text(goalText(case, state), color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
+        if (onHint != null) IconAction(
+            IconKind.Help, if (state.hintText.isNotBlank()) "Hint ${state.hintLevel} of 3, open" else "Hint, costs 1 efficiency point",
+            tint = Palette.Caution, onClick = onHint,
+        )
         IconAction(
             IconKind.Notebook, "Notebook. $req of ${case.requiredClues.size} key clues found, ${state.observations.size} observations",
             badge = "$req/${case.requiredClues.size}", onClick = onNotebook,
@@ -306,6 +310,19 @@ internal fun EvidencePanel(case: CaseDef, state: MissionState, guided: Boolean =
             SolarIcon(IconKind.Chevron, Palette.Violet, 14.dp)
         }
     }
+}
+
+/**
+ * Free-play hint ladder, opened from the top-bar Hint action: nudge, direction, explanation.
+ * Each new step costs one efficiency point, which the action labels state up front.
+ */
+@Composable
+internal fun HintPanel(state: MissionState, onHint: () -> Unit) {
+    if (state.hintText.isBlank()) return
+    FeedbackPanel(
+        "Hint ${state.hintLevel} of 3", tone = Tone.Caution, body = state.hintText, icon = IconKind.Help,
+        extra = if (state.hintLevel < 3) ({ GhostButton("More help · 1 point", Modifier.padding(top = 4.dp), minHeight = MissionCtaHeight, onClick = onHint) }) else null,
+    )
 }
 
 @Composable
