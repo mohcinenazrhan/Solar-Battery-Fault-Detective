@@ -22,7 +22,7 @@ private data class PreviewCase(val number: Int, val title: String)
 
 private data class PreviewChapter(val number: Int, val title: String, val cases: List<PreviewCase>)
 
-/** Five authored chapters covering twelve cases. Preview titles are working names and promise no mechanics. */
+/** Six authored chapters covering fifteen cases. Preview titles are working names and promise no mechanics. */
 private val PREVIEW = listOf(
     PreviewChapter(1, "First Signals", listOf(
         PreviewCase(1, "No Sun, No Solar?"), PreviewCase(2, "The Shaded Roof"), PreviewCase(3, "Battery Not Charging"),
@@ -38,6 +38,9 @@ private val PREVIEW = listOf(
     )),
     PreviewChapter(5, "Final Diagnosis", listOf(
         PreviewCase(12, "The Double Clue"),
+    )),
+    PreviewChapter(6, "Field Service", listOf(
+        PreviewCase(13, "The Evening Drain"), PreviewCase(14, "After the Service Visit"), PreviewCase(15, "The Hold That Stayed"),
     )),
 )
 

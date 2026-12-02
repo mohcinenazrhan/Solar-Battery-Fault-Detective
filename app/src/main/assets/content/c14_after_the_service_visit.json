@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "id": "C14",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C14 · After the Service Visit",
+  "briefing": "A virtual service visit this morning updated the inverter. Since then the battery has stayed at {soc} and the inverter shows a warning. The homeowner blames the update. Inspect the virtual utility bay, gather independent evidence, then form a diagnosis. Everything here is a simulation.",
+  "symptom": "Battery stuck since this morning's service visit.",
+  "question": "What changed at the service visit that stops the battery charging?",
+  "scene": "scene_utility_bay",
+  "afterScene": "scene_utility_bay",
+  "verifyHint": "Prove it worked: pick checks that show power entering the battery and the charge level rising.",
+  "sim": {
+    "pvVoltageV": 388, "pvPowerW": 3200, "loadW": 700, "socPercent": 31.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "PATH_OPEN", "gridConnected": true,
+    "condition": "DAY", "irradianceWm2": 840, "timeLabel": "13:20"
+  },
+  "permissionClue": "BATT_OK_TO_CHARGE",
+  "requiredClues": ["SURPLUS_EXPORTED", "BATT_OK_TO_CHARGE", "PATH_OPEN_LOG"],
+  "clues": [
+    {"id": "SURPLUS_EXPORTED", "label": "Surplus goes to the grid, not the battery", "required": true},
+    {"id": "BATT_OK_TO_CHARGE", "label": "Battery controller permits charging", "required": true},
+    {"id": "PATH_OPEN_LOG", "label": "Battery link open since the visit", "required": true}
+  ],
+  "hotspots": [
+    {"id": "inverter", "label": "Inverter", "x": 0.25, "y": 0.45},
+    {"id": "battery", "label": "Battery", "x": 0.47, "y": 0.58},
+    {"id": "gateway", "label": "Gateway", "x": 0.645, "y": 0.48},
+    {"id": "meter", "label": "Local meter", "x": 0.80, "y": 0.48}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "meter", "tool": "clamp", "question": "Where is the spare solar going?", "cta": "Check meter flow", "nextLabel": "Next: check meter flow",
+     "meaning": "About {exportW} W leaves for the grid while the battery takes {chargeW} W. There is surplus, and it is skipping the battery."},
+    {"hotspot": "battery", "tool": "multimeter", "question": "Is the battery allowed to charge?", "cta": "Check battery permission", "nextLabel": "Next: check battery",
+     "meaning": "State of charge {soc}, and the controller {bms} charging. Permission is not the problem."},
+    {"hotspot": "battery", "tool": "log", "question": "When did the battery stop charging?", "cta": "Read battery log", "nextLabel": "Next: read battery log",
+     "meaning": "The log shows {event} starting right after the visit. Compare it with the service record."}
+  ],
+  "observations": [
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "Export {exportW} W. House load {loadW} W. The spare solar is leaving the house.", "clue": "SURPLUS_EXPORTED"},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "Grid is {grid} and normal at the meter."},
+    {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "No grid events. Export jumped from near 0 W to about {exportW} W at 10:05."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W, house {loadW} W, battery {chargeW} W, export {exportW} W.", "clue": "SURPLUS_EXPORTED"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Status {inverter}. DC input {pvV} V, {pvA} A. Firmware: updated today."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Warmer than usual because it is exporting everything, but inside the normal band."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "10:02 firmware update finished, self-test passed. 10:04 {event}: battery branch {path}.", "clue": "PATH_OPEN_LOG"},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "Load and grid branches active. Battery branch: path {path}."},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Service record", "text": "Visit 09:30 to 10:05: firmware updated, all checks passed, battery link isolated for the update and marked restored."},
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Gateway status", "text": "Online and publishing fresh samples."},
+    {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The gateway stores the service record and receives inverter events."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. The battery controller {bms} charging.", "clue": "BATT_OK_TO_CHARGE"},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "Controller signal: charging {bms}. Link to inverter: {path}.", "clue": "BATT_OK_TO_CHARGE"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery link events", "text": "Charging until 09:41. Since 10:04: {event}, link {path}.", "clue": "PATH_OPEN_LOG"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charge flow {chargeW} W despite {surplusW} W of surplus."},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Cool and idle."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "FIRMWARE_BROKE_INVERTER", "label": "Update broke the inverter", "correct": false, "feedback": "Not a broken inverter. Its self-test passed and it converts {pvW} W and exports {exportW} W normally. Only the battery branch is idle."},
+    {"id": "BATTERY_FULL", "label": "Battery is full", "correct": false, "feedback": "Not full. State of charge is only {soc}."},
+    {"id": "CONTROLLER_HOLD", "label": "Controller charge hold", "correct": false, "feedback": "Not a hold. The battery controller {bms} charging. The log points at the link, not the controller."},
+    {"id": "LINK_LEFT_OPEN", "label": "Battery link left open", "correct": true, "feedback": "Diagnosis confirmed: the battery link has read {path} since 10:04, right after the visit. The controller {bms} charging and the surplus goes to the grid instead."}
+  ],
+  "safeStateText": "Virtual safe state set: the simulated system is marked locked out in the model, so charge and export read 0 W. This is a symbolic step only.",
+  "repairs": [
+    {"id": "ROLLBACK_FIRMWARE", "label": "Roll back virtual firmware", "detail": "Symbolic: return the simulated inverter to its old firmware.", "fixes": "PROFILE_MISMATCH",
+     "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
+     "wrongText": "That did not help: the firmware passed its self-test and the battery link still reads {path}. Re-check your evidence."},
+    {"id": "RESTORE_LINK", "label": "Restore virtual battery link", "detail": "Symbolic: close the simulated link between inverter and battery.", "fixes": "PATH_OPEN",
+     "appliedText": "Abstract repair applied: the virtual battery link was restored in the simulation. The system stays locked out until you verify. No real procedure is shown or implied.",
+     "wrongText": "That did not clear the fault. Re-check your evidence."},
+    {"id": "CLEAR_HOLD", "label": "Clear virtual charge hold", "detail": "Symbolic: reset the simulated controller's charge permission.", "fixes": "CONTROLLER_HOLD",
+     "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
+     "wrongText": "That did not help: the controller already {bms} charging and the link still reads {path}. Re-check your evidence."}
+  ],
+  "checks": [
+    {"id": "CHARGE_POWER", "label": "Charge power", "detail": "Is power flowing into the battery?", "role": "REQUIRED"},
+    {"id": "SOC_TREND", "label": "State-of-charge trend", "detail": "Is the battery level rising over the sample window?", "role": "REQUIRED"},
+    {"id": "CONTROLLER_STATUS", "label": "Controller status", "detail": "Supporting: do the link and permission now read healthy?", "role": "SUPPORTING"},
+    {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
+     "why": "PV output was the same before and after, so it cannot show the battery is charging."}
+  ],
+  "debrief": "The service record said the battery link was restored, but the readings disagreed: the link read open from 10:04, the controller still permitted charging, and the surplus went to the grid. The firmware was a red herring; it passed its self-test and the inverter ran normally. After the virtual link was restored and the system returned to virtual operation, the battery charged and its level rose. Records are useful clues, but readings decide.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+}

@@ -223,12 +223,12 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                         if (stack) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 info(Modifier.fillMaxWidth())
-                                DispatchButton(action, state, Modifier.align(Alignment.End), onStart)
+                                DispatchButton(action, state, Modifier.align(Alignment.End), onClick = onStart)
                             }
                         } else {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 info(Modifier.weight(1f))
-                                DispatchButton(action, state, Modifier, onStart)
+                                DispatchButton(action, state, Modifier, onClick = onStart)
                             }
                         }
                     }
@@ -241,8 +241,8 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
 
 /** Compact trailing action with a full phase-specific accessibility label. */
 @Composable
-private fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, onClick: () -> Unit) {
-    val short = when (state.phase) {
+internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, shortLabel: String? = null, onClick: () -> Unit) {
+    val short = shortLabel ?: when (state.phase) {
         Phase.BRIEFING -> "Start callout"
         Phase.DEBRIEF -> "Results"
         else -> "Resume"
@@ -260,6 +260,74 @@ private fun DispatchButton(action: HeroAction, state: MissionState, modifier: Mo
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.clearAndSetSemantics { }) {
             Text(short, color = HomePalette.Cream, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 14.dp)
+        }
+    }
+}
+
+/**
+ * Casebook entry in the Home dispatch style: case art under the same bottom fade, mode and status chips on top,
+ * case label, title, progress line and symptom over the fade, and a compact action at the bottom right.
+ * The whole card is one tap target; the action button repeats it for clarity.
+ */
+@Composable
+internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active: Boolean, onClick: () -> Unit) {
+    val action = heroAction(case, state)
+    val solved = state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))
+    val short = when {
+        state.phase == Phase.DEBRIEF -> "Results"
+        state.phase != Phase.BRIEFING -> "Resume"
+        solved -> "Replay"
+        else -> "Select"
+    }
+    val label = (if (active) "${case.shortTitle} is the active case. " else "Make ${case.shortTitle} the active case. ") + "Returns to Home"
+    val subtitle = action.subtitle ?: if (case.callout.isNotBlank()) "Own save" else null
+    val border = if (active) Palette.Gold else HomePalette.Line
+    Box(
+        Modifier.fillMaxWidth().clip(CardShape).background(HomePalette.Card).border(if (active) 2.dp else 1.dp, border, CardShape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+    ) {
+        ArtImage(art, Modifier.matchParentSize().clearAndSetSemantics { }, ContentScale.Crop)
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.28f to Color.Transparent,
+                    0.38f to HomePalette.Scrim.copy(alpha = 0.35f), 0.68f to HomePalette.Scrim.copy(alpha = 0.88f),
+                    1f to HomePalette.Scrim.copy(alpha = 0.97f),
+                ),
+            ),
+        )
+        Column(Modifier.fillMaxWidth().heightIn(min = 176.dp).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                HomeChip(if (case.guidedDefault) "Guided" else "Practice")
+                Spacer(Modifier.width(8.dp))
+                HomeChip(
+                    if (active && !solved && state.phase == Phase.BRIEFING) "Active" else statusLabel(case, state),
+                    textColor = if (solved) Palette.Good else if (active || state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
+                )
+            }
+            Column(Modifier.padding(top = 28.dp)) {
+                Text(
+                    "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
+                    color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+                )
+                Text(case.shortTitle, color = Color.White, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                val stack = LocalDensity.current.fontScale >= 1.3f
+                val info: @Composable (Modifier) -> Unit = { m ->
+                    Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                }
+                val button: @Composable (Modifier) -> Unit = { m ->
+                    DispatchButton(HeroAction(label, subtitle), state, m, shortLabel = short, onClick = onClick)
+                }
+                if (stack) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    info(Modifier.fillMaxWidth()); button(Modifier.align(Alignment.End))
+                } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    info(Modifier.weight(1f)); button(Modifier)
+                }
+            }
         }
     }
 }

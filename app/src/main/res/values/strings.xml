@@ -80,11 +80,9 @@
     <string name="casebook_status_active">ACTIVE</string>
     <string name="casebook_preview">PREVIEW</string>
     <string name="casebook_preview_note">Not playable yet. Preview only.</string>
-    <string name="casebook_make_active">Select case</string>
-    <string name="casebook_select_callout">Select callout</string>
     <string name="casebook_select_desc">Make %1$s the active case and return to Home</string>
     <string name="casebook_select_callout_desc">Make %1$s the active callout and return to Home</string>
-    <string name="casebook_go_home">Go to case</string>
+    <string name="casebook_play">PLAY</string>
     <string name="casebook_go_desc">%1$s is the active case. Return to Home to continue.</string>
     <string name="casebook_open_action">Open casebook</string>
 
@@ -92,7 +90,7 @@
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_build">Build %1$s</string>
-    <string name="about_scope">This offline build includes twelve cases. No Sun, No Solar?, The Shaded Roof, Sensor Gone Silent, Grid Not Available, Cold Battery Morning, Battery Nearly Full, Unexpected House Load and The Hidden Shade end with a finding and a virtual sample, with no repair needed. Battery Not Charging (two independent callouts), The Inverter Warning, Conflicting Readings and The Double Clue need a symbolic virtual repair.</string>
+    <string name="about_scope">This offline build includes fifteen cases. No Sun, No Solar?, The Evening Drain, The Shaded Roof, Sensor Gone Silent, Grid Not Available, Cold Battery Morning, Battery Nearly Full, Unexpected House Load and The Hidden Shade end with a finding and a virtual sample, with no repair needed. Battery Not Charging (two independent callouts), The Inverter Warning, Conflicting Readings, The Double Clue, After the Service Visit and The Hold That Stayed need a symbolic virtual repair.</string>
     <string name="about_notice_title">Virtual training only</string>
     <string name="about_notice_body">Every house, reading, safe state and repair in this game is simulated. It teaches how to reason about faults. It gives no electrical procedures and must not be used to work on real solar, battery or mains equipment. For a real fault, call a qualified professional.</string>
 

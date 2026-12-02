@@ -53,7 +53,7 @@ class ClosingCasesTest {
         for (c in listOf(c11, c12)) { assertTrue(c.isService); assertTrue(c.repairs.size >= 2); assertTrue(c.safeStateText.isNotBlank()); assertNull(c.confirm) }
         assertEquals("scene_house_partial_shade", c10.scene); assertEquals("scene_utility_bay", c11.scene); assertEquals("scene_house_partial_shade", c12.scene)
         assertEquals(listOf("c10_the_hidden_shade.json", "c11_conflicting_readings.json", "c12_the_double_clue.json"),
-            ScenarioLoader.FILES.takeLast(3).map { it.substringAfterLast('/') })
+            ScenarioLoader.FILES.dropLast(3).takeLast(3).map { it.substringAfterLast('/') })
     }
 
     @Test fun evidenceGateDuplicatesAndEquivalentTools() {

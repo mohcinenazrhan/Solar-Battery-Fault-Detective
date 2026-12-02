@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 2,
+  "id": "C15",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C15 · The Hold That Stayed",
+  "briefing": "After a frosty night the battery stopped charging. Now it is a mild, sunny afternoon and it still sits at {soc}. The homeowner says it is just the cold. Inspect the virtual house, test that idea against the readings, then form a diagnosis. Everything here is a simulation.",
+  "symptom": "No charging since a frosty night, though the day is mild.",
+  "question": "Is the cold still stopping the battery, or something else?",
+  "sim": {
+    "pvVoltageV": 378, "pvPowerW": 3000, "loadW": 700, "socPercent": 47.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true,
+    "batteryTempC": 21, "ambientC": 17
+  },
+  "permissionClue": "BATT_CHARGE_HELD",
+  "requiredClues": ["PV_AVAILABLE", "BATT_CHARGE_HELD", "HOLD_OUTLASTED_COLD"],
+  "clues": [
+    {"id": "PV_AVAILABLE", "label": "PV surplus is available", "required": true},
+    {"id": "BATT_CHARGE_HELD", "label": "Battery controller withholds charging", "required": true},
+    {"id": "HOLD_OUTLASTED_COLD", "label": "The hold stayed after the cold cleared", "required": true},
+    {"id": "BATTERY_WARM", "label": "Battery is at a normal temperature", "required": false}
+  ],
+  "hotspots": [
+    {"id": "pv", "label": "PV array", "x": 0.3, "y": 0.23},
+    {"id": "inverter", "label": "Inverter", "x": 0.72, "y": 0.595},
+    {"id": "battery", "label": "Battery", "x": 0.72, "y": 0.805},
+    {"id": "grid", "label": "Grid", "x": 0.94, "y": 0.218}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "pv", "tool": "multimeter", "question": "Is there spare solar power?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
+     "meaning": "The array makes {pvKw} kW against a {loadW} W house load, so there is power to spare."},
+    {"hotspot": "battery", "tool": "multimeter", "question": "Is the battery allowed to charge?", "cta": "Check battery permission", "nextLabel": "Next: check battery",
+     "meaning": "The controller {bms} charging at {soc}. Something is holding it back."},
+    {"hotspot": "battery", "tool": "log", "question": "Did the cold hold ever release?", "cta": "Read battery log", "nextLabel": "Next: read battery log",
+     "meaning": "The cold event cleared at 07:10, but {event} has stayed active since. Compare it with the battery temperature."}
+  ],
+  "observations": [
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V and {pvKw} kW. Plenty of sun.", "clue": "PV_AVAILABLE"},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A. Power is available.", "clue": "PV_AVAILABLE"},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Evenly warm. Last night's frost has gone."},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults. Output normal since 08:30."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House {loadW} W, battery {chargeW} W. About {surplusKw} kW of surplus is not reaching the battery.", "clue": "PV_AVAILABLE"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Charge requests sent every 5 minutes since 07:10. Latest reply: {event}. Battery branch path {path}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Status {inverter}."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "Battery branch path {path}. The charge command is refused by the battery controller."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. The battery controller {bms} charging.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery controller log", "text": "02:40 CHG_INHIBIT_COLD set at 1 °C. 07:10 cold inhibit cleared at 6 °C. Since 07:10: {event}, never released.", "clue": "HOLD_OUTLASTED_COLD"},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Battery at {battC} °C, room at {ambC} °C. Well inside the normal charging range.", "clue": "BATTERY_WARM"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charge flow {chargeW} W despite {surplusW} W of surplus."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "Controller signal: charging {bms}. Path to inverter: {path}.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "Grid is {grid} and normal."},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Export is about {exportW} W.{exportNote}"},
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "STILL_TOO_COLD", "label": "Still too cold to charge", "correct": false, "feedback": "Not the cold any more. The battery is at {battC} °C and the cold inhibit cleared at 07:10. Something else kept the hold."},
+    {"id": "PATH_OPEN", "label": "Interrupted battery path", "correct": false, "feedback": "Not the path. It reads {path}; the inverter's charge requests reach the controller and are refused."},
+    {"id": "TAPER", "label": "Battery nearly full", "correct": false, "feedback": "Not nearly full. State of charge is {soc}, far from the top."},
+    {"id": "HOLD_STUCK", "label": "Charge hold never released", "correct": true, "feedback": "Diagnosis confirmed: the cold inhibit cleared at 07:10, but the controller kept {event} and {bms} charging ever since, even at {battC} °C."}
+  ],
+  "safeStateText": "Virtual safe state set: the simulated system is marked locked out in the model, so charge and export read 0 W. This is a symbolic step only.",
+  "repairs": [
+    {"id": "WAIT_WARMER", "label": "Wait for warmer weather", "detail": "Symbolic: leave the simulation to warm up further.", "fixes": "NONE",
+     "appliedText": "Abstract step applied. The system stays locked out until you verify.",
+     "wrongText": "Waiting will not help: the battery is already {battC} °C and the hold is still active. Re-check your evidence."},
+    {"id": "REPLACE_PATH", "label": "Replace virtual battery path", "detail": "Symbolic: restore the simulated link between inverter and battery.", "fixes": "PATH_OPEN",
+     "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
+     "wrongText": "That did not help: the path already reads {path} and the controller still {bms} charging. Re-check your evidence."},
+    {"id": "CLEAR_HOLD", "label": "Clear virtual charge hold", "detail": "Symbolic: reset the simulated controller's charge permission.", "fixes": "CONTROLLER_HOLD",
+     "appliedText": "Abstract repair applied: the simulated controller's stuck hold was cleared. The system stays locked out until you verify. No real procedure is shown or implied.",
+     "wrongText": "That did not clear the fault. Re-check your evidence."}
+  ],
+  "checks": [
+    {"id": "CHARGE_POWER", "label": "Charge power", "detail": "Is power flowing into the battery?", "role": "REQUIRED"},
+    {"id": "SOC_TREND", "label": "State-of-charge trend", "detail": "Is the battery level rising over the sample window?", "role": "REQUIRED"},
+    {"id": "CONTROLLER_STATUS", "label": "Controller status", "detail": "Supporting: does the permission now read healthy?", "role": "SUPPORTING"},
+    {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
+     "why": "PV output was the same before and after, so it cannot show the battery is charging."}
+  ],
+  "debrief": "The cold was a real event, but it ended at 07:10. The battery sat at {battC} °C, the path read {path}, solar had {surplusKw} kW to spare, and the controller still withheld charging: a hold that outlasted its cause. After the virtual hold was cleared and the system returned to virtual operation, the battery charged and its level rose. A protection that is right at 02:40 can be wrong at 14:00.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+}

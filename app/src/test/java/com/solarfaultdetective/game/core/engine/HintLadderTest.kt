@@ -12,6 +12,7 @@ class HintLadderTest {
         "c04_sensor_gone_silent.json", "c05_the_inverter_warning.json", "c06_grid_not_available.json", "c07_cold_battery_morning.json",
         "c08_battery_nearly_full.json", "c09_unexpected_house_load.json", "c10_the_hidden_shade.json",
         "c11_conflicting_readings.json", "c12_the_double_clue.json",
+        "c13_the_evening_drain.json", "c14_after_the_service_visit.json", "c15_the_hold_that_stayed.json",
     )
     private val c06 = loadCase("c06_grid_not_available.json")
     private fun run(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c, st, intent).state }

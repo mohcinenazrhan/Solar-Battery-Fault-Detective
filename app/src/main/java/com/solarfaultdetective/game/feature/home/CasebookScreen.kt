@@ -3,6 +3,7 @@ package com.solarfaultdetective.game.feature.home
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +52,9 @@ import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.R
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.MissionState
-import com.solarfaultdetective.game.designsystem.CtaButton
-import com.solarfaultdetective.game.designsystem.GhostButton
 import com.solarfaultdetective.game.designsystem.HomePalette
+import com.solarfaultdetective.game.designsystem.IconKind
+import com.solarfaultdetective.game.designsystem.SolarIcon
 import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.Pill
 import com.solarfaultdetective.game.designsystem.Radius
@@ -92,10 +93,16 @@ fun CasebookScreen(
         AtlasHeader(solvedTotal, live, chapters.totalCases() - live)
         ChapterSelector(chapters, states, chapter.number) { selected = it }
         ChapterHeader(chapter, chapter.solvedCount(states))
+        // Stops carry their own gap so the cable is continuous; the column's 12dp spacing applies only around the route.
+        Column(Modifier.fillMaxWidth()) {
         chapter.cases.forEachIndexed { i, c ->
-            RouteStop(first = i == 0, last = i == chapter.cases.lastIndex, solved = c.solved(states), live = c.playable) {
+            RouteStop(
+                first = i == 0, last = i == chapter.cases.lastIndex,
+                prevSolved = i > 0 && chapter.cases[i - 1].solved(states), solved = c.solved(states), live = c.playable,
+            ) {
                 if (c.playable) PlayableCase(c, states, activeId, onOpenCase) else PreviewCase(c)
             }
+        }
         }
     }
 }
@@ -170,21 +177,34 @@ private fun ChapterHeader(ch: RoadmapChapter, solved: Int) {
     }
 }
 
-/** A cable rail in its own gutter beside the card, with a terminal dot at the stop. Nothing is drawn behind the card. */
+/** Gap between route stops. It lives inside each stop (as bottom padding) so the cable is drawn through it without overrun. */
+private val STOP_GAP = 12.dp
+/** Level with the chips row at the top of each full-art card. */
+private val DOT_Y = 24.dp
+
+/**
+ * A cable rail in its own gutter beside the card. The segment into a stop is energised when the previous stop is solved and
+ * the segment out of it when this stop is solved, so the route lights up continuously from the first case.
+ */
 @Composable
-private fun RouteStop(first: Boolean, last: Boolean, solved: Boolean, live: Boolean, content: @Composable () -> Unit) {
-    val energized = if (solved) Palette.Gold else Palette.Line
+private fun RouteStop(first: Boolean, last: Boolean, prevSolved: Boolean, solved: Boolean, live: Boolean, content: @Composable () -> Unit) {
     val cableWidth = 3.dp
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = if (last) 0.dp else STOP_GAP),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Box(
             Modifier.width(24.dp).fillMaxHeight().clearAndSetSemantics { }.drawBehind {
                 val x = size.width / 2
-                val dotY = 30.dp.toPx()
+                val dotY = DOT_Y.toPx()
                 val w = cableWidth.toPx()
-                if (!first) drawLine(Palette.Line, Offset(x, 0f), Offset(x, dotY), w, StrokeCap.Butt)
-                if (!last) drawLine(energized, Offset(x, dotY), Offset(x, size.height + 12.dp.toPx()), w, StrokeCap.Butt)
+                // fillMaxHeight includes the bottom gap, so this segment meets the next stop's incoming segment exactly.
+                val bottom = size.height + if (last) 0f else STOP_GAP.toPx()
+                if (!first) drawLine(if (prevSolved) Palette.Gold else Palette.Line, Offset(x, 0f), Offset(x, dotY), w, StrokeCap.Butt)
+                if (!last) drawLine(if (solved) Palette.Gold else Palette.Line, Offset(x, dotY), Offset(x, bottom), w, StrokeCap.Butt)
+                val ring = if (solved) Palette.Gold else if (live) Palette.Steel else Palette.Line
                 drawCircle(Palette.NavyDeep, 9.dp.toPx(), Offset(x, dotY))
-                drawCircle(energized, 9.dp.toPx(), Offset(x, dotY), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                drawCircle(ring, 9.dp.toPx(), Offset(x, dotY), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                 if (solved) drawCircle(Palette.Gold, 4.dp.toPx(), Offset(x, dotY))
                 else if (live) drawCircle(Palette.Steel, 3.dp.toPx(), Offset(x, dotY))
             },
@@ -193,67 +213,13 @@ private fun RouteStop(first: Boolean, last: Boolean, solved: Boolean, live: Bool
     }
 }
 
+/** One full-art card per callout (C03 A and B each keep their own card and save), stacked at the same route stop. */
 @Composable
 private fun PlayableCase(c: RoadmapCase, states: Map<String, MissionState>, activeId: String, onOpenCase: (String) -> Unit) {
-    val active = c.variants.any { it.id == activeId }
-    Column(
-        Modifier.fillMaxWidth().panel(Radius.Medium, if (active) Palette.Gold else HomePalette.BrassMid, Palette.Card).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ArtImage(c.thumb, Modifier.size(60.dp).clip(RoundedCornerShape(10.dp)), ContentScale.Crop)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(caseLabel(c.number), color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                Text(c.title, color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
-                val (status, tint) = when {
-                    c.solved(states) -> "Solved" to Palette.Good
-                    active -> "Active" to Palette.Gold
-                    else -> "Ready" to HomePalette.BrassLight
-                }
-                Text(status, color = tint, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        // Each callout is its own entry: no inner bordered boxes, just spacing and a button per callout.
-        c.variants.forEach { v ->
-            val on = v.id == activeId
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        if (c.variants.size > 1 || v.callout.isNotBlank()) Text(
-                            if (v.callout.isBlank()) v.modeLabel() else "${v.callout} · ${v.modeLabel()}",
-                            color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            (if (c.variants.size > 1) "Own save · " else "${v.modeLabel()} · ") + statusLabel(v, states.getValue(v.id)),
-                            color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-                        )
-                    }
-                    if (on) Pill(stringResource(R.string.casebook_status_active), Palette.Gold, filled = true)
-                }
-                val target = v.callout.ifBlank { c.title }
-                val goDesc = stringResource(R.string.casebook_go_desc, target)
-                val selectDesc = if (c.variants.size > 1) stringResource(R.string.casebook_select_callout_desc, target)
-                    else stringResource(R.string.casebook_select_desc, target)
-                if (on) CtaButton(
-                    stringResource(R.string.casebook_go_home), Modifier.fillMaxWidth(), minHeight = 48.dp,
-                    status = goDesc, onClick = { onOpenCase(v.id) },
-                )
-                else GhostButton(
-                    stringResource(if (c.variants.size > 1) R.string.casebook_select_callout else R.string.casebook_make_active),
-                    Modifier.fillMaxWidth().semantics { contentDescription = selectDesc },
-                    minHeight = 48.dp, onClick = { onOpenCase(v.id) },
-                )
-            }
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        c.variants.forEach { v -> CaseArtCard(v, states.getValue(v.id), c.thumb, v.id == activeId) { onOpenCase(v.id) } }
     }
 }
-
 /** Visibly nonplayable: muted, flat row with a PREVIEW tag and no click target. */
 @Composable
 private fun PreviewCase(c: RoadmapCase) {
