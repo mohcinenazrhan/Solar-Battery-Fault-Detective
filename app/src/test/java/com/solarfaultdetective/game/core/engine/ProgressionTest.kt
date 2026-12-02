@@ -62,18 +62,26 @@ class ProgressionTest {
         assertEquals(emptyList<String>(), SnapshotCodec.decode(legacy)!!.states.getValue("C01").badges)
     }
 
-    @Test fun drillIsDeterministicFairAndAnswerable() {
-        val a = Drill.forDay(20_000, cases); val b = Drill.forDay(20_000, cases)
-        assertEquals(Drill.QUESTIONS, a.size); assertEquals(a, b)
-        assertNotEquals(a, Drill.forDay(20_001, cases))
-        for (q in Drill.pool(cases)) {
-            assertTrue(q.prompt, q.tools.isNotEmpty())
-            assertTrue(q.hotspots.any { it.first == q.hotspot })
-            assertTrue(Drill.isCorrect(q, q.hotspot, q.tools.first()))
-            assertFalse(Drill.isCorrect(q, q.hotspots.first { it.first != q.hotspot }.first, q.tools.first()))
+    @Test fun dailyJobIsDeterministicAndEveryRoundHasOneRightAnswer() {
+        for (c in cases) assertTrue(c.id, c.proofClue in c.requiredClues)
+        assertEquals(Drill.forDay(20_000, cases), Drill.forDay(20_000, cases))
+        assertTrue((20_000L..20_030L).map { Drill.forDay(it, cases)!!.caseId }.toSet().size > 3)
+        for (day in 20_000L..20_200L) {
+            val d = Drill.forDay(day, cases)!!
+            for (q in listOf(d.job, d.tool, d.principle)) {
+                assertEquals(q.prompt, 1, q.options.count { it.correct })
+                assertTrue(q.prompt, q.options.size >= 2)
+                assertEquals(q.options.size, q.options.map { it.id }.toSet().size)
+                assertEquals(q.options.size, q.options.map { it.label }.toSet().size)
+            }
+            val c = cases.first { it.id == d.caseId }
+            assertEquals(c.hypotheses.first { it.correct }.id, d.job.options.first { it.correct }.id)
+            assertEquals(c.proofClue, d.principle.options.first { it.correct }.id)
+            assertTrue(d.principle.options.size == 3)
+            assertTrue(d.tool.options.all { it.art != null })
+            assertFalse(d.job.options.any { "{" in it.reason })
         }
     }
-
     @Test fun drillStreakAndXpCountOncePerDay() {
         val d1 = Drill.complete(DrillRecord(), 100, firstTryCorrect = 4)
         assertEquals(1, d1.streak); assertEquals(Drill.xpFor(4), d1.totalXp)
@@ -84,5 +92,6 @@ class ProgressionTest {
         assertEquals(1, d3.streak); assertEquals(2, d3.bestStreak)
         assertEquals(0, Drill.currentStreak(d2, 110))
         assertEquals(Drill.xpFor(4) + Drill.xpFor(5) + Drill.xpFor(0), d3.totalXp)
+        assertTrue(Drill.playedOn(d3, 100) && Drill.playedOn(d3, 102) && !Drill.playedOn(d3, 101))
     }
 }

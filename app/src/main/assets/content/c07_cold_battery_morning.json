@@ -20,6 +20,7 @@
     "timeLabel": "07:40", "afterTimeLabel": "09:10",
     "batteryTempC": 2, "afterBatteryTempC": 11, "ambientC": 0, "afterAmbientC": 6, "chargeMinTempC": 5
   },
+  "proofClue": "PERMISSION_COLD",
   "requiredClues": ["BATT_COLD", "AMBIENT_COLD", "PERMISSION_COLD", "PATH_CLOSED"],
   "clues": [
     {"id": "BATT_COLD", "label": "Battery is below its allowed charging range", "required": true},

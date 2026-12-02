@@ -16,6 +16,7 @@
     "condition": "DAY", "irradianceWm2": 840, "timeLabel": "13:20"
   },
   "permissionClue": "BATT_OK_TO_CHARGE",
+  "proofClue": "PATH_OPEN_LOG",
   "requiredClues": ["SURPLUS_EXPORTED", "BATT_OK_TO_CHARGE", "PATH_OPEN_LOG"],
   "clues": [
     {"id": "SURPLUS_EXPORTED", "label": "Surplus goes to the grid, not the battery", "required": true},

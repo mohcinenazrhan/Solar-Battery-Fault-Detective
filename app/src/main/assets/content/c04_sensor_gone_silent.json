@@ -19,6 +19,7 @@
     "timeLabel": "14:20", "afterTimeLabel": "14:30",
     "staleAgeMin": 195, "staleLoadW": 450
   },
+  "proofClue": "GW_LOG_STALE",
   "requiredClues": ["SNAPSHOT_AGE", "GW_LOG_STALE", "LOCAL_STEADY"],
   "clues": [
     {"id": "SNAPSHOT_AGE", "label": "Dashboard snapshot is hours old", "required": true},

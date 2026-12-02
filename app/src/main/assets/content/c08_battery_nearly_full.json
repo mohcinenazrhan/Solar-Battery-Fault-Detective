@@ -19,6 +19,7 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 860,
     "timeLabel": "13:20", "afterSocPercent": 62.0, "taperStartPercent": 90.0, "taperChargeW": 400
   },
+  "proofClue": "SOC_HIGH",
   "requiredClues": ["SOC_HIGH", "TAPER_STAGE", "SURPLUS_NO_WARNING"],
   "clues": [
     {"id": "SOC_HIGH", "label": "The battery is already nearly full", "required": true},

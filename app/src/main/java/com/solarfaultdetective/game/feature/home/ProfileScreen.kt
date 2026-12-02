@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -41,10 +43,10 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
             StatRow("Experience", "${k.xp} XP · ${k.toNext} to level ${k.level + 1}")
             StatRow("Reputation", k.reputation?.let { "$it · ${Progression.reputationLabel(it)}" } ?: "Solve a callout to start")
             StatRow("Chapters complete", "${k.chaptersDone} of ${roadmap(cases).size}")
-            StatRow("Daily drill", "Streak ${Drill.currentStreak(drill, today)} · best ${drill.bestStreak} · ${drill.daysPlayed} days")
+            StatRow("Daily job", "Run ${Drill.currentStreak(drill, today)} · best ${drill.bestStreak} · ${drill.daysPlayed} days")
             Text(
                 "XP: best score per callout, +${Progression.FIRST_SOLVE_XP} first solve, +${Progression.BADGE_XP} per badge, " +
-                    "+${Progression.CHAPTER_XP} per chapter, plus daily drill XP. Reputation is your average best score.",
+                    "+${Progression.CHAPTER_XP} per chapter, plus daily job XP. Reputation is your average best score.",
                 color = Palette.Muted, fontSize = 12.sp, lineHeight = 17.sp,
             )
         }
@@ -85,34 +87,39 @@ private fun StatRow(label: String, value: String) {
 @Composable
 private fun BadgeGrid(counts: Map<RunBadge, Int>) {
     val cols = if (LocalDensity.current.fontScale > 1.3f) 2 else 3
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        RunBadge.entries.chunked(cols).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { b ->
-                    val n = counts[b] ?: 0
-                    val shape = RoundedCornerShape(16.dp)
-                    Column(
-                        Modifier.weight(1f).background(HomePalette.Card, shape).border(1.dp, if (n > 0) HomePalette.BrassMid else Palette.Line, shape)
-                            .padding(10.dp).clearAndSetSemantics { contentDescription = "${b.title}. ${b.detail}. " + if (n > 0) "Earned on $n callouts" else "Not earned yet" },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val art = "badge_${b.name.lowercase()}"
-                        if (drawableId(art) != 0) ArtImage(art, Modifier.size(56.dp).alpha(if (n > 0) 1f else 0.35f))
-                        else Box(
-                            Modifier.size(48.dp).alpha(if (n > 0) 1f else 0.35f).background(if (n > 0) Palette.Gold else Palette.Line, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(badgeGlyph(b), color = Palette.NavyDeep, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                        Text(b.title, color = Palette.Text, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Text(b.detail, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
-                        Text(if (n > 0) "×$n" else "Not yet", color = if (n > 0) HomePalette.BrassLight else Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+    // Every badge card gets the tallest card's height, across all rows.
+    Layout(content = {
+        RunBadge.entries.forEach { b ->
+            val n = counts[b] ?: 0
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.background(HomePalette.Card, shape).border(1.dp, if (n > 0) HomePalette.BrassMid else Palette.Line, shape)
+                    .padding(10.dp).clearAndSetSemantics { contentDescription = "${b.title}. ${b.detail}. " + if (n > 0) "Earned on $n callouts" else "Not earned yet" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val art = "badge_${b.name.lowercase()}"
+                if (drawableId(art) != 0) ArtImage(art, Modifier.size(56.dp).alpha(if (n > 0) 1f else 0.35f))
+                else Box(
+                    Modifier.size(48.dp).alpha(if (n > 0) 1f else 0.35f).background(if (n > 0) Palette.Gold else Palette.Line, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Text(badgeGlyph(b), color = Palette.NavyDeep, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                Text(b.title, color = Palette.Text, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(b.detail, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.weight(1f))
+                Text(if (n > 0) "×$n" else "Not yet", color = if (n > 0) HomePalette.BrassLight else Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
+        }
+    }) { measurables, constraints ->
+        val gap = 10.dp.roundToPx()
+        val w = (constraints.maxWidth - gap * (cols - 1)) / cols
+        val h = measurables.maxOf { it.maxIntrinsicHeight(w) }
+        val placeables = measurables.map { it.measure(Constraints.fixed(w, h)) }
+        val rows = (placeables.size + cols - 1) / cols
+        layout(constraints.maxWidth, rows * h + (rows - 1) * gap) {
+            placeables.forEachIndexed { i, p -> p.place((i % cols) * (w + gap), (i / cols) * (h + gap)) }
         }
     }
 }
-
 /** Native monogram until dedicated badge art arrives (resource names badge_<name>). */
 internal fun badgeGlyph(b: RunBadge): String = when (b) {
     RunBadge.SHARP_EYE -> "E"

@@ -9,6 +9,7 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true
   },
   "permissionClue": "BATT_CHARGE_HELD",
+  "proofClue": "CTRL_HOLD_LOG",
   "requiredClues": ["PV_AVAILABLE", "BATT_CHARGE_HELD", "CTRL_HOLD_LOG"],
   "clues": [
     {"id": "PV_AVAILABLE", "label": "PV surplus is available", "required": true},

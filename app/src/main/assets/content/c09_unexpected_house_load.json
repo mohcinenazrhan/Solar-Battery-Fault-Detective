@@ -19,6 +19,7 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 620,
     "timeLabel": "14:10", "afterTimeLabel": "15:05", "afterLoadW": 700, "batteryCoversLoad": true
   },
+  "proofClue": "BRANCH_HIGH",
   "requiredClues": ["BRANCH_HIGH", "PV_HEALTHY", "BATT_COVERING"],
   "clues": [
     {"id": "BRANCH_HIGH", "label": "One branch is drawing a large load", "required": true},

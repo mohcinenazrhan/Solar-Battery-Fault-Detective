@@ -54,7 +54,7 @@ fun HomeScreen(
             if (caseNumber(case.id) == 3 && callouts.size > 1) CalloutPicker(callouts, states, activeId, onSelect)
         }
         CasebookCard(chapters, onOpenCasebook)
-        DailyDrillCard(drill, today, onOpenDrill)
+        DailyJobCard(cases, drill, today, onOpenDrill)
         ToolsCard(case.tools) { toolsOpen = true }
         HowToPlayRow(onOpenGuide)
         SettingsRow(onOpenSettings)

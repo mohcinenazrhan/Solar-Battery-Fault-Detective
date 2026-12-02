@@ -28,6 +28,7 @@
       {"label": "Tue 13:40", "lightWm2": 800, "pvPowerW": 2950}
     ]
   },
+  "proofClue": "DIP_RECURS",
   "requiredClues": ["LIGHT_STEADY", "DIP_RECURS", "LOCAL_SHADE"],
   "clues": [
     {"id": "LIGHT_STEADY", "label": "Ambient light stays steady all day", "required": true},

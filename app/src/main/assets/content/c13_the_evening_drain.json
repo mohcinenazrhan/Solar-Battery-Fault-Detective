@@ -19,6 +19,7 @@
     "afterPvPowerW": 2800, "afterPvVoltageV": 368, "afterLoadW": 600,
     "timeLabel": "22:15", "afterTimeLabel": "09:45"
   },
+  "proofClue": "DISCHARGE_MATCHES_LOAD",
   "requiredClues": ["SUN_DOWN", "DISCHARGE_MATCHES_LOAD", "BATTERY_HEALTHY"],
   "clues": [
     {"id": "SUN_DOWN", "label": "The sun set hours ago", "required": true},

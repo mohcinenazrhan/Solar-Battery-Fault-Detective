@@ -10,6 +10,7 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "PATH_OPEN", "gridConnected": true
   },
   "permissionClue": "BATT_OK_TO_CHARGE",
+  "proofClue": "VIRTUAL_BATT_PATH_OPEN",
   "requiredClues": ["PV_AVAILABLE", "BATT_OK_TO_CHARGE", "VIRTUAL_BATT_PATH_OPEN"],
   "clues": [
     {"id": "PV_AVAILABLE", "label": "PV surplus is available", "required": true},

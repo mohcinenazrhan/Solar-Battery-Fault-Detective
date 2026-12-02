@@ -19,6 +19,7 @@
     "afterPvPowerW": 3200, "afterPvVoltageV": 365, "timeLabel": "12:15", "afterTimeLabel": "12:35",
     "clearAfterRepair": true
   },
+  "proofClue": "PATH_OPEN",
   "requiredClues": ["PV_LOW_FOR_LIGHT", "LOCAL_SHADE", "SURPLUS_NOT_STORED", "PATH_OPEN"],
   "clues": [
     {"id": "PV_LOW_FOR_LIGHT", "label": "PV output is low for the light", "required": true},

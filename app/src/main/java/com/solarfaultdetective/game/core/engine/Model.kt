@@ -149,6 +149,8 @@ data class CaseDef(
     val sim: SimParams,
     /** Clue id that reports battery charge permission; gates the BMS row of the HUD. */
     val permissionClue: String = "",
+    /** The single clue that most directly proves the diagnosis (daily job principle round). Blank: first required clue. */
+    val proofClue: String = "",
     val requiredClues: List<String>,
     val clues: List<ClueDef>,
     val hotspots: List<Hotspot>,

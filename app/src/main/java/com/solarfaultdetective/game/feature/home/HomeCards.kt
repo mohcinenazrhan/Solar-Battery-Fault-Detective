@@ -153,38 +153,6 @@ internal fun FieldRecordCard(
     }
 }
 
-/** Game modes: the Daily Tool Drill, with its streak and today's state. */
-@Composable
-internal fun DailyDrillCard(drill: DrillRecord, today: Long, onClick: () -> Unit) {
-    val done = Drill.doneToday(drill, today)
-    val streak = Drill.currentStreak(drill, today)
-    val shape = RoundedCornerShape(Radius.Large)
-    Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.horizontalGradient(listOf(HomePalette.EnamelDeep, HomePalette.PanelBlue)), shape)
-            .border(1.dp, HomePalette.PanelEdge, shape)
-            .clickable(role = Role.Button, onClickLabel = if (done) "Review today's drill" else "Start today's drill", onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        ArtImage("ui_drill", Modifier.size(52.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("DAILY TOOL DRILL", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(
-                if (done) "Done today · ${drill.lastScore}/${Drill.QUESTIONS} first try" else "${Drill.QUESTIONS} quick questions · up to ${Drill.xpFor(Drill.QUESTIONS)} XP",
-                color = Palette.Text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                if (streak > 0) "Streak $streak day${if (streak == 1) "" else "s"} · one rest day keeps it" else "Pick the right part and tool for each question.",
-                color = HomePalette.Body, fontSize = 11.5.sp, lineHeight = 15.sp,
-            )
-        }
-        Text(
-            if (done) "Review" else "Play", color = if (done) HomePalette.Cream else Palette.NavyDeep, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (done) Color.White.copy(alpha = 0.12f) else Palette.Gold).padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-    }
-}
 /** Read-only chip with a translucent backing for contrast over artwork. */
 @Composable
 internal fun HomeChip(text: String, textColor: Color = HomePalette.Highlight) {
@@ -249,7 +217,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                     Spacer(Modifier.height(8.dp))
                     val fontScale = LocalDensity.current.fontScale
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val stack = maxWidth < 300.dp || fontScale >= 1.3f
+                        val stack = maxWidth < 260.dp || fontScale >= 1.6f
                         val info: @Composable (Modifier) -> Unit = { m ->
                             Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold) }
@@ -264,7 +232,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                         } else {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 info(Modifier.weight(1f))
-                                DispatchButton(action, state, Modifier, onClick = onStart)
+                                DispatchButton(action, state, Modifier, shortLabel = if (state.phase == Phase.BRIEFING) "Start" else null, onClick = onStart)
                             }
                         }
                     }

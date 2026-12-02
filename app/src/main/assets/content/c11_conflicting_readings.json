@@ -17,6 +17,7 @@
     "condition": "DAY", "irradianceWm2": 700, "afterIrradianceWm2": 960, "afterPvPowerW": 3900, "afterPvVoltageV": 372,
     "afterLoadW": 3200, "timeLabel": "14:20", "afterTimeLabel": "14:30", "sensorBiasW": 1100
   },
+  "proofClue": "SOURCE_SENSOR",
   "requiredClues": ["FEED_FRESH", "SOURCE_SENSOR", "LOCAL_CORROBORATED"],
   "clues": [
     {"id": "FEED_FRESH", "label": "The dashboard sample is fresh, not old", "required": true},

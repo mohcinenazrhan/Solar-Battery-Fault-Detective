@@ -13,6 +13,7 @@
     "batteryTempC": 21, "ambientC": 17
   },
   "permissionClue": "BATT_CHARGE_HELD",
+  "proofClue": "HOLD_OUTLASTED_COLD",
   "requiredClues": ["PV_AVAILABLE", "BATT_CHARGE_HELD", "HOLD_OUTLASTED_COLD"],
   "clues": [
     {"id": "PV_AVAILABLE", "label": "PV surplus is available", "required": true},

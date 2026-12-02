@@ -18,6 +18,7 @@
     "condition": "DAY", "irradianceWm2": 780, "afterPvPowerW": 2900, "afterPvVoltageV": 366,
     "timeLabel": "15:40", "afterTimeLabel": "15:52"
   },
+  "proofClue": "GRID_UNAVAILABLE",
   "requiredClues": ["PV_AVAILABLE", "GRID_UNAVAILABLE", "INVERTER_GRID_WAIT"],
   "clues": [
     {"id": "PV_AVAILABLE", "label": "Sunlight and array voltage are present", "required": true},

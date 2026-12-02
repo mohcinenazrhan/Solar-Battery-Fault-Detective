@@ -19,6 +19,7 @@
     "afterPvPowerW": 3100, "afterPvVoltageV": 372,
     "timeLabel": "02:10", "afterTimeLabel": "10:30"
   },
+  "proofClue": "NIGHT_TIME",
   "requiredClues": ["NIGHT_TIME", "INVERTER_NORMAL_HISTORY"],
   "clues": [
     {"id": "NIGHT_TIME", "label": "Weather and time: the sun is down", "required": true},

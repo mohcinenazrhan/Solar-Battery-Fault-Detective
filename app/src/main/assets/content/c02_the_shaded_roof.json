@@ -19,6 +19,7 @@
     "afterPvPowerW": 3200, "afterPvVoltageV": 365,
     "timeLabel": "12:15", "afterTimeLabel": "12:35"
   },
+  "proofClue": "PV_LOW_FOR_LIGHT",
   "requiredClues": ["LIGHT_BRIGHT", "PV_LOW_FOR_LIGHT", "LOCAL_SHADE"],
   "clues": [
     {"id": "LIGHT_BRIGHT", "label": "Ambient light is bright", "required": true},

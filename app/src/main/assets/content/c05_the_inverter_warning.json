@@ -16,6 +16,7 @@
     "condition": "DAY", "irradianceWm2": 820, "timeLabel": "13:05",
     "profileLoaded": "Profile A · export held", "profileCommissioned": "Profile B · export allowed"
   },
+  "proofClue": "PROFILE_DIFF",
   "requiredClues": ["PROFILE_EVENT", "PROFILE_DIFF", "EXPORT_HELD"],
   "clues": [
     {"id": "PROFILE_EVENT", "label": "Inverter event: control profile disagreement", "required": true},
