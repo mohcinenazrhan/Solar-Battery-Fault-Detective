@@ -241,7 +241,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
 
 /** Compact trailing action with a full phase-specific accessibility label. */
 @Composable
-internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, shortLabel: String? = null, onClick: () -> Unit) {
+internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, shortLabel: String? = null, compact: Boolean = false, onClick: () -> Unit) {
     val short = shortLabel ?: when (state.phase) {
         Phase.BRIEFING -> "Start callout"
         Phase.DEBRIEF -> "Results"
@@ -249,17 +249,18 @@ internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: M
     }
     val shape = RoundedCornerShape(10.dp)
     Box(
-        modifier.heightIn(min = 48.dp).clip(shape)
+        // Compact sits inside a card that is itself the tap target, so the chip can be visually smaller.
+        modifier.heightIn(min = if (compact) 36.dp else 48.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(HomePalette.EnamelDeep, HomePalette.EnamelHigh)), shape)
             .border(1.dp, Brush.verticalGradient(listOf(HomePalette.PanelEdge.copy(alpha = 0.9f), HomePalette.EnamelDeep)), shape)
             .clickable(role = Role.Button, onClickLabel = action.label, onClick = onClick)
             .semantics { contentDescription = action.label + (action.subtitle?.let { ". $it" } ?: "") }
-            .padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+            .padding(start = if (compact) 12.dp else 16.dp, end = if (compact) 8.dp else 12.dp, top = if (compact) 6.dp else 9.dp, bottom = if (compact) 6.dp else 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.clearAndSetSemantics { }) {
-            Text(short, color = HomePalette.Cream, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 14.dp)
+            Text(short, color = HomePalette.Cream, fontSize = if (compact) 12.5.sp else 14.sp, lineHeight = if (compact) 16.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            SolarIcon(IconKind.Chevron, HomePalette.BrassLight, if (compact) 12.dp else 14.dp)
         }
     }
 }
@@ -296,7 +297,7 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                 ),
             ),
         )
-        Column(Modifier.fillMaxWidth().heightIn(min = 176.dp).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 HomeChip(if (case.guidedDefault) "Guided" else "Practice")
                 Spacer(Modifier.width(8.dp))
@@ -305,22 +306,22 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                     textColor = if (solved) Palette.Good else if (active || state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
                 )
             }
-            Column(Modifier.padding(top = 28.dp)) {
+            Column(Modifier.padding(top = 24.dp)) {
                 Text(
                     "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                     color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
                 )
-                Text(case.shortTitle, color = Color.White, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
+                Text(case.shortTitle, color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
                 val stack = LocalDensity.current.fontScale >= 1.3f
                 val info: @Composable (Modifier) -> Unit = { m ->
                     Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold) }
-                        Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 16.sp)
+                        subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold) }
+                        Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.88f), fontSize = 11.sp, lineHeight = 15.sp)
                     }
                 }
                 val button: @Composable (Modifier) -> Unit = { m ->
-                    DispatchButton(HeroAction(label, subtitle), state, m, shortLabel = short, onClick = onClick)
+                    DispatchButton(HeroAction(label, subtitle), state, m, shortLabel = short, compact = true, onClick = onClick)
                 }
                 if (stack) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     info(Modifier.fillMaxWidth()); button(Modifier.align(Alignment.End))
