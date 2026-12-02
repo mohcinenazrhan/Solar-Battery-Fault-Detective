@@ -434,7 +434,7 @@ internal fun ToolsCard(tools: List<ToolDef>, onClick: () -> Unit) {
     val fontScale = LocalDensity.current.fontScale
     Column(
         Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
-            .clickable(role = Role.Button, onClickLabel = "Open field tools guide", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = "Open field kit", onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -442,8 +442,8 @@ internal fun ToolsCard(tools: List<ToolDef>, onClick: () -> Unit) {
             ArtImage("ui_toolbox", Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Field tools", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-                Text("${tools.size} virtual tools. See what each one does.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+                Text("Field kit", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text("Tools, equipment and status signs.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
             }
             SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
         }

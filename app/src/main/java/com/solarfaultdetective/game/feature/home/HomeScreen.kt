@@ -59,5 +59,5 @@ fun HomeScreen(
         SimulationNote(case.disclaimer, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
     }
 
-    if (toolsOpen) ToolsSheet(case.tools, case.disclaimer, onClose = { toolsOpen = false })
+    if (toolsOpen) FieldKitSheet(cases, states, case.disclaimer, onClose = { toolsOpen = false })
 }

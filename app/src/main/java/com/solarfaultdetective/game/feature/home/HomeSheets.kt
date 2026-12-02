@@ -45,34 +45,3 @@ private fun SheetClose(description: String, onClose: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) { SolarIcon(IconKind.Close, Palette.Muted, 18.dp) }
 }
-
-/** What each of the case's tools does in the simulation, using the case's own tool list and artwork. */
-@Composable
-internal fun ToolsSheet(tools: List<ToolDef>, disclaimer: String, onClose: () -> Unit) {
-    SolarSheet(onDismiss = onClose) {
-        SheetTitle("Field tools", "${tools.size} virtual tools for the simulated house") { SheetClose("Close field tools", onClose) }
-        tools.forEach { t ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).panel(Radius.Medium)
-                    .padding(10.dp).semantics(mergeDescendants = true) {},
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val well = RoundedCornerShape(10.dp)
-                // White tool well: never recoloured by High contrast.
-                Box(
-                    Modifier.size(64.dp).clip(well).background(HomePalette.Paper, well),
-                    contentAlignment = Alignment.Center,
-                ) { ArtImage(t.drawable, Modifier.size(56.dp)) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(t.label, color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Text(toolPurpose(t.id), color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text("In a callout, pick a tool, then tap a numbered marker on the house.", color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp)
-        Spacer(Modifier.height(8.dp))
-        SimulationNote(disclaimer, Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-    }
-}
