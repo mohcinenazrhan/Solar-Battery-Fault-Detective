@@ -27,7 +27,6 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_section_feedback">Feedback</string>
-    <string name="settings_section_accessibility">Accessibility</string>
     <string name="settings_section_help">Help</string>
     <string name="settings_section_about">About and privacy</string>
     <string name="settings_sound_title">Sound effects</string>
@@ -43,12 +42,6 @@
     <string name="settings_high_contrast_title">High contrast</string>
     <string name="settings_high_contrast_body">Brighter text and heavier outlines on Home and in cases. Tool pictures keep their white backgrounds.</string>
     <string name="settings_howto_title">How to play</string>
-    <string name="settings_howto_body">Read the quick guide again</string>
-    <string name="settings_about_title">About</string>
-    <string name="settings_about_body">Version %1$s</string>
-    <string name="settings_privacy_title">Privacy</string>
-    <string name="settings_privacy_body">What is stored on this device, and what is not</string>
-    <string name="settings_saved_note">Changes apply straight away and are kept on this device.</string>
 
     <!-- How to play -->
     <string name="guide_title">How to play</string>
@@ -91,22 +84,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_build">Build %1$s</string>
     <string name="about_scope">This offline build includes fifteen cases. No Sun, No Solar?, The Evening Drain, The Shaded Roof, Sensor Gone Silent, Grid Not Available, Cold Battery Morning, Battery Nearly Full, Unexpected House Load and The Hidden Shade end with a finding and a virtual sample, with no repair needed. Battery Not Charging (two independent callouts), The Inverter Warning, Conflicting Readings, The Double Clue, After the Service Visit and The Hold That Stayed need a symbolic virtual repair.</string>
-    <string name="about_notice_title">Virtual training only</string>
     <string name="about_notice_body">Every house, reading, safe state and repair in this game is simulated. It teaches how to reason about faults. It gives no electrical procedures and must not be used to work on real solar, battery or mains equipment. For a real fault, call a qualified professional.</string>
 
     <!-- Privacy -->
-    <string name="privacy_title">Privacy</string>
-    <string name="privacy_lead">Everything stays on this device.</string>
-    <string name="privacy_stored_title">What is stored</string>
-    <string name="privacy_stored_body">Your case progress (scores, badges, notebook readings, hints used and the step you reached in each callout) is saved in a private file in the app\'s own storage. Your daily drill record (last day played, streak and drill XP) is kept in a second private file. Level, XP and reputation are worked out from these and are not stored separately. Your settings, whether you have seen the first-time guide, and whether the in-case guide is on for each callout are kept in private app preferences. Other apps cannot read these files.</string>
-    <string name="privacy_never_title">What the app does not do</string>
-    <string name="privacy_never_body">There is no account or sign-in, no ads, no analytics or tracking and no purchases. The app does not ask for your name, email, location, contacts, photos or microphone. It declares no internet permission, so it cannot send data over the network, and it has no outbound links.</string>
-    <string name="privacy_system_title">Device settings it reads</string>
-    <string name="privacy_system_body">To respect your device, the app checks locally whether animations are removed and whether touch feedback (vibration) is on. These values are not stored or sent anywhere.</string>
-    <string name="privacy_backup_title">Backups</string>
-    <string name="privacy_backup_body">The app opts out of Android cloud backup and device-to-device transfer. Your progress and settings are not copied anywhere and will not move to a new phone.</string>
-    <string name="privacy_clear_title">Clearing data or uninstalling</string>
-    <string name="privacy_clear_body">Clearing the app\'s storage in Android Settings, or uninstalling the app, permanently deletes your progress and settings. They cannot be recovered, and the next launch starts fresh with the first-time guide. Installing an app update keeps them.</string>
-    <string name="privacy_permission_title">About the app\'s permission entry</string>
-    <string name="privacy_permission_body">The app\'s manifest lists one signature-level permission added by an AndroidX library. It only protects the app\'s own internal broadcasts. It is not a request to access your data and Android does not ask you about it.</string>
 </resources>

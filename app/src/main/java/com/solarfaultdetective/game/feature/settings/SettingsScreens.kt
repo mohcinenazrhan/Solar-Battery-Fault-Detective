@@ -1,43 +1,42 @@
 package com.solarfaultdetective.game.feature.settings
 
+import android.content.Context
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.R
-import com.solarfaultdetective.game.designsystem.Emblem
-import com.solarfaultdetective.game.designsystem.IconKind
-import com.solarfaultdetective.game.designsystem.Palette
-import com.solarfaultdetective.game.designsystem.Radius
-import com.solarfaultdetective.game.designsystem.SectionHeading
-import com.solarfaultdetective.game.designsystem.SimulationNote
-import com.solarfaultdetective.game.designsystem.SolarIcon
-import com.solarfaultdetective.game.designsystem.SolarScreen
-import com.solarfaultdetective.game.designsystem.panel
+import com.solarfaultdetective.game.core.engine.CaseDef
+import com.solarfaultdetective.game.core.engine.Drill
+import com.solarfaultdetective.game.core.engine.DrillRecord
+import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.core.engine.Progression
+import com.solarfaultdetective.game.core.engine.RunBadge
+import com.solarfaultdetective.game.designsystem.*
 
 /** Current preference values plus the two device conditions that change how some rows read. */
 data class SettingsValues(
@@ -46,139 +45,293 @@ data class SettingsValues(
     val systemHapticsOff: Boolean, val systemAnimationsOff: Boolean,
 )
 
-/** Full-screen Settings. Every switch writes through immediately; there is nothing to confirm or save. */
+/** What the "Your progress" section shows, derived from saved callouts and the daily record. */
+data class ProgressStats(
+    val solved: Int, val total: Int, val reputation: Int?, val hints: Int, val wrongDiagnoses: Int,
+    val unaided: Int, val dailyDays: Int, val bestRun: Int,
+) {
+    companion object {
+        fun of(cases: List<CaseDef>, states: Map<String, MissionState>, drill: DrillRecord, today: Long): ProgressStats {
+            val all = cases.mapNotNull { states[it.id] }
+            return ProgressStats(
+                solved = all.count { it.bestScore > 0 }, total = cases.size,
+                reputation = Progression.reputation(cases, states),
+                hints = all.sumOf { it.hintsUsed }, wrongDiagnoses = all.sumOf { it.wrongGuesses.size },
+                unaided = all.count { RunBadge.SHARP_EYE.name in it.badges },
+                dailyDays = drill.daysPlayed, bestRun = maxOf(drill.bestStreak, Drill.currentStreak(drill, today)),
+            )
+        }
+    }
+}
+
+/** Full-screen Settings, laid out like PipeCraft's. Every switch writes through immediately; nothing to confirm or save. */
 @Composable
 fun SettingsScreen(
-    values: SettingsValues, versionName: String, scroll: ScrollState,
+    values: SettingsValues, stats: ProgressStats, versionName: String, scroll: ScrollState,
     onSound: (Boolean) -> Unit, onCaptions: (Boolean) -> Unit, onHaptics: (Boolean) -> Unit,
     onReduceMotion: (Boolean) -> Unit, onHighContrast: (Boolean) -> Unit,
-    onOpenGuide: () -> Unit, onOpenAbout: () -> Unit, onOpenPrivacy: () -> Unit, onBack: () -> Unit,
+    onOpenGuide: () -> Unit, onOpenAbout: () -> Unit, onOpenPrivacy: () -> Unit, onOpenTerms: () -> Unit,
+    onReset: () -> Unit, onBack: () -> Unit,
 ) {
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
     SolarScreen(stringResource(R.string.settings_title), onBack, scroll = scroll) {
-        SectionHeading(stringResource(R.string.settings_section_feedback))
-        SettingsCard {
+        Section(stringResource(R.string.settings_section_feedback), IconKind.Bolt) {
             SwitchRow(stringResource(R.string.settings_sound_title), stringResource(R.string.settings_sound_body), values.sound, onSound)
-            Divider()
             SwitchRow(stringResource(R.string.settings_captions_title), stringResource(R.string.settings_captions_body), values.captions, onCaptions)
-            Divider()
             SwitchRow(
                 stringResource(R.string.settings_haptics_title),
                 stringResource(if (values.systemHapticsOff) R.string.settings_haptics_body_system else R.string.settings_haptics_body),
                 values.haptics, onHaptics,
             )
         }
-        SectionHeading(stringResource(R.string.settings_section_accessibility))
-        SettingsCard {
+        Section("Comfort & accessibility", IconKind.Sun) {
             SwitchRow(
                 stringResource(R.string.settings_reduce_motion_title),
                 stringResource(if (values.systemAnimationsOff) R.string.settings_reduce_motion_body_system else R.string.settings_reduce_motion_body),
                 values.reduceMotion, onReduceMotion,
             )
-            Divider()
             SwitchRow(stringResource(R.string.settings_high_contrast_title), stringResource(R.string.settings_high_contrast_body), values.highContrast, onHighContrast)
+            Text(
+                "Text follows your phone's font size setting. Pass and fail always use an icon as well as colour.",
+                color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp,
+            )
         }
-        SectionHeading(stringResource(R.string.settings_section_help))
-        SettingsCard {
-            NavRow(stringResource(R.string.settings_howto_title), stringResource(R.string.settings_howto_body), onOpenGuide)
+        Section(stringResource(R.string.settings_section_help), IconKind.Help) {
+            LinkRow(stringResource(R.string.settings_howto_title), onOpenGuide)
         }
-        SectionHeading(stringResource(R.string.settings_section_about))
-        SettingsCard {
-            NavRow(stringResource(R.string.settings_about_title), stringResource(R.string.settings_about_body, versionName), onOpenAbout)
-            Divider()
-            NavRow(stringResource(R.string.settings_privacy_title), stringResource(R.string.settings_privacy_body), onOpenPrivacy)
-        }
-        Text(stringResource(R.string.settings_saved_note), color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 4.dp))
-    }
-}
-
-/** About: installed version and a brief, specific virtual-training notice. No links. */
-@Composable
-fun AboutScreen(versionName: String, versionCode: Long, scroll: ScrollState, onBack: () -> Unit) {
-    SolarScreen(stringResource(R.string.about_title), onBack, scroll = scroll) {
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-            Emblem(72)
-            Spacer(Modifier.width(14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.app_name), color = Palette.Text, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.about_version, versionName), color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp)
-                Text(stringResource(R.string.about_build, versionCode.toString()), color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Section("Your progress", IconKind.Check) {
+            StatRow("Callouts solved", "${stats.solved} of ${stats.total}")
+            StatRow("Reputation", stats.reputation?.let { "$it · ${Progression.reputationLabel(it)}" } ?: "Not yet")
+            StatRow("Solved without hints", "${stats.unaided}")
+            StatRow("Hints used", "${stats.hints}")
+            StatRow("Wrong diagnoses", "${stats.wrongDiagnoses}")
+            StatRow("Daily jobs played", "${stats.dailyDays} · best run ${stats.bestRun}")
+            Text("Kept only on this device. Nothing is sent anywhere.", color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Reset all progress") { confirmReset = true },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SolarIcon(IconKind.Close, Palette.Coral, 16.dp)
+                Text("Reset all progress", color = Palette.Coral, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text(stringResource(R.string.about_scope), color = Palette.Text, fontSize = 15.sp, lineHeight = 22.sp)
-        InfoPanel(stringResource(R.string.about_notice_title), stringResource(R.string.about_notice_body))
+        Section(stringResource(R.string.settings_section_about), IconKind.Info) {
+            LinkRow("About ${stringResource(R.string.app_name)}", onOpenAbout)
+            LinkRow("Privacy policy", onOpenPrivacy)
+            LinkRow("Terms of use", onOpenTerms)
+            StatRow("Version", versionName)
+        }
+        Text(
+            stringResource(R.string.about_notice_body),
+            color = Palette.Muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+        )
+    }
+    if (confirmReset) AlertDialog(
+        onDismissRequest = { confirmReset = false },
+        containerColor = Palette.Card,
+        title = { Text("Reset all progress?", color = Palette.Text, fontWeight = FontWeight.Bold) },
+        text = {
+            Text(
+                "This deletes every callout's progress, score and badge, and your daily job record, on this device. Settings are kept. It cannot be undone.",
+                color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp,
+            )
+        },
+        confirmButton = { TextButton({ confirmReset = false; onReset() }) { Text("Reset", color = Palette.Coral, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton({ confirmReset = false }) { Text("Cancel", color = Palette.Text) } },
+    )
+}
+
+/** About: brand, version, what the game is, and links to the legal pages and acknowledgements. */
+@Composable
+fun AboutScreen(
+    versionName: String, versionCode: Long, scroll: ScrollState,
+    onOpenPrivacy: () -> Unit, onOpenTerms: () -> Unit, onOpenAcknowledgements: () -> Unit, onBack: () -> Unit,
+) {
+    SolarScreen(stringResource(R.string.about_title), onBack, scroll = scroll) {
+        Column(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Emblem(120)
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.app_name), color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text(
+                stringResource(R.string.about_version, versionName) + " · " + stringResource(R.string.about_build, versionCode.toString()),
+                color = Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Panel {
+            Text(
+                "Solar & Battery Fault Detective turns home solar and battery callouts into evidence puzzles. Inspect a virtual house, " +
+                    "take simulated readings, prove a diagnosis, make it safe, apply a symbolic fix and verify the result.",
+                color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 20.sp,
+            )
+            Text(stringResource(R.string.about_scope), color = Palette.Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+        Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(vertical = 4.dp)) {
+            AboutRow("Privacy policy", IconKind.Lock, onOpenPrivacy)
+            Hairline()
+            AboutRow("Terms of use", IconKind.Notebook, onOpenTerms)
+            Hairline()
+            AboutRow("Acknowledgements", IconKind.Check, onOpenAcknowledgements)
+        }
+        Text(
+            stringResource(R.string.about_notice_body) + "\n© 2026 Solar & Battery Fault Detective.",
+            color = Palette.Muted, fontSize = 11.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
-/** Privacy: plain-language statement of what this build stores and requests (checked against the merged manifest). */
+/** Renders a bundled Markdown file from assets/legal: `#`/`##` headings, `-` bullets and `**bold**`. */
 @Composable
-fun PrivacyScreen(scroll: ScrollState, onBack: () -> Unit) {
-    SolarScreen(stringResource(R.string.privacy_title), onBack, scroll = scroll) {
-        Text(stringResource(R.string.privacy_lead), color = Palette.Text, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
-        InfoPanel(stringResource(R.string.privacy_stored_title), stringResource(R.string.privacy_stored_body))
-        InfoPanel(stringResource(R.string.privacy_never_title), stringResource(R.string.privacy_never_body))
-        InfoPanel(stringResource(R.string.privacy_system_title), stringResource(R.string.privacy_system_body))
-        InfoPanel(stringResource(R.string.privacy_backup_title), stringResource(R.string.privacy_backup_body))
-        InfoPanel(stringResource(R.string.privacy_clear_title), stringResource(R.string.privacy_clear_body))
-        InfoPanel(stringResource(R.string.privacy_permission_title), stringResource(R.string.privacy_permission_body))
-        SimulationNote(stringResource(R.string.about_notice_body), Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+fun LegalDocumentScreen(title: String, resource: String, scroll: ScrollState, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val blocks = remember(resource) { LegalDocument.blocks(LegalDocument.load(context, resource)) }
+    SolarScreen(title, onBack, scroll = scroll) {
+        blocks.forEach { b ->
+            when (b) {
+                is LegalDocument.Block.Heading -> Text(
+                    b.text, color = if (b.level == 1) Color.White else Palette.Gold,
+                    fontSize = if (b.level == 1) 24.sp else 17.sp, lineHeight = if (b.level == 1) 29.sp else 22.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(top = if (b.level == 1) 0.dp else 8.dp).semantics { heading() },
+                )
+                is LegalDocument.Block.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("•", color = Palette.SolarBlue, fontSize = 14.sp, lineHeight = 21.sp)
+                    Text(b.text, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                }
+                is LegalDocument.Block.Paragraph -> Text(b.text, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 21.sp)
+            }
+        }
+    }
+}
+
+/** Open-source libraries and content credits. */
+@Composable
+fun AcknowledgementsScreen(scroll: ScrollState, onBack: () -> Unit) {
+    val items = listOf(
+        "AndroidX and Jetpack Compose" to "The Android Open Source Project. Apache License 2.0.",
+        "Material 3 for Compose" to "The Android Open Source Project. Apache License 2.0.",
+        "Kotlin and kotlinx.serialization" to "JetBrains s.r.o. and contributors. Apache License 2.0.",
+        "Artwork" to "House scenes, tools, equipment, badges and medals were made for this game.",
+        "Simulation" to "All systems, readings and device behaviours are fictional and simplified for learning. They describe no real product.",
+    )
+    SolarScreen("Acknowledgements", onBack, scroll = scroll) {
+        items.forEach { (title, detail) ->
+            Panel {
+                Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(detail, color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+    }
+}
+
+object LegalDocument {
+    sealed interface Block {
+        data class Heading(val text: String, val level: Int) : Block
+        data class Bullet(val text: AnnotatedString) : Block
+        data class Paragraph(val text: AnnotatedString) : Block
+    }
+
+    fun load(context: Context, resource: String): String =
+        runCatching { context.assets.open("legal/$resource.md").bufferedReader().use { it.readText() } }.getOrDefault("")
+
+    fun blocks(text: String): List<Block> = text.lines().mapNotNull { line ->
+        val t = line.trim()
+        when {
+            t.isEmpty() -> null
+            t.startsWith("## ") -> Block.Heading(t.drop(3), 2)
+            t.startsWith("# ") -> Block.Heading(t.drop(2), 1)
+            t.startsWith("- ") -> Block.Bullet(inline(t.drop(2)))
+            else -> Block.Paragraph(inline(t))
+        }
+    }
+
+    private val bold = Regex("""\*\*(.+?)\*\*""")
+
+    fun inline(source: String): AnnotatedString = buildAnnotatedString {
+        var i = 0
+        for (m in bold.findAll(source)) {
+            append(source.substring(i, m.range.first))
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Color.White)) { append(m.groupValues[1]) }
+            i = m.range.last + 1
+        }
+        append(source.substring(i))
     }
 }
 
 @Composable
-private fun InfoPanel(title: String, body: String) {
-    Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        Text(body, color = Palette.Muted, fontSize = 14.sp, lineHeight = 21.sp)
+private fun Section(title: String, icon: IconKind, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.padding(start = 4.dp, top = 6.dp).semantics(mergeDescendants = true) { heading() },
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SolarIcon(icon, Palette.Gold, 13.dp)
+            Text(title.uppercase(), color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+        }
+        Panel(spacing = 14.dp, content = content)
     }
 }
 
 @Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().panel(Radius.Large), content = content)
+private fun Panel(spacing: androidx.compose.ui.unit.Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
 }
 
 @Composable
-private fun Divider() {
+private fun Hairline() {
     Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(Palette.LineSoft))
-}
-
-@Composable
-private fun RowText(title: String, hint: String, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
-        Text(hint, color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
-    }
 }
 
 /** Whole row toggles (48dp+ target, Switch role, state spoken by the platform); the Switch is a visual only. */
 @Composable
 private fun SwitchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RowText(title, hint, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            Text(hint, color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        }
         Switch(
             checked = checked, onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Palette.OnAccent, checkedTrackColor = Palette.Gold, checkedBorderColor = Palette.Gold,
-                uncheckedThumbColor = Palette.Text, uncheckedTrackColor = Palette.NavyDeep, uncheckedBorderColor = Palette.Line,
+                checkedThumbColor = Color.White, checkedTrackColor = Palette.Good, checkedBorderColor = Palette.Good,
+                uncheckedThumbColor = Color.White, uncheckedTrackColor = Color.White.copy(alpha = 0.16f), uncheckedBorderColor = Color.Transparent,
             ),
         )
     }
 }
 
 @Composable
-private fun NavRow(title: String, hint: String, onClick: () -> Unit) {
+private fun LinkRow(title: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowText(title, hint, Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        SolarIcon(IconKind.Chevron, Palette.Steel, 18.dp)
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        SolarIcon(IconKind.Chevron, Palette.Muted, 14.dp)
+    }
+}
+
+@Composable
+private fun AboutRow(title: String, icon: IconKind, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { SolarIcon(icon, Palette.Gold, 16.dp) }
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        SolarIcon(IconKind.Chevron, Palette.Muted, 14.dp)
+    }
+}
+
+@Composable
+private fun StatRow(title: String, value: String) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.weight(1f))
+        Text(value, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
     }
 }

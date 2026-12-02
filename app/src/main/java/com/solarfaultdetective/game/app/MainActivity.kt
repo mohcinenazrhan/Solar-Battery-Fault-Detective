@@ -38,7 +38,9 @@ import com.solarfaultdetective.game.core.data.DrillStore
 import com.solarfaultdetective.game.feature.mission.MissionScreen
 import com.solarfaultdetective.game.feature.results.DebriefScreen
 import com.solarfaultdetective.game.feature.settings.AboutScreen
-import com.solarfaultdetective.game.feature.settings.PrivacyScreen
+import com.solarfaultdetective.game.feature.settings.AcknowledgementsScreen
+import com.solarfaultdetective.game.feature.settings.LegalDocumentScreen
+import com.solarfaultdetective.game.feature.settings.ProgressStats
 import com.solarfaultdetective.game.feature.settings.SettingsScreen
 import com.solarfaultdetective.game.feature.settings.SettingsValues
 
@@ -66,6 +68,13 @@ class MissionHost(val cases: List<CaseDef>, private val store: SnapshotStore) {
 
     fun dispatch(intent: Intent) {
         states = states + (activeId to Engine.reduce(case, state, intent).state)
+        persist()
+    }
+
+    /** Settings > Reset all progress: every callout back to a fresh briefing, first case active. */
+    fun resetAll() {
+        states = cases.associate { it.id to MissionState() }
+        activeId = cases.first().id
         persist()
     }
 
@@ -210,6 +219,7 @@ class MainActivity : ComponentActivity() {
                                             systemHapticsOff = settings.systemHapticsOff(),
                                             systemAnimationsOff = AppSettings.systemAnimationsOff(this@MainActivity),
                                         ),
+                                        stats = ProgressStats.of(host.cases, host.states, drill, today),
                                         versionName = versionName, scroll = rememberScrollState(),
                                         // Turning a channel on plays one confirming cue through the live settings.
                                         onSound = { settings.updateSound(it); if (it) player.cue(Cue.Click) },
@@ -220,10 +230,18 @@ class MainActivity : ComponentActivity() {
                                         onOpenGuide = { navigate(Route.Guide) },
                                         onOpenAbout = { navigate(Route.About) },
                                         onOpenPrivacy = { navigate(Route.Privacy) },
+                                        onOpenTerms = { navigate(Route.Terms) },
+                                        onReset = { host.resetAll(); drill = com.solarfaultdetective.game.core.engine.DrillRecord(); drillStore.save(drill) },
                                         onBack = ::back,
                                     )
-                                    Route.About -> AboutScreen(versionName, versionCode, rememberScrollState(), onBack = ::back)
-                                    Route.Privacy -> PrivacyScreen(rememberScrollState(), onBack = ::back)
+                                    Route.About -> AboutScreen(
+                                        versionName, versionCode, rememberScrollState(),
+                                        onOpenPrivacy = { navigate(Route.Privacy) }, onOpenTerms = { navigate(Route.Terms) },
+                                        onOpenAcknowledgements = { navigate(Route.Acknowledgements) }, onBack = ::back,
+                                    )
+                                    Route.Privacy -> LegalDocumentScreen("Privacy policy", "PrivacyPolicy", rememberScrollState(), onBack = ::back)
+                                    Route.Terms -> LegalDocumentScreen("Terms of use", "Terms", rememberScrollState(), onBack = ::back)
+                                    Route.Acknowledgements -> AcknowledgementsScreen(rememberScrollState(), onBack = ::back)
                                 }
                             }
                         }
