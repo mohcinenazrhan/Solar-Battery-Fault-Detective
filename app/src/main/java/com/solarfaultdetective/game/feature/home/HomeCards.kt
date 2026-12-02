@@ -334,23 +334,23 @@ internal fun CasebookCard(chapters: List<RoadmapChapter>, onClick: () -> Unit) {
                 ),
             ),
         )
-        Column(
-            Modifier.fillMaxWidth(0.64f).align(Alignment.CenterEnd).heightIn(min = 108.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.Center,
+        val contentWidth = if (LocalDensity.current.fontScale >= 1.3f) 0.84f else 0.68f
+        Row(
+            Modifier.fillMaxWidth(contentWidth).align(Alignment.CenterEnd)
+                .heightIn(min = 108.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ArtImage("home_missions", Modifier.size(32.dp))
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text("Casebook", color = Palette.Text, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("$total cases · ${chapters.size} chapters", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
-                }
+            ArtImage("home_missions", Modifier.size(28.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Casebook", color = Palette.Text, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                Text("$total cases · ${chapters.size} chapters", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+                Text(
+                    if (live == total) "$live playable" else "$live playable · ${total - live} previews",
+                    color = HomePalette.Highlight, fontSize = 12.sp, lineHeight = 16.sp,
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$live playable · ${total - live} in development", color = HomePalette.Highlight, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
-                SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
-            }
+            SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
         }
     }
 }
