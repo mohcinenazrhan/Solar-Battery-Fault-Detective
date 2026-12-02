@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -161,9 +162,20 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
     val action = heroAction(case, state)
     val showSolvedStatus = state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))
     Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
-        Box(Modifier.fillMaxWidth()) {
-            if (art != 0) Image(painterResource(art), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-            else Box(Modifier.matchParentSize().background(HomePalette.Selected))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val scene = if (art != 0) painterResource(art) else null
+            val sceneSize = scene?.intrinsicSize
+            val imageHeight = if (sceneSize != null && sceneSize.isSpecified && sceneSize.width > 0f) {
+                maxWidth * (sceneSize.height / sceneSize.width)
+            } else {
+                124.dp
+            }
+
+            if (scene != null) {
+                Image(scene, null, Modifier.matchParentSize(), contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter)
+            } else {
+                Box(Modifier.matchParentSize().background(HomePalette.Selected))
+            }
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
@@ -173,7 +185,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                 ),
             )
             Column(
-                Modifier.fillMaxWidth().heightIn(min = 124.dp).padding(16.dp),
+                Modifier.fillMaxWidth().heightIn(min = imageHeight).padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
