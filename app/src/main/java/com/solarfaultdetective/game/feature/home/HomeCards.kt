@@ -311,8 +311,7 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                     "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                     color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
                 )
-                Text(case.shortTitle, color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
+                Text(case.shortTitle, color = Color.White, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
                 val stack = LocalDensity.current.fontScale >= 1.3f
                 val info: @Composable (Modifier) -> Unit = { m ->
                     Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -325,7 +324,8 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                 }
                 if (stack) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     info(Modifier.fillMaxWidth()); button(Modifier.align(Alignment.End))
-                } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Bottom-aligned so the taller button never pushes the description away from the title.
                     info(Modifier.weight(1f)); button(Modifier)
                 }
             }
