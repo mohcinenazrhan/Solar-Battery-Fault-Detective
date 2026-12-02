@@ -34,7 +34,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "pv", "tool": "multimeter", "question": "Is the sun doing its part?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
@@ -59,7 +60,10 @@
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V is present. No warning.", "clue": "INVERTER_GRID_WAIT"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Cool and normal. Idle, not overheating."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Output is idle: {pvW} W delivered, {exportW} W exported."},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter modes", "text": "With no utility on the grid side, the inverter holds in {inverter} mode and exports nothing."}
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter modes", "text": "With no utility on the grid side, the inverter holds in {inverter} mode and exports nothing."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Panels clean and in full sun. Nothing loose or damaged."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light slow blue: waiting. No warning light."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Neighbouring houses are dark too. The meter display is blank."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

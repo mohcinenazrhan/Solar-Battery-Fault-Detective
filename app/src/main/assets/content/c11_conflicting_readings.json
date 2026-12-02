@@ -35,7 +35,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "gateway", "tool": "multimeter", "question": "Is the dashboard number old?", "cta": "Read dashboard", "nextLabel": "Next: read the dashboard feed",
@@ -65,7 +66,11 @@
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "No battery events."},
     {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charging at {chargeW} W. That fits a {loadW} W house load, not {gwLoadW} W."},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal temperature."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery takes whatever solar the house does not use."}
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery takes whatever solar the house does not use."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green. No warning light."},
+    {"id": "gateway_visual", "hotspot": "gateway", "tool": "visual", "title": "Gateway at a glance", "text": "Power and data lights blinking normally: the feed is fresh."},
+    {"id": "meter_visual", "hotspot": "meter", "tool": "visual", "title": "Local meter at a glance", "text": "Meter display is updating and reads lower than the app figure."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

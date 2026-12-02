@@ -45,7 +45,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "weather", "tool": "multimeter", "question": "Does the light change through the day?", "cta": "Check the light", "nextLabel": "Next: check the light",
@@ -70,7 +71,10 @@
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Status: {inverter}."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House load {loadW} W, solar {pvW} W. The {surplusW} W of spare solar is charging the battery at {chargeW} W."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. It is not limiting output."},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter strings", "text": "One inverter, two strings. Only the lower string drops at {dipTime}; the upper string does not."}
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter strings", "text": "One inverter, two strings. Only the lower string drops at {dipTime}; the upper string does not."},
+    {"id": "weather_visual", "hotspot": "weather", "tool": "visual", "title": "Weather & time at a glance", "text": "Steady bright light. A flagpole and a chimney stand near the array's east side."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "At this hour a thin shadow from the chimney falls across the lower string. No damage."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter history at a glance", "text": "Status light steady green. No warning light."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

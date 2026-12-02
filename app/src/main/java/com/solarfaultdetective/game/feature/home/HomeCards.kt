@@ -428,7 +428,7 @@ internal fun CasebookCard(chapters: List<RoadmapChapter>, onClick: () -> Unit) {
     }
 }
 
-/** Tactile strip of the five real tool artworks. The whole card opens the tool guide. */
+/** Tactile strip of the six real tool artworks. The whole card opens the tool guide. */
 @Composable
 internal fun ToolsCard(tools: List<ToolDef>, onClick: () -> Unit) {
     val fontScale = LocalDensity.current.fontScale
@@ -448,8 +448,8 @@ internal fun ToolsCard(tools: List<ToolDef>, onClick: () -> Unit) {
             SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Five across at default text size; three per row when labels would otherwise break mid-word.
-            val cols = if (fontScale <= 1.05f && maxWidth >= 300.dp) tools.size.coerceIn(1, 5) else 3
+            // All six across at default text size; three per row when labels would otherwise break mid-word.
+            val cols = if (fontScale <= 1.05f && maxWidth >= 300.dp) tools.size.coerceIn(1, 6) else 3
             val gap = 6.dp
             val tileWidth = (maxWidth - gap * (cols - 1)) / cols
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

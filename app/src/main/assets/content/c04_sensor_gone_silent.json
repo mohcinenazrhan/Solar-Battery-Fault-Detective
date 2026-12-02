@@ -36,7 +36,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "gateway", "tool": "multimeter", "question": "How old is the dashboard's number?", "cta": "Read the snapshot", "nextLabel": "Next: read the snapshot",
@@ -62,7 +63,11 @@
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W. House load {loadW} W."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. Working, not limiting."},
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Taking in {chargeW} W."},
-    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "No battery events."}
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "No battery events."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. The house is clearly running: lights and appliances are on."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green. No warning light."},
+    {"id": "gateway_visual", "hotspot": "gateway", "tool": "visual", "title": "Gateway at a glance", "text": "Power light on, but the data light is not blinking. It has not sent a sample in a while."},
+    {"id": "meter_visual", "hotspot": "meter", "tool": "visual", "title": "Local meter at a glance", "text": "Meter display is updating every few seconds."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

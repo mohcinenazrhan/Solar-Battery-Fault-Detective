@@ -75,6 +75,7 @@ internal fun toolPurpose(toolId: String): String = when (toolId) {
     "clamp" -> "Shows simulated power flow: solar output, house load, battery charge and grid export."
     "diagram" -> "Shows how the simulated parts connect and what each branch is doing."
     "log" -> "Lists recent simulated system events and the state of each path."
+    "visual" -> "A quick look at the part: status lights, labels, frost, shade or anything out of place."
     else -> "Takes a simulated reading from the part you tap."
 }
 

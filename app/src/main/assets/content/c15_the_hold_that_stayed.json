@@ -31,7 +31,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "pv", "tool": "multimeter", "question": "Is there spare solar power?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
@@ -58,7 +59,11 @@
     {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "Controller signal: charging {bms}. Path to inverter: {path}.", "clue": "BATT_CHARGE_HELD"},
     {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "Grid is {grid} and normal."},
     {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Export is about {exportW} W.{exportNote}"},
-    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."}
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Panels clean and dry. Last night's frost has melted."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light amber: warning. The battery branch shows a hold symbol."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "No frost on the cabinet now. Status light still shows the hold symbol."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Line and meter look normal."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

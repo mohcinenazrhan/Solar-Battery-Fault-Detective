@@ -35,7 +35,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "battery", "tool": "multimeter", "question": "How full is the battery?", "cta": "Check battery level", "nextLabel": "Next: check battery level",
@@ -60,7 +61,10 @@
     {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "Grid is {grid} and normal at the meter."},
     {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "No grid events."},
     {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal warmth."},
-    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The meter sits between the house and the grid and counts what leaves."}
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The meter sits between the house and the grid and counts what leaves."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Level bar nearly full, charge light pulsing slowly. No warning light."},
+    {"id": "meter_visual", "hotspot": "meter", "tool": "visual", "title": "Local meter at a glance", "text": "Meter display shows a small export arrow."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

@@ -37,7 +37,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "weather", "tool": "multimeter", "question": "How bright is it really?", "cta": "Check the light", "nextLabel": "Next: check the light",
@@ -63,7 +64,12 @@
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Plenty of room to charge."},
     {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery is taking in {chargeW} W."},
     {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "Grid is {grid} and normal."},
-    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."}
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
+    {"id": "weather_visual", "hotspot": "weather", "tool": "visual", "title": "Weather & time at a glance", "text": "Bright sky with a few thin clouds. The neighbour's tree throws a long shadow at this hour."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Lower panels sit in the shade of the tree; the upper rows are in full sun. No damage."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Line and meter look normal."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green. No warning light."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

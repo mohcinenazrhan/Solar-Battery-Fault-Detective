@@ -38,7 +38,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "dryer", "tool": "clamp", "question": "What is using so much power?", "cta": "Check dryer load", "nextLabel": "Next: check dryer load",
@@ -68,7 +69,11 @@
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Event: {event}. No hold and no fault. Charge permission is active; there is simply no spare solar to charge with.", "clue": "BATT_COVERING"},
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Battery {bms} charging."},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal warmth for a battery under load."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery covers whatever solar cannot supply, and charges only from surplus."}
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery covers whatever solar cannot supply, and charges only from surplus."},
+    {"id": "dryer_visual", "hotspot": "dryer", "tool": "visual", "title": "Dryer branch at a glance", "text": "The dryer is running a heavy cycle; the drum is turning and the panel shows 50 minutes left."},
+    {"id": "monitor_visual", "hotspot": "monitor", "tool": "visual", "title": "House monitor at a glance", "text": "House monitor shows the dryer as the largest load right now."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Level bar dropping, discharge light on. No warning light."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV view at a glance", "text": "Panels clean and in full sun. Nothing loose or damaged."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

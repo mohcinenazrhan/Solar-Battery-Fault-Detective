@@ -26,7 +26,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "observations": [
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Virtual PV string shows {pvV} V and {pvKw} kW available. The sun is doing its job.", "clue": "PV_AVAILABLE"},
@@ -48,7 +49,11 @@
     {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Export is about {exportW} W.{exportNote}"},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
     {"id": "grid_thermal", "hotspot": "grid", "tool": "thermal", "title": "Grid heat", "text": "Nothing unusual."},
-    {"id": "grid_diagram", "hotspot": "grid", "tool": "diagram", "title": "Grid in the diagram", "text": "Grid connects through the inverter. Normal."}
+    {"id": "grid_diagram", "hotspot": "grid", "tool": "diagram", "title": "Grid in the diagram", "text": "Grid connects through the inverter. Normal."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Panels clean and in full sun. Nothing loose or damaged."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light amber: warning. The display shows a hold symbol on the battery branch."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light amber and level bar low. The battery display shows the hold symbol too."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Line and meter look normal."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

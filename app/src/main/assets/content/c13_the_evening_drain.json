@@ -37,7 +37,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "weather", "tool": "multimeter", "question": "Can solar help right now?", "cta": "Check weather and time", "nextLabel": "Next: check weather and time",
@@ -64,7 +65,12 @@
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Slightly warm from steady discharge. Even across the cabinet, no hot spots."},
     {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery role", "text": "After sunset the battery covers the house first; the grid tops up only when it runs low."},
     {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "Grid is {grid} and normal, ready if the battery runs low."},
-    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."}
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
+    {"id": "weather_visual", "hotspot": "weather", "tool": "visual", "title": "Weather & time at a glance", "text": "Dark outside, kitchen and laundry lights on inside."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Panels clean and intact, dark under the night sky."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. The house is clearly busy: oven and laundry running."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Line and meter look normal."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Level bar under half, discharge light on. No warning light."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

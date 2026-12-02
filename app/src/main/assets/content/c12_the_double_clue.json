@@ -38,7 +38,8 @@
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
     {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
-    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
   "guide": [
     {"hotspot": "pv", "tool": "multimeter", "question": "Is the array making what this light should give?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
@@ -70,7 +71,11 @@
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. The controller {bms} charging."},
     {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery is taking in {chargeW} W."},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal temperature."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery link", "text": "The link between inverter and battery reads {path}."}
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery link", "text": "The link between inverter and battery reads {path}."},
+    {"id": "weather_visual", "hotspot": "weather", "tool": "visual", "title": "Weather & time at a glance", "text": "Bright midday light. The tree beside the house has grown over the roof edge."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Branches shade part of the lower rows. The rest of the array is in full sun."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light amber: warning. The battery branch icon is flashing."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green, level bar low. No warning on the battery itself."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [

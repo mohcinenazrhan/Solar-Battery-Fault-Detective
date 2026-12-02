@@ -88,6 +88,10 @@ internal val FIELD_KIT: List<KitEntry> = listOf(
         "Lists recent simulated events, codes and the state of each path.",
         "Timestamped events, synthetic codes, service and history records.",
         "All codes are invented for the game.", setOf("log")),
+    KitEntry("visual", KitSection.TOOLS, "Visual check", "tool_visual",
+        "A quick look at the part before you measure anything.",
+        "Status lights, symbols, labels, frost, shade and what is running nearby.",
+        "Looking only. The game never asks you to open or touch equipment.", setOf("visual")),
 
     KitEntry("pv", KitSection.EQUIPMENT, "PV array", "kit_pv_array",
         "Turns daylight into power. Output follows the light it receives.",
