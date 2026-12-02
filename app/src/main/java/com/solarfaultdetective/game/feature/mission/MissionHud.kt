@@ -27,6 +27,7 @@ import com.solarfaultdetective.game.core.engine.Engine
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.core.engine.Phase
 import com.solarfaultdetective.game.core.engine.Telemetry
+import com.solarfaultdetective.game.core.engine.TraceRow
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -186,6 +187,10 @@ internal fun readoutItems(keys: List<String>, t: Telemetry): List<ReadoutItem> =
         "SOC" -> ReadoutItem("Battery level", pct(t.socPercent))
         "SURPLUS" -> ReadoutItem("Spare solar", kw((t.pvPowerW - t.loadW).coerceAtLeast(0)))
         "STAGE" -> t.chargeStage.takeIf { it.isNotBlank() }?.let { ReadoutItem("Charge stage", it) }
+        "LIGHT" -> t.lightWm2.takeIf { it >= 0 }?.let { ReadoutItem("Light", "$it W/m²") }
+        "DASHBOARD" -> t.gatewayLoadW.takeIf { it >= 0 }?.let { ReadoutItem("Dashboard feed", kw(it)) }
+        "LOCAL" -> if (t.gatewayLoadW >= 0) ReadoutItem("Local meter", kw(t.loadW)) else null
+        "FEED_AGE" -> t.feedAgeText.takeIf { it.isNotBlank() }?.let { ReadoutItem("Feed age", it) }
         "BATTERY" -> when {
             t.dischargeW > 0 -> ReadoutItem("Battery supplying", "${t.dischargeW} W")
             t.batteryChargeW > 0 -> ReadoutItem("Battery charging", "${t.batteryChargeW} W")
@@ -215,6 +220,33 @@ internal fun ContextReadout(items: List<ReadoutItem>) {
             Column(Modifier.weight(1f)) {
                 Text(it.label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Text(it.value, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/**
+ * Compact generation trace: one plain row per sample with its light and an output bar. Rows well below what their light
+ * normally gives are coral; the sample on screen is marked. Passive: no borders, not tappable.
+ */
+@Composable
+internal fun TraceCard(rows: List<TraceRow>) {
+    if (rows.isEmpty()) return
+    val top = rows.maxOf { it.pvPowerW }.coerceAtLeast(1)
+    val summary = "Generation trace. " + rows.joinToString(". ") {
+        "${it.label}: ${kw(it.pvPowerW)} at ${it.lightWm2} watts per square metre, ${if (it.low) "low for the light" else "normal"}"
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = summary }) {
+        Text("GENERATION TRACE · LIGHT AND OUTPUT", color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        rows.forEach { r ->
+            val tint = if (r.low) Palette.Coral else Palette.Gold
+            Row(Modifier.fillMaxWidth().heightIn(min = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(r.label, color = if (r.current) Palette.Text else Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = if (r.current) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(0.9f))
+                Text("${r.lightWm2} W/m²", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.weight(0.8f))
+                Box(Modifier.weight(1.1f).height(8.dp).background(Palette.LineSoft, CircleShape)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(r.pvPowerW.toFloat() / top).background(tint, CircleShape))
+                }
+                Text(kw(r.pvPowerW), color = tint, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
             }
         }
     }

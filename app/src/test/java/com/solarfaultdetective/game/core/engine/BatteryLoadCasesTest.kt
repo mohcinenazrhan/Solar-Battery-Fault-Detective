@@ -55,7 +55,7 @@ class BatteryLoadCasesTest {
     }
 
     @Test fun bundledListLoadsEveryCaseInOrder() {
-        assertTrue(ScenarioLoader.FILES.takeLast(3).map { it.substringAfterLast('/') } ==
+        assertTrue(ScenarioLoader.FILES.subList(7, 10).map { it.substringAfterLast('/') } ==
             listOf("c07_cold_battery_morning.json", "c08_battery_nearly_full.json", "c09_unexpected_house_load.json"))
     }
 

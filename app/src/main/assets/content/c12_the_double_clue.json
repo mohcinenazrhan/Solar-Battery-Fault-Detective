@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 2,
+  "id": "C12",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C12 · The Double Clue",
+  "briefing": "The homeowner reports two problems at once: the array makes only {pvKw} kW at midday and the battery is not charging. Inspect the virtual house, gather independent observations, and decide whether one cause explains both symptoms. Everything here is a simulation.",
+  "symptom": "Low output at midday and a battery that is not charging.",
+  "question": "What explains both the low output and the idle battery?",
+  "verifyHint": "Prove both recovered, and that neither change alone explains both: the path fix alone and the shadow-free window alone each leave one symptom behind.",
+  "scene": "scene_house_partial_shade",
+  "afterScene": "",
+  "readout": ["PV", "SURPLUS", "BATTERY"],
+  "permissionClue": "PATH_OPEN",
+  "sim": {
+    "pvVoltageV": 300, "pvPowerW": 900, "loadW": 600, "socPercent": 45.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 20, "fault": "PATH_OPEN", "gridConnected": true,
+    "condition": "SHADE", "irradianceWm2": 820, "afterIrradianceWm2": 820,
+    "afterPvPowerW": 3200, "afterPvVoltageV": 365, "timeLabel": "12:15", "afterTimeLabel": "12:35",
+    "clearAfterRepair": true
+  },
+  "requiredClues": ["PV_LOW_FOR_LIGHT", "LOCAL_SHADE", "SURPLUS_NOT_STORED", "PATH_OPEN"],
+  "clues": [
+    {"id": "PV_LOW_FOR_LIGHT", "label": "PV output is low for the light", "required": true},
+    {"id": "LOCAL_SHADE", "label": "Shade falls on part of the array", "required": true},
+    {"id": "SURPLUS_NOT_STORED", "label": "Spare solar exists but the battery takes none", "required": true},
+    {"id": "PATH_OPEN", "label": "Controller log: the battery path is open", "required": true},
+    {"id": "LIGHT_BRIGHT", "label": "Ambient light is bright", "required": false}
+  ],
+  "hotspots": [
+    {"id": "weather", "label": "Weather & time", "x": 0.71, "y": 0.18},
+    {"id": "pv", "label": "PV array", "x": 0.30, "y": 0.22},
+    {"id": "inverter", "label": "Inverter", "x": 0.72, "y": 0.63},
+    {"id": "battery", "label": "Battery", "x": 0.72, "y": 0.76}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "pv", "tool": "multimeter", "question": "Is the array making what this light should give?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
+     "meaning": "The array gives {pvKw} kW, but {irr} W/m² normally gives about {afterPvKw} kW. Output is low for the light."},
+    {"hotspot": "pv", "tool": "thermal", "question": "Is something covering part of the array?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
+     "meaning": "A cool band crosses part of the array while the rest is warm: those cells get less light. That explains the low output."},
+    {"hotspot": "inverter", "tool": "clamp", "question": "Is there spare solar, and where does it go?", "cta": "Check the power flow", "nextLabel": "Next: check the power flow",
+     "meaning": "Solar {pvW} W less the {loadW} W house load leaves {surplusW} W spare, yet the battery takes {chargeW} W. Shade does not explain that."},
+    {"hotspot": "battery", "tool": "log", "question": "Why does the battery take nothing?", "cta": "Read battery events", "nextLabel": "Next: read battery events",
+     "meaning": "The log reads {event}: the controller {bms} charging but the path to the battery is {path}."}
+  ],
+  "observations": [
+    {"id": "weather_multimeter", "hotspot": "weather", "tool": "multimeter", "title": "Light sensor", "text": "Local time {time}. Ambient light {irr} W/m²: clear and bright.", "clue": "LIGHT_BRIGHT"},
+    {"id": "weather_log", "hotspot": "weather", "tool": "log", "title": "Weather log", "text": "Clear sky since 09:00. Light steady near {irr} W/m².", "clue": "LIGHT_BRIGHT"},
+    {"id": "weather_clamp", "hotspot": "weather", "tool": "clamp", "title": "Weather sensor", "text": "Nothing to measure: the sensor reads light, not current."},
+    {"id": "weather_thermal", "hotspot": "weather", "tool": "thermal", "title": "Sensor heat", "text": "Sensor housing warm and steady."},
+    {"id": "weather_diagram", "hotspot": "weather", "tool": "diagram", "title": "Sun path", "text": "The sun is high. A tree line sits to the south-west of the roof."},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V and {pvKw} kW. At {irr} W/m² this array normally gives about {afterPvKw} kW.", "clue": "PV_LOW_FOR_LIGHT"},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A, well under what this light normally gives.", "clue": "PV_LOW_FOR_LIGHT"},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "A cool band crosses the lower panels while the rest is warm. The cool cells are getting less light.", "clue": "LOCAL_SHADE"},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV layout", "text": "The lower string sits in the tree's shadow line. The upper string is in full light.", "clue": "LOCAL_SHADE"},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W, house load {loadW} W: {surplusW} W is spare. The battery is taking {chargeW} W of it.", "clue": "SURPLUS_NOT_STORED"},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter diagram", "text": "Spare solar should flow on to the battery, but the diagram shows that link marked {path}.", "clue": "SURPLUS_NOT_STORED"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Status: {inverter}."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter history", "text": "Latest event: {event}. No other events today."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. It is not limiting output."},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Event: {event}. The controller {bms} charging, but the path to the battery reads {path}.", "clue": "PATH_OPEN"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. The controller {bms} charging."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery is taking in {chargeW} W."},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal temperature."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery link", "text": "The link between inverter and battery reads {path}."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "SHADE_ONLY", "label": "Shade only", "correct": false, "feedback": "Shade explains the low {pvKw} kW, but not why the battery takes {chargeW} W when {surplusW} W is spare. Something else is also wrong."},
+    {"id": "PATH_ONLY", "label": "Open charge path only", "correct": false, "feedback": "An open path explains the idle battery, but not why the array gives {pvKw} kW when {irr} W/m² normally gives {afterPvKw} kW. Something else is also wrong."},
+    {"id": "CONTROLLER_HOLD", "label": "Battery controller hold", "correct": false, "feedback": "Not a hold. The controller {bms} charging and the log reads {event}: the path is {path}."},
+    {"id": "INVERTER_LIMIT", "label": "Inverter limiting output", "correct": false, "feedback": "Not the inverter. Its status follows the open path, and the low output matches the shade across the lower panels."},
+    {"id": "SHADE_AND_PATH", "label": "Local shade and an open charge path", "correct": true, "feedback": "Diagnosis confirmed: shade holds output at {pvKw} kW, and separately the battery path is {path}, so even the {surplusW} W of spare solar is not stored. Two independent causes."}
+  ],
+  "safeStateText": "Virtual safe state set: the simulated system is marked de-energized and locked out in the model, so charge and export read 0 W. This is a symbolic step only.",
+  "repairs": [
+    {"id": "REPLACE_PATH", "label": "Replace virtual battery path", "detail": "Symbolic: restore the simulated link between inverter and battery.", "fixes": "PATH_OPEN",
+     "appliedText": "Abstract repair applied: the virtual battery path was replaced. With the shade still there, the model would store about {pathFixChargeW} W, not the full amount. The system stays locked out until you run the sample window. No real procedure is shown or implied.",
+     "wrongText": "That did not clear the fault: the path reads {path} and the controller {bms} charging, so a hold is not the cause. Re-check your evidence."},
+    {"id": "CLEAR_HOLD", "label": "Clear virtual charge hold", "detail": "Symbolic: reset the simulated controller's charge permission.", "fixes": "CONTROLLER_HOLD",
+     "appliedText": "Abstract repair applied: the simulated controller's hold was cleared. The system stays locked out until you run the sample window.",
+     "wrongText": "That changed nothing: the controller {bms} charging and the path reads {path}. A hold is not what is stopping the charge. Re-check your evidence."}
+  ],
+  "checks": [
+    {"id": "CHARGE_POWER", "label": "Charge power", "detail": "Is power actually flowing into the battery?", "role": "REQUIRED"},
+    {"id": "PV_COMPARE", "label": "Solar output vs light", "detail": "Does output rise in a window without the shade?", "role": "REQUIRED"},
+    {"id": "ISOLATED_EFFECTS", "label": "Each change on its own", "detail": "Does either change alone leave a symptom behind?", "role": "REQUIRED"},
+    {"id": "LIGHT_REF", "label": "Same light reference", "detail": "Supporting: is the comparison made in the same ambient light?", "role": "SUPPORTING"},
+    {"id": "EVENT_STATUS", "label": "Event status", "detail": "Did the log clear?", "role": "WEAK",
+     "why": "A clean event log only shows the path is fixed. It says nothing about whether the shade lifted."}
+  ],
+  "debrief": "Two things were wrong. Shade held the array at {pvKw} kW under {irr} W/m², and an open battery path kept the {surplusW} W of spare solar out of the battery. The path fix alone would have stored only about {pathFixChargeW} W with the shade still there; a shadow-free window alone would have raised solar to {afterPvKw} kW but stored {clearOnlyChargeW} W. With the path replaced and the clear window sampled, the array gave {afterPvKw} kW and the battery took {afterChargeW} W.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+}

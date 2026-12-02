@@ -12,6 +12,9 @@ import java.util.Locale
  * lockout. Energy added is charge power times elapsed virtual minutes. Observation cases (night, shade)
  * carry no fault; when PV falls short of the load the battery covers the deficit. State of charge stays within 0..100%.
  */
+/** A low that recurs at one time of day while the light stays steady. */
+data class Dip(val time: String, val days: Int, val lightMin: Int, val lightMax: Int)
+
 class SimView(
     val params: SimParams,
     /** True until the matching symbolic repair has been applied. */
@@ -24,15 +27,23 @@ class SimView(
     val after: Boolean = false,
 ) {
     /** Faults that raise the inverter warning. A stale gateway feed is a data problem, not an inverter one. */
-    private val serviceFault: Boolean get() = faultActive && params.fault != FaultKind.NONE && params.fault != FaultKind.STALE_FEED
+    private val serviceFault: Boolean get() =
+        faultActive && params.fault != FaultKind.NONE && params.fault != FaultKind.STALE_FEED && params.fault != FaultKind.SENSOR_BIAS
     val feedStale: Boolean get() = faultActive && params.fault == FaultKind.STALE_FEED
+    /** A fresh gateway feed whose source sensor reads high: the data is current but wrong. */
+    val sensorBiased: Boolean get() = faultActive && params.fault == FaultKind.SENSOR_BIAS
+    private val feedFault: Boolean get() = params.fault == FaultKind.STALE_FEED || params.fault == FaultKind.SENSOR_BIAS
     val profileMismatch: Boolean get() = faultActive && params.fault == FaultKind.PROFILE_MISMATCH
     val loadW: Int get() = if (after && params.afterLoadW >= 0) params.afterLoadW else params.loadW
     val gridConnected: Boolean get() = if (after) params.afterGridConnected ?: params.gridConnected else params.gridConnected
     /** Age of the gateway's newest sample in virtual minutes; a refreshed feed is under a minute old. */
     val feedAgeMin: Int get() = if (feedStale) params.staleAgeMin else 0
     /** What the gateway dashboard shows for house load: the old snapshot while stale, otherwise the live value. */
-    val gatewayLoadW: Int get() = if (feedStale) params.staleLoadW else loadW
+    val gatewayLoadW: Int get() = when {
+        feedStale -> params.staleLoadW
+        sensorBiased -> loadW + params.sensorBiasW
+        else -> loadW
+    }
     val profileText: String get() = if (profileMismatch) params.profileLoaded else params.profileCommissioned
     val pathClosed: Boolean get() = !(faultActive && params.fault == FaultKind.PATH_OPEN)
     val bmsPermits: Boolean get() = !(faultActive && params.fault == FaultKind.CONTROLLER_HOLD) && tempOk
@@ -81,6 +92,7 @@ class SimView(
         faultActive && params.fault == FaultKind.PATH_OPEN -> "VIRTUAL_BATT_PATH_OPEN"
         faultActive && params.fault == FaultKind.CONTROLLER_HOLD -> "CHG_HOLD_ACTIVE"
         !tempOk -> "CHG_INHIBIT_COLD"
+        sensorBiased -> "GW_SOURCE_OFFSET"
         taperActive -> "CHG_TAPER_ACTIVE"
         feedStale -> "GW_SAMPLE_STALE"
         profileMismatch -> "PROFILE_MISMATCH"
@@ -108,12 +120,45 @@ class SimView(
         pvVoltageV = pvVoltageV, pvPowerW = pvPowerW, loadW = loadW,
         socPercent = socPercent, inverterStatus = inverterStatus, gridConnected = gridConnected,
         bmsAllowsCharging = bmsPermits, batteryChargeW = chargeW, exportW = exportW,
-        feedAgeText = if (params.fault == FaultKind.STALE_FEED) age(feedAgeMin) else "",
-        gatewayLoadW = if (params.fault == FaultKind.STALE_FEED) gatewayLoadW else -1,
+        feedAgeText = if (feedFault) age(feedAgeMin) else "",
+        gatewayLoadW = if (feedFault) gatewayLoadW else -1,
+        lightWm2 = lightWm2,
         profileText = if (params.fault == FaultKind.PROFILE_MISMATCH) profileText else "",
         batteryTempC = batteryTempC, ambientC = ambientC, dischargeW = dischargeW,
         chargeStage = if (modelsStage) chargeStage else "",
     )
+
+    /** What this array normally gives per W/m², taken from the clear comparison sample. */
+    private val wattsPerLight: Double get() {
+        val pv = if (params.afterPvPowerW >= 0) params.afterPvPowerW else params.pvPowerW
+        val irr = if (params.afterIrradianceWm2 >= 0) params.afterIrradianceWm2 else params.irradianceWm2
+        return if (irr > 0) pv.toDouble() / irr else 0.0
+    }
+
+    /** True when [pvW] is well below what [lightWm2] normally gives. */
+    fun isLow(lightWm2: Int, pvW: Int): Boolean = wattsPerLight > 0 && pvW < LOW_RATIO * lightWm2 * wattsPerLight
+
+    /** The earlier samples plus the sample on screen, each flagged low or normal for its light. Empty when the case has no trace. */
+    fun traceRows(): List<TraceRow> =
+        if (params.trace.isEmpty()) emptyList()
+        else params.trace.map { TraceRow(it.label, it.lightWm2, it.pvPowerW, isLow(it.lightWm2, it.pvPowerW), false) } +
+            TraceRow("Now · $timeLabel", lightWm2, pvPowerW, isLow(lightWm2, pvPowerW), true)
+
+    /** The recurring low at one time of day across the trace and the inspected sample, if there is exactly one. */
+    fun recurringDip(): Dip? {
+        if (params.trace.isEmpty()) return null
+        val rows = params.trace + TracePoint("Now $timeLabelBefore", params.irradianceWm2, params.pvPowerW)
+        val byTime = rows.groupBy { it.label.substringAfterLast(' ') }
+        val dips = byTime.filter { (_, r) -> r.size >= 2 && r.all { isLow(it.lightWm2, it.pvPowerW) } }
+        val others = byTime.filter { (k, r) -> k !in dips && r.any { isLow(it.lightWm2, it.pvPowerW) } }
+        val lights = rows.map { it.lightWm2 }
+        val steady = lights.max() - lights.min() <= lights.max() / 10
+        if (dips.size != 1 || others.isNotEmpty() || !steady) return null
+        val (time, hits) = dips.entries.first()
+        return Dip(time, hits.size, lights.min(), lights.max())
+    }
+
+    private val timeLabelBefore: String get() = params.timeLabel.ifBlank { "" }
 
     /** The comparison sample as a fresh view (start of its window), used by forecast tokens in authored text. */
     private fun comparison() = SimView(params, faultActive = false, lockout = false, minutes = 0, after = true)
@@ -152,6 +197,11 @@ class SimView(
             "bms" to if (bmsPermits) "permits" else "withholds",
             "grid" to if (gridConnected) "connected" else "off",
             "event" to eventCode, "exportNote" to exportNote,
+            "biasW" to "${params.sensorBiasW}", "afterGwLoadW" to "${cmp.gatewayLoadW}",
+            "pathFixChargeW" to "${SimView(params, faultActive = false, lockout = false, minutes = 0).chargeW}",
+            "clearOnlyChargeW" to "${SimView(params, faultActive = true, lockout = false, minutes = 0, after = true).chargeW}",
+            "dipTime" to (recurringDip()?.time ?: ""), "dipDays" to "${recurringDip()?.days ?: 0}",
+            "lightMin" to "${recurringDip()?.lightMin ?: 0}", "lightMax" to "${recurringDip()?.lightMax ?: 0}",
         )
         return tokens.entries.fold(template) { acc, (k, v) -> acc.replace("{$k}", v) }
     }
@@ -163,6 +213,7 @@ class SimView(
             min < 60 -> "$min min"
             else -> "${min / 60} h ${"%02d".format(Locale.US, min % 60)} min"
         }
+        private const val LOW_RATIO = 0.75
         fun kw(w: Int) = "%.1f".format(Locale.US, w / 1000.0)
         fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%"
     }
@@ -192,12 +243,18 @@ object Sim {
             faultActive = s.phase < Phase.REPAIRED,
             lockout = case.isService && (s.phase == Phase.SAFE || (s.phase == Phase.REPAIRED && s.sampleMinutes == 0)),
             minutes = minutes,
-            after = !case.isService && minutes > 0,
+            after = sampleShown(case, s),
         )
     }
 
-    /** True once the comparison sample of an observation case is on screen. */
-    fun sampleShown(case: CaseDef, s: MissionState): Boolean = !case.isService && (s.sampleMinutes > 0 || s.phase == Phase.DEBRIEF)
+    /** True once the comparison sample is on screen: an observation case's window, or a service case that also clears its shade. */
+    fun sampleShown(case: CaseDef, s: MissionState): Boolean =
+        (!case.isService || case.sim.clearAfterRepair) && (s.sampleMinutes > 0 || s.phase == Phase.DEBRIEF)
+
+    /** Rows of the generation trace as currently shown; empty until the case's trace clue is found (or the case is diagnosed). */
+    fun traceRows(case: CaseDef, s: MissionState): List<TraceRow> =
+        if (case.traceClue.isBlank() || (case.traceClue !in Engine.cluesFound(case, s) && s.phase < Phase.DIAGNOSED)) emptyList()
+        else at(case, s).traceRows()
 
     private fun signed(w: Int) = if (w > 0) "+$w W" else "$w W"
 
@@ -296,12 +353,54 @@ object Sim {
                 )
             }
             LOAD_DROP -> Reading("House load", "${b.loadW} W", "${a.loadW} W", a.loadW < b.loadW, role)
+            TRACE_PATTERN -> {
+                val dip = b.recurringDip()
+                Reading(
+                    "Output pattern over time",
+                    dip?.let { "Low at ${it.time} on ${it.days} days · light ${it.lightMin}–${it.lightMax} W/m²" } ?: "No recurring low",
+                    "${a.timeLabel}: ${a.pvPowerW} W at ${a.lightWm2} W/m² (${if (b.isLow(a.lightWm2, a.pvPowerW)) "still low" else "normal for the light"})",
+                    dip != null && !b.isLow(a.lightWm2, a.pvPowerW) && a.pvPowerW > b.pvPowerW, role,
+                )
+            }
+            SOURCE_OFFSET -> {
+                fun off(v: SimView) = v.gatewayLoadW - v.loadW
+                fun txt(v: SimView) = (if (off(v) > 0) "+" else "") + "${off(v)} W vs local meter"
+                Reading("Feed offset", txt(b), txt(a), off(b) > MATCH_W && off(a) in -MATCH_W..MATCH_W, role)
+            }
+            LEVELS_AGREE -> {
+                val bHigh = SimView(case.sim, faultActive = true, lockout = false, minutes = 0, after = true)
+                val aLow = SimView(case.sim, faultActive = false, lockout = false, minutes = 0)
+                fun gap(v: SimView) = kotlin.math.abs(v.gatewayLoadW - v.loadW)
+                fun line(x: SimView, y: SimView) =
+                    "${x.loadW} W local → ${x.gatewayLoadW} W dashboard · ${y.loadW} W local → ${y.gatewayLoadW} W dashboard"
+                Reading(
+                    "Dashboard vs local at two loads", line(b, bHigh), line(aLow, a),
+                    gap(b) > MATCH_W && gap(bHigh) > MATCH_W && gap(aLow) <= MATCH_W && gap(a) <= MATCH_W &&
+                        kotlin.math.abs(aLow.loadW - a.loadW) >= LEVEL_STEP_W, role,
+                )
+            }
+            ISOLATED_EFFECTS -> {
+                val pathOnly = SimView(case.sim, faultActive = false, lockout = false, minutes = 0)
+                val clearOnly = SimView(case.sim, faultActive = true, lockout = false, minutes = 0, after = true)
+                Reading(
+                    "Each change on its own",
+                    "Path fix only: ${pathOnly.pvPowerW} W solar, ${pathOnly.chargeW} W charge · Clear window only: ${clearOnly.pvPowerW} W solar, ${clearOnly.chargeW} W charge",
+                    "Both: ${a.pvPowerW} W solar, ${a.chargeW} W charge",
+                    a.pvPowerW > b.pvPowerW && a.chargeW > b.chargeW && pathOnly.pvPowerW == b.pvPowerW && pathOnly.chargeW < a.chargeW &&
+                        pathOnly.chargeW > b.chargeW && clearOnly.pvPowerW == a.pvPowerW && clearOnly.chargeW < a.chargeW, role,
+                )
+            }
             else -> Reading(check.label, "n/a", "n/a", false, role)
         }
     }
 
     private const val FRESH_MIN = 1
     private const val MATCH_W = 50
+    private const val LEVEL_STEP_W = 500
+    const val TRACE_PATTERN = "TRACE_PATTERN"
+    const val SOURCE_OFFSET = "SOURCE_OFFSET"
+    const val LEVELS_AGREE = "LEVELS_AGREE"
+    const val ISOLATED_EFFECTS = "ISOLATED_EFFECTS"
     const val INVERTER_MODE = "INVERTER_MODE"
     const val GRID_STATUS = "GRID_STATUS"
     const val EXPORT_FLOW = "EXPORT_FLOW"

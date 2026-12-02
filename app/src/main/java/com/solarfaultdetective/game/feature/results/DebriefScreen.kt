@@ -43,6 +43,12 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Hero(case, sc.total, state.bestScore)
+            // The lesson comes first: measured verification, then the explanation, then the detailed scoring.
+            Verification(state.verification?.readings.orEmpty(), state.verification?.minutes ?: 0)
+            Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (case.isService) "WHY IT WORKED" else "WHAT IT MEANT", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Text(Engine.render(case, case.debrief), color = Palette.Text, fontSize = 14.5.sp, lineHeight = 21.sp)
+            }
             Breakdown(
                 sc,
                 // Observation cases have no safe state; the same 20 points reward the explicit confirmation step.
@@ -51,11 +57,6 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
                 repeats = state.duplicateTaps,
                 incomplete = state.incompleteAttempts.size,
             )
-            Verification(state.verification?.readings.orEmpty(), state.verification?.minutes ?: 0)
-            Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (case.isService) "WHY IT WORKED" else "WHAT IT MEANT", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                Text(Engine.render(case, case.debrief), color = Palette.Text, fontSize = 14.5.sp, lineHeight = 21.sp)
-            }
             SimulationNote(case.disclaimer, Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
         }
         ActionRow(

@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 2,
+  "id": "C10",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C10 · The Hidden Shade",
+  "briefing": "The homeowner says production sags around the same time every day, yet the weather looks the same all day. Inspect the virtual house, read how the light and the output behave over time, then decide what is holding production down. Everything here is a simulation.",
+  "symptom": "Output dips at the same time each day while the light stays steady.",
+  "question": "Why does output dip at the same time every day?",
+  "resolution": "CONTEXT",
+  "outcomeLabel": "RECURRING SHADE CONFIRMED · NO REPAIR NEEDED",
+  "scene": "scene_house_partial_shade",
+  "afterScene": "",
+  "verifyHint": "Prove a recurring shadow: the dip repeats at one time of day under steady light, and a shadow-free window at the same light reference gives full output.",
+  "readout": ["LIGHT", "PV", "BATTERY"],
+  "traceClue": "DIP_RECURS",
+  "sim": {
+    "pvVoltageV": 330, "pvPowerW": 1400, "loadW": 600, "socPercent": 60.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "SHADE", "irradianceWm2": 810,
+    "afterIrradianceWm2": 810, "afterPvPowerW": 3000, "afterPvVoltageV": 362,
+    "timeLabel": "12:15", "afterTimeLabel": "13:40",
+    "trace": [
+      {"label": "Mon 10:30", "lightWm2": 760, "pvPowerW": 2800},
+      {"label": "Mon 12:15", "lightWm2": 800, "pvPowerW": 1350},
+      {"label": "Mon 13:40", "lightWm2": 790, "pvPowerW": 2900},
+      {"label": "Tue 10:30", "lightWm2": 770, "pvPowerW": 2850},
+      {"label": "Tue 12:15", "lightWm2": 815, "pvPowerW": 1420},
+      {"label": "Tue 13:40", "lightWm2": 800, "pvPowerW": 2950}
+    ]
+  },
+  "requiredClues": ["LIGHT_STEADY", "DIP_RECURS", "LOCAL_SHADE"],
+  "clues": [
+    {"id": "LIGHT_STEADY", "label": "Ambient light stays steady all day", "required": true},
+    {"id": "DIP_RECURS", "label": "Output dips at the same time on several days", "required": true},
+    {"id": "LOCAL_SHADE", "label": "Part of the array is shadowed", "required": true},
+    {"id": "PV_LOW_NOW", "label": "Output is low for the light right now", "required": false}
+  ],
+  "hotspots": [
+    {"id": "weather", "label": "Weather & time", "x": 0.71, "y": 0.18},
+    {"id": "pv", "label": "PV array", "x": 0.30, "y": 0.22},
+    {"id": "inverter", "label": "Inverter history", "x": 0.72, "y": 0.63}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "weather", "tool": "multimeter", "question": "Does the light change through the day?", "cta": "Check the light", "nextLabel": "Next: check the light",
+     "meaning": "The light sensor reads {irr} W/m² now and stays between {lightMin} and {lightMax} W/m² all day. No clouds are passing."},
+    {"hotspot": "inverter", "tool": "log", "question": "When does output drop?", "cta": "Read production history", "nextLabel": "Next: read production history",
+     "meaning": "Output drops at {dipTime} on {dipDays} days in a row and recovers on its own. The trace now shows it row by row."},
+    {"hotspot": "pv", "tool": "thermal", "question": "Is part of the array getting less light?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
+     "meaning": "A cool band crosses the lower panels while the rest is warm. Cooler cells are the ones getting less light."}
+  ],
+  "observations": [
+    {"id": "weather_multimeter", "hotspot": "weather", "tool": "multimeter", "title": "Light sensor", "text": "Ambient light {irr} W/m² at {time}. Over the logged days it stays between {lightMin} and {lightMax} W/m²: steady, no cloud passing.", "clue": "LIGHT_STEADY"},
+    {"id": "weather_log", "hotspot": "weather", "tool": "log", "title": "Weather log", "text": "Clear sky on every logged day. Light steady between {lightMin} and {lightMax} W/m². No cloud events.", "clue": "LIGHT_STEADY"},
+    {"id": "weather_clamp", "hotspot": "weather", "tool": "clamp", "title": "Weather sensor", "text": "Nothing to measure: the sensor reads light, not current."},
+    {"id": "weather_thermal", "hotspot": "weather", "tool": "thermal", "title": "Sensor heat", "text": "Sensor housing warm and steady."},
+    {"id": "weather_diagram", "hotspot": "weather", "tool": "diagram", "title": "Sun path", "text": "Around {dipTime} the sun crosses behind the chimney stack to the south-west of the array."},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V and {pvKw} kW. At {irr} W/m² it normally gives about {afterPvKw} kW.", "clue": "PV_LOW_NOW"},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "A cool band crosses the lower panels while the rest is warm. The cool cells are getting less light.", "clue": "LOCAL_SHADE"},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV layout", "text": "The lower string sits in the chimney's shadow line at {dipTime}. The upper string stays in full light.", "clue": "LOCAL_SHADE"},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A, well under what this light normally gives."},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Production history", "text": "Output dips at {dipTime} on {dipDays} days in a row while the light stays steady, and follows the light at every other time. The generation trace is now open under the readout.", "clue": "DIP_RECURS"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Status: {inverter}."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House load {loadW} W, solar {pvW} W. The {surplusW} W of spare solar is charging the battery at {chargeW} W."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. It is not limiting output."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter strings", "text": "One inverter, two strings. Only the lower string drops at {dipTime}; the upper string does not."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "PASSING_CLOUD", "label": "Passing cloud", "correct": false, "feedback": "Not cloud. The light stays between {lightMin} and {lightMax} W/m² all day, and the same dip at {dipTime} repeats on {dipDays} days. Cloud would not keep time."},
+    {"id": "FAILED_STRING", "label": "Failed panel string", "correct": false, "feedback": "Not a failed string. The same panels give full output at other times of day and no PV faults are logged."},
+    {"id": "INVERTER_LIMIT", "label": "Inverter limiting output", "correct": false, "feedback": "Not the inverter. It reads {inverter}, runs cool, and output recovers by itself outside {dipTime}."},
+    {"id": "RECURRING_SHADE", "label": "A recurring local shadow", "correct": true, "feedback": "Diagnosis confirmed: the light holds near {irr} W/m², yet output falls to {pvKw} kW at {dipTime} on {dipDays} days. A fixed object shades part of the array at that time."}
+  ],
+  "confirm": {
+    "label": "Confirm: recurring local shadow",
+    "detail": "Record the shadow as the cause. Next you compare a shadow-free window at the same light.",
+    "resultText": "Recorded: a recurring local shadow explains the dip. Nothing is broken and no repair is needed. Next, a virtual shadow-free window is compared at the same light reference."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "TRACE_PATTERN", "label": "Output pattern over time", "detail": "Does the dip repeat at one time of day under steady light?", "role": "REQUIRED"},
+    {"id": "PV_COMPARE", "label": "Shadow vs no-shadow output", "detail": "Does output rise in a window without the shadow?", "role": "REQUIRED"},
+    {"id": "LIGHT_REF", "label": "Same light reference", "detail": "Is the comparison made in the same ambient light?", "role": "REQUIRED"},
+    {"id": "CHARGE_BALANCE", "label": "Battery balance", "detail": "Supporting: does the battery charge harder with more solar?", "role": "SUPPORTING"},
+    {"id": "EVENT_STATUS", "label": "Event status", "detail": "Did the log show anything?", "role": "WEAK",
+     "why": "Event status read healthy both times, so it cannot show that a shadow was the cause."}
+  ],
+  "debrief": "The light stayed between {lightMin} and {lightMax} W/m² on every logged day, yet output fell to about {pvKw} kW at {dipTime} on {dipDays} days in a row and followed the light at other times. The thermal scan and layout put a shadow across the lower panels at that time, and the inverter was normal. In the virtual shadow-free window at the same {afterIrr} W/m², the array gave {afterPvKw} kW. Nothing needed repair; the cause was a recurring local shadow.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+}

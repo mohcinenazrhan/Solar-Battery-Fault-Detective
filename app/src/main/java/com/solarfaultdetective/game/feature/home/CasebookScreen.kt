@@ -61,7 +61,9 @@ fun CasebookScreen(
     val live = chapters.playableCases()
     val active = cases.firstOrNull { it.id == activeId }
     SolarScreen(stringResource(R.string.casebook_title), onBack, scroll = scroll) {
-        Text(stringResource(R.string.casebook_summary, live, total - live), color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        val summary = if (total - live == 0) stringResource(R.string.casebook_summary_all, live)
+            else stringResource(R.string.casebook_summary, live, total - live)
+        Text(summary, color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         if (active != null) {
             val state = states.getValue(active.id)
             Column(

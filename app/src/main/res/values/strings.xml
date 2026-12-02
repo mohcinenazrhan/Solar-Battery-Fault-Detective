@@ -73,6 +73,7 @@
     <!-- Casebook -->
     <string name="casebook_title">Casebook</string>
     <string name="casebook_summary">%1$d playable now · %2$d in development</string>
+    <string name="casebook_summary_all">%1$d playable cases</string>
     <string name="casebook_active_label">Current dispatch</string>
     <string name="casebook_active_action">Continue on Home</string>
     <string name="casebook_variants_note">Battery Not Charging has two callouts, each a separate game with its own save. Switching never changes or erases the other one.</string>
@@ -87,7 +88,7 @@
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_build">Build %1$s</string>
-    <string name="about_scope">This offline build includes nine cases. No Sun, No Solar?, The Shaded Roof, Sensor Gone Silent, Grid Not Available, Cold Battery Morning, Battery Nearly Full and Unexpected House Load end with a finding and a virtual sample, with no repair needed. Battery Not Charging (two independent callouts) and The Inverter Warning need a symbolic virtual repair.</string>
+    <string name="about_scope">This offline build includes twelve cases. No Sun, No Solar?, The Shaded Roof, Sensor Gone Silent, Grid Not Available, Cold Battery Morning, Battery Nearly Full, Unexpected House Load and The Hidden Shade end with a finding and a virtual sample, with no repair needed. Battery Not Charging (two independent callouts), The Inverter Warning, Conflicting Readings and The Double Clue need a symbolic virtual repair.</string>
     <string name="about_notice_title">Virtual training only</string>
     <string name="about_notice_body">Every house, reading, safe state and repair in this game is simulated. It teaches how to reason about faults. It gives no electrical procedures and must not be used to work on real solar, battery or mains equipment. For a real fault, call a qualified professional.</string>
 

@@ -24,11 +24,20 @@ data class Telemetry(
     val dischargeW: Int = 0,
     /** Charge stage label ("Bulk", "Taper", "Held · cold", "Idle") for cases that model it; blank otherwise. */
     val chargeStage: String = "",
+    /** Ambient light of the shown sample in W/m²; negative when not modelled. */
+    val lightWm2: Int = -1,
 )
 
 /** The single injected fault of a callout. Resolved only by the matching symbolic repair. */
 @Serializable
-enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD, NONE, STALE_FEED, PROFILE_MISMATCH }
+enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD, NONE, STALE_FEED, PROFILE_MISMATCH, SENSOR_BIAS }
+
+/** One historical production sample: a day/time label, the ambient light then, and the PV output then. */
+@Serializable
+data class TracePoint(val label: String, val lightWm2: Int, val pvPowerW: Int)
+
+/** A row of the generation trace as the player sees it. [low] means output below what that light normally gives. */
+data class TraceRow(val label: String, val lightWm2: Int, val pvPowerW: Int, val low: Boolean, val current: Boolean)
 
 /** Ambient condition of the inspected sample. Observation cases are DAY after the comparison sample. */
 @Serializable
@@ -83,6 +92,12 @@ data class SimParams(
     val taperChargeW: Int = 0,
     /** When true the battery supplies any shortfall even in a DAY sample (a heavy house load). */
     val batteryCoversLoad: Boolean = false,
+    /** Earlier production samples at a steady light; a recurring low at one time of day is a localized shadow. */
+    val trace: List<TracePoint> = emptyList(),
+    /** SENSOR_BIAS: how far above the true load the fresh gateway feed reads while the source sensor is biased. */
+    val sensorBiasW: Int = 0,
+    /** Service cases only: the verification window is also a clear (comparison) sample, so after-values apply once it has run. */
+    val clearAfterRepair: Boolean = false,
 )
 
 /** The one case-specific action that closes an observation case's diagnosis (no safe state, no repair). */
@@ -167,6 +182,8 @@ data class CaseDef(
     val guide: List<GuideStepDef> = emptyList(),
     /** Context readout keys shown under the telemetry strip (see ContextReadout); empty shows none. */
     val readout: List<String> = emptyList(),
+    /** When non-blank the generation trace is shown once this clue is found (or after diagnosis); blank means no trace. */
+    val traceClue: String = "",
 ) {
     /** Title without the case-number prefix, e.g. "Battery Not Charging". */
     val shortTitle: String get() = title.substringAfter("· ", title)

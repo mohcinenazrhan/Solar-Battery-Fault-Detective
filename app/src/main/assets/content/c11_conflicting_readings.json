@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 2,
+  "id": "C11",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C11 · Conflicting Readings",
+  "briefing": "The dashboard says the house is using {gwLoadW} W and the number is fresh, yet the local meter says {loadW} W. Both look live. Inspect the virtual utility bay, work out which reading the rest of the system backs up, then find why the other one is off. Everything here is a simulation.",
+  "symptom": "A fresh dashboard number disagrees with the local meter.",
+  "question": "Why does a fresh dashboard reading disagree with the local meter?",
+  "verifyHint": "Prove the two now agree at two different house loads, and that the source offset is gone. One lucky match is not enough.",
+  "scene": "scene_utility_bay",
+  "afterScene": "scene_utility_bay",
+  "readout": ["DASHBOARD", "LOCAL", "FEED_AGE"],
+  "sim": {
+    "pvVoltageV": 352, "pvPowerW": 2300, "loadW": 1500, "socPercent": 48.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 10, "fault": "SENSOR_BIAS", "gridConnected": true,
+    "condition": "DAY", "irradianceWm2": 700, "afterIrradianceWm2": 960, "afterPvPowerW": 3900, "afterPvVoltageV": 372,
+    "afterLoadW": 3200, "timeLabel": "14:20", "afterTimeLabel": "14:30", "sensorBiasW": 1100
+  },
+  "requiredClues": ["FEED_FRESH", "SOURCE_SENSOR", "LOCAL_CORROBORATED"],
+  "clues": [
+    {"id": "FEED_FRESH", "label": "The dashboard sample is fresh, not old", "required": true},
+    {"id": "SOURCE_SENSOR", "label": "The feed's source sensor reads above the meter", "required": true},
+    {"id": "LOCAL_CORROBORATED", "label": "Solar and battery flows back up the local meter", "required": true},
+    {"id": "LOCAL_STEADY", "label": "Local meter is counting normally", "required": false}
+  ],
+  "hotspots": [
+    {"id": "inverter", "label": "Inverter", "x": 0.25, "y": 0.45},
+    {"id": "battery", "label": "Battery", "x": 0.47, "y": 0.58},
+    {"id": "gateway", "label": "Gateway", "x": 0.645, "y": 0.48},
+    {"id": "meter", "label": "Local meter", "x": 0.80, "y": 0.48}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "gateway", "tool": "multimeter", "question": "Is the dashboard number old?", "cta": "Read the dashboard feed", "nextLabel": "Next: read the dashboard feed",
+     "meaning": "The dashboard shows {gwLoadW} W, stamped {gwAge}. It is a fresh sample, so age is not the problem."},
+    {"hotspot": "gateway", "tool": "log", "question": "Where does the dashboard get its number?", "cta": "Read the feed source", "nextLabel": "Next: read the feed source",
+     "meaning": "The feed takes its load from source clamp channel 2, which reads {biasW} W above the local meter."},
+    {"hotspot": "meter", "tool": "clamp", "question": "Which number does the rest of the house back up?", "cta": "Cross-check the meter", "nextLabel": "Next: cross-check the meter",
+     "meaning": "Solar {pvW} W less battery charge {chargeW} W gives {loadW} W, matching the local meter, not the dashboard."}
+  ],
+  "observations": [
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Dashboard feed", "text": "Dashboard shows house load {gwLoadW} W, stamped {gwAge}. The feed is live and current.", "clue": "FEED_FRESH"},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Feed source", "text": "Feed source: clamp channel 2 (virtual). Samples arrive every few seconds. Event: {event}. Channel 2 reads {biasW} W above the local meter; the gateway's other inputs agree with the meter.", "clue": "SOURCE_SENSOR"},
+    {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway sources", "text": "The gateway takes its house-load number from source clamp channel 2. The local meter measures the same circuit separately and also reports to the gateway.", "clue": "SOURCE_SENSOR"},
+    {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
+    {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding."},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local meter reads {loadW} W and updates every few seconds: steady operation.", "clue": "LOCAL_STEADY"},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter cross-check", "text": "House load {loadW} W. Solar {pvW} W less battery charge {chargeW} W also gives {loadW} W: the meter agrees with the rest of the house.", "clue": "LOCAL_CORROBORATED"},
+    {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "Counting normally. No events."},
+    {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter sits between the house and the grid and reports to the gateway."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "Status {inverter}. Producing {pvKw} kW at {pvV} V."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter history", "text": "No inverter events. Its numbers match the local meter, not the dashboard."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W out and the battery taking {chargeW} W leave {loadW} W for the house: the local meter's number, not the dashboard's {gwLoadW} W.", "clue": "LOCAL_CORROBORATED"},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. Working, not limiting."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "The inverter reports solar and battery flow. Together they add up with the local meter."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Taking in {chargeW} W."},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "No battery events."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charging at {chargeW} W. That fits a {loadW} W house load, not {gwLoadW} W."},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal temperature."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery takes whatever solar the house does not use."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "STALE_FEED", "label": "The feed is old", "correct": false, "feedback": "Not an old feed. The dashboard sample is {gwAge} old and still updating. Age does not explain a {biasW} W gap."},
+    {"id": "LOCAL_METER_FAULT", "label": "The local meter is wrong", "correct": false, "feedback": "Not the local meter. Its {loadW} W matches solar {pvW} W less battery charge {chargeW} W. The dashboard's {gwLoadW} W is the number out of step."},
+    {"id": "REAL_LOAD_JUMP", "label": "The house load really rose", "correct": false, "feedback": "Not a real rise. The inverter and battery flows add up to {loadW} W, not {gwLoadW} W."},
+    {"id": "SOURCE_BIAS", "label": "The feed's source sensor reads high", "correct": true, "feedback": "Diagnosis confirmed: the feed is fresh but its source channel reads {biasW} W above the local meter, which solar and battery flows back up. The sensor is biased; the house is fine."}
+  ],
+  "safeStateText": "Virtual safe state set: the simulated dashboard feed is paused and the model is locked out, so charge and export read 0 W. This is a symbolic step only.",
+  "repairs": [
+    {"id": "RECALIBRATE_SOURCE", "label": "Apply virtual calibration token to the source sensor", "detail": "Symbolic: re-zero the simulated source channel the dashboard reads.", "fixes": "SENSOR_BIAS",
+     "appliedText": "Abstract repair applied: the simulated source channel was re-zeroed. The system stays locked out until you run the verification window. No real procedure is shown or implied.",
+     "wrongText": "That did not clear it: the feed is {gwAge} old and the gap is still {biasW} W, so this is not the cause. Re-check your evidence."},
+    {"id": "REFRESH_FEED", "label": "Request virtual telemetry refresh", "detail": "Symbolic: ask the simulated gateway for a new sample.", "fixes": "STALE_FEED",
+     "appliedText": "Abstract refresh requested. The system stays locked out until you run the verification window.",
+     "wrongText": "A refresh changed nothing: the feed was already {gwAge} old. The gap comes from the source sensor, not from age."},
+    {"id": "RESET_LOCAL_METER", "label": "Reset virtual local meter token", "detail": "Symbolic: restart the simulated local meter's count.", "fixes": "CONTROLLER_HOLD",
+     "appliedText": "Abstract reset applied. The system stays locked out until you run the verification window.",
+     "wrongText": "That changed nothing: the local meter reads {loadW} W and the rest of the house agrees with it. The dashboard source is what is off."}
+  ],
+  "checks": [
+    {"id": "LEVELS_AGREE", "label": "Dashboard vs local at two loads", "detail": "Do both agree at two different house loads, not just one?", "role": "REQUIRED"},
+    {"id": "SOURCE_OFFSET", "label": "Source offset", "detail": "Is the source channel's offset gone?", "role": "REQUIRED"},
+    {"id": "LOCAL_STEADY", "label": "Local meter", "detail": "Supporting: is the local meter still live?", "role": "SUPPORTING"},
+    {"id": "FEED_AGE", "label": "Snapshot age", "detail": "How old is the dashboard sample?", "role": "WEAK",
+     "why": "The feed was fresh before and after, so its age cannot show the source sensor is fixed."}
+  ],
+  "debrief": "The dashboard showed {gwLoadW} W with a fresh stamp, but its source channel read {biasW} W above the local meter, and the solar and battery flows backed up the meter's {loadW} W. Age was never the problem. After the virtual calibration token, the verification window compared both at two loads: {loadW} W local and {afterLoadW} W local, and the dashboard matched each one.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions."
+}

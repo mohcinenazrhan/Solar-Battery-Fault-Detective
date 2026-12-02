@@ -118,6 +118,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
                 val telemetry = Engine.telemetry(case, state)
                 TelemetryStrip(telemetry) { overlay = Overlay.SystemInfo }
                 ContextReadout(readoutItems(case.readout, telemetry))
+                TraceCard(Sim.traceRows(case, state))
                 if (inspecting) {
                     if (guideOn) GuidePanel(case, state, guideStep, onHide = { setGuide(false) })
                     EvidencePanel(case, state, guided = guideOn) { overlay = Overlay.Notebook }
