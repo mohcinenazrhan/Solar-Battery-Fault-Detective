@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.solarfaultdetective.game.core.engine.CaseDef
+import com.solarfaultdetective.game.core.engine.DrillRecord
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.designsystem.SimulationNote
 
@@ -30,6 +31,7 @@ import com.solarfaultdetective.game.designsystem.SimulationNote
 @Composable
 fun HomeScreen(
     cases: List<CaseDef>, states: Map<String, MissionState>, activeId: String,
+    drill: DrillRecord, today: Long, onOpenDrill: () -> Unit,
     onSelect: (String) -> Unit, onStart: () -> Unit,
     onOpenCasebook: () -> Unit, onOpenProfile: () -> Unit, onOpenGuide: () -> Unit, onOpenSettings: () -> Unit,
 ) {
@@ -43,7 +45,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BrandHeader(onOpenGuide, onOpenSettings)
-        FieldRecordCard(cases, states, onOpenProfile)
+        FieldRecordCard(cases, states, drill, onOpenProfile)
         // The current dispatch: the featured job plus the callout choice.
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DispatchHero(case, state, Modifier.fillMaxWidth(), onStart)
@@ -52,6 +54,7 @@ fun HomeScreen(
             if (caseNumber(case.id) == 3 && callouts.size > 1) CalloutPicker(callouts, states, activeId, onSelect)
         }
         CasebookCard(chapters, onOpenCasebook)
+        DailyDrillCard(drill, today, onOpenDrill)
         ToolsCard(case.tools) { toolsOpen = true }
         HowToPlayRow(onOpenGuide)
         SettingsRow(onOpenSettings)

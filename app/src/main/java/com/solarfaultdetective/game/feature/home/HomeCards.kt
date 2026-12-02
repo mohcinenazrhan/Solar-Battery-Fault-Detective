@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.R
 import com.solarfaultdetective.game.core.engine.CaseDef
+import com.solarfaultdetective.game.core.engine.Drill
+import com.solarfaultdetective.game.core.engine.DrillRecord
+import com.solarfaultdetective.game.core.engine.Progression
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.core.engine.Phase
 import com.solarfaultdetective.game.core.engine.ToolDef
@@ -60,6 +63,7 @@ import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.Radius
 import com.solarfaultdetective.game.designsystem.SegmentBar
 import com.solarfaultdetective.game.designsystem.SolarIcon
+import com.solarfaultdetective.game.designsystem.XpBar
 import com.solarfaultdetective.game.designsystem.drawableId
 import com.solarfaultdetective.game.designsystem.panel
 import com.solarfaultdetective.game.designsystem.sceneDrawableId
@@ -99,48 +103,48 @@ internal fun BrandHeader(onOpenGuide: () -> Unit, onOpenSettings: () -> Unit) {
     }
 }
 
-/** Real progress only: solved callouts out of the playable callouts, and the best score earned (a dash until one exists). */
+/**
+ * Career header: level and rank, a continuous XP bar to the next level, XP and reputation, and solved callouts.
+ * Everything is derived from real saved progress plus the daily drill; nothing is bought or granted.
+ */
 @Composable
-internal fun FieldRecordCard(cases: List<CaseDef>, states: Map<String, MissionState>, onOpenProfile: (() -> Unit)? = null) {
-    val solved = cases.count { isSolved(states.getValue(it.id)) }
-    val total = cases.size
-    val best = cases.maxOfOrNull { states.getValue(it.id).bestScore } ?: 0
-    val summary = "$solved of $total callouts solved"
+internal fun FieldRecordCard(
+    cases: List<CaseDef>, states: Map<String, MissionState>, drill: DrillRecord, onOpenProfile: (() -> Unit)? = null,
+) {
+    val k = career(cases, states, drill)
+    val rep = k.reputation
     Row(
         Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
             .then(if (onOpenProfile != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open profile", onClick = onOpenProfile) else Modifier)
             .padding(horizontal = 12.dp, vertical = 10.dp)
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Field record. Level ${k.level}, ${k.rank}. ${k.xp} XP, ${k.toNext} to the next level. " +
+                    (if (rep != null) "Reputation $rep, ${Progression.reputationLabel(rep)}. " else "") + "${k.solved} of ${k.total} callouts solved."
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtImage("home_field_record", Modifier.size(40.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Field record", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-            Text(summary, color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
-            Spacer(Modifier.height(2.dp))
-            SegmentBar(solved, total, color = HomePalette.BrassLight)
+        Box(contentAlignment = Alignment.BottomEnd) {
+            ArtImage("home_field_record", Modifier.size(44.dp))
+            Text(
+                "${k.level}", color = Palette.NavyDeep, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(Palette.Gold, RoundedCornerShape(50)).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
         }
-        Spacer(Modifier.width(14.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("LEVEL ${k.level} · ${k.rank.uppercase(Locale.US)}", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, maxLines = 1)
+            Text("${k.xp} XP", color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+            XpBar(k.progress, color = HomePalette.BrassLight)
+            Text(
+                "${k.toNext} XP to level ${k.level + 1} · ${k.solved}/${k.total} solved",
+                color = HomePalette.Body, fontSize = 11.5.sp, lineHeight = 15.sp,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ArtImage("ui_best_score", Modifier.size(28.dp))
-            Column {
-                Text("Best score", color = HomePalette.Highlight, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
-                if (best > 0) {
-                    Row {
-                        Text(
-                            "$best", color = HomePalette.Cream, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                            style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.alignByBaseline(),
-                        )
-                        Text(" / 100", color = HomePalette.Highlight, fontSize = 12.sp, lineHeight = 20.sp, maxLines = 1, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.alignByBaseline())
-                    }
-                } else {
-                    Text("No score yet", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-                }
-            }
+            Text(rep?.toString() ?: "–", color = HomePalette.Cream, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(if (rep != null) Progression.reputationLabel(rep) else "Reputation", color = HomePalette.Highlight, fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1)
         }
         if (onOpenProfile != null) {
             Spacer(Modifier.width(6.dp))
@@ -149,6 +153,38 @@ internal fun FieldRecordCard(cases: List<CaseDef>, states: Map<String, MissionSt
     }
 }
 
+/** Game modes: the Daily Tool Drill, with its streak and today's state. */
+@Composable
+internal fun DailyDrillCard(drill: DrillRecord, today: Long, onClick: () -> Unit) {
+    val done = Drill.doneToday(drill, today)
+    val streak = Drill.currentStreak(drill, today)
+    val shape = RoundedCornerShape(Radius.Large)
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.horizontalGradient(listOf(HomePalette.EnamelDeep, HomePalette.PanelBlue)), shape)
+            .border(1.dp, HomePalette.PanelEdge, shape)
+            .clickable(role = Role.Button, onClickLabel = if (done) "Review today's drill" else "Start today's drill", onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ArtImage("ui_drill", Modifier.size(52.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("DAILY TOOL DRILL", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(
+                if (done) "Done today · ${drill.lastScore}/${Drill.QUESTIONS} first try" else "${Drill.QUESTIONS} quick questions · up to ${Drill.xpFor(Drill.QUESTIONS)} XP",
+                color = Palette.Text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (streak > 0) "Streak $streak day${if (streak == 1) "" else "s"} · one rest day keeps it" else "Pick the right part and tool for each question.",
+                color = HomePalette.Body, fontSize = 11.5.sp, lineHeight = 15.sp,
+            )
+        }
+        Text(
+            if (done) "Review" else "Play", color = if (done) HomePalette.Cream else Palette.NavyDeep, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (done) Color.White.copy(alpha = 0.12f) else Palette.Gold).padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
+}
 /** Read-only chip with a translucent backing for contrast over artwork. */
 @Composable
 internal fun HomeChip(text: String, textColor: Color = HomePalette.Highlight) {
@@ -449,7 +485,7 @@ internal fun ToolsCard(tools: List<ToolDef>, onClick: () -> Unit) {
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // All six across at default text size; three per row when labels would otherwise break mid-word.
-            val cols = if (fontScale <= 1.05f && maxWidth >= 300.dp) tools.size.coerceIn(1, 6) else 3
+            val cols = if (fontScale <= 1.05f && maxWidth >= 420.dp) tools.size.coerceIn(1, 6) else 3
             val gap = 6.dp
             val tileWidth = (maxWidth - gap * (cols - 1)) / cols
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

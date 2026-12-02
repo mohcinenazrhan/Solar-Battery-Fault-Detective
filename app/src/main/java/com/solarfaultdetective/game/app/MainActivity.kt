@@ -32,6 +32,9 @@ import com.solarfaultdetective.game.feature.home.CasebookScreen
 import com.solarfaultdetective.game.feature.home.HomeScreen
 import com.solarfaultdetective.game.feature.home.ProfileScreen
 import com.solarfaultdetective.game.feature.home.HowToPlayScreen
+import com.solarfaultdetective.game.feature.home.DrillScreen
+import com.solarfaultdetective.game.core.engine.Drill
+import com.solarfaultdetective.game.core.data.DrillStore
 import com.solarfaultdetective.game.feature.mission.MissionScreen
 import com.solarfaultdetective.game.feature.results.DebriefScreen
 import com.solarfaultdetective.game.feature.settings.AboutScreen
@@ -85,6 +88,7 @@ class MainActivity : ComponentActivity() {
         val settings = AppSettings(this)
         val player = FeedbackPlayer(settings, window.decorView).also { feedback = it }
         val host = MissionHost(ScenarioLoader.loadAll(this), SnapshotStore(filesDir))
+        val drillStore = DrillStore(filesDir)
         val (versionName, versionCode) = installedVersion()
         // Only a genuine launch (no saved instance state) shows the brand hold; recreation and hot resume skip it.
         // Effective reduced motion (in-app switch or system "remove animations") skips the animated hold and fade entirely;
@@ -101,6 +105,9 @@ class MainActivity : ComponentActivity() {
                 var stackRaw by rememberSaveable { mutableStateOf(NavStack.encode(NavStack.initial(showGuide = !settings.guideSeen))) }
                 // True only while the automatic first-run guide is the one on screen; any exit from it clears the flag.
                 var firstRunGuide by rememberSaveable { mutableStateOf(!settings.guideSeen) }
+                var drill by remember { mutableStateOf(drillStore.load()) }
+                // Local calendar day; the drill and its streak follow the device date.
+                val today = java.time.LocalDate.now().toEpochDay()
                 val stack = NavStack.decode(stackRaw)
                 val s = host.state
                 val case = host.case
@@ -153,7 +160,9 @@ class MainActivity : ComponentActivity() {
                             holder.SaveableStateProvider(stateKey) {
                                 when (screen) {
                                     Route.Home -> HomeScreen(
-                                        host.cases, host.states, case.id, onSelect = host::select,
+                                        host.cases, host.states, case.id,
+                                        drill = drill, today = today, onOpenDrill = { navigate(Route.Drill) },
+                                        onSelect = host::select,
                                         onStart = {
                                             player.cue(Cue.Click)
                                             if (s.phase == Phase.BRIEFING) dispatch(Intent.Start)
@@ -169,7 +178,16 @@ class MainActivity : ComponentActivity() {
                                         if (s.phase == Phase.DEBRIEF) DebriefScreen(case, s, { dispatch(Intent.Replay) }, { goHome() })
                                         else MissionScreen(case, s, dispatch, onExitToHome = { goHome() })
                                     }
-                                    Route.Profile -> ProfileScreen(host.cases, host.states, rememberScrollState(), ::back)
+                                    Route.Profile -> ProfileScreen(host.cases, host.states, drill, today, rememberScrollState(), ::back)
+                                    Route.Drill -> DrillScreen(
+                                        host.cases, drill, today, rememberScrollState(),
+                                        onFinish = { firstTry ->
+                                            drill = Drill.complete(drill, today, firstTry)
+                                            drillStore.save(drill)
+                                            player.cue(Cue.Click)
+                                        },
+                                        onBack = ::back,
+                                    )
                                     Route.Casebook -> CasebookScreen(
                                         host.cases, host.states, case.id, rememberScrollState(),
                                         // A casebook card opens its callout directly (briefing starts, progress resumes,

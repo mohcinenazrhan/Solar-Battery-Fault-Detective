@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.Engine
 import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.core.engine.Progression
+import com.solarfaultdetective.game.core.engine.RunBadge
 import com.solarfaultdetective.game.core.engine.Reading
 import com.solarfaultdetective.game.designsystem.*
 
@@ -46,6 +48,7 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Hero(case, sc.total, state.bestScore)
+            RunRewards(case, state)
             // The lesson comes first: measured verification, then the explanation, then the detailed scoring.
             Verification(state.verification?.readings.orEmpty(), state.verification?.minutes ?: 0)
             Column(Modifier.fillMaxWidth().sheenPanel().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -68,6 +71,34 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
             secondary = { m -> GhostButton("Return home", m, onClick = onHome) },
             primary = { m -> CtaButton("Replay case", m, onClick = onReplay) },
         )
+    }
+}
+
+/** Badges this run earned and the callout's XP (best score, first-solve bonus and every badge earned there). */
+@Composable
+private fun RunRewards(case: CaseDef, state: MissionState) {
+    val run = Progression.runBadges(case, state)
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.BrassMid, HomePalette.Card).padding(14.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ArtImage("ui_xp", Modifier.size(36.dp))
+            Column(Modifier.weight(1f)) {
+                Text("CALLOUT XP", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("${Progression.caseXp(state)} XP", color = Palette.Text, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("${Progression.badges(state).size}/${RunBadge.entries.size} badges", color = Palette.Muted, fontSize = 12.sp)
+        }
+        if (run.isEmpty()) Text("No badges this run. Replay without slips to earn them.", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        else run.forEach { b ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SolarIcon(IconKind.Check, Palette.Gold, 16.dp)
+                Text(b.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(b.detail, color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+            }
+        }
     }
 }
 

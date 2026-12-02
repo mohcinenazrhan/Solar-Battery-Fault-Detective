@@ -67,7 +67,7 @@ object Engine {
         return when (intent) {
             Intent.Start ->
                 if (s.phase != Phase.BRIEFING) reject(Reject.WRONG_PHASE, "Case already started.")
-                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, feedback = "Pick a component and a tool, then inspect."))
+                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, badges = s.badges, feedback = "Pick a component and a tool, then inspect."))
 
             is Intent.Inspect -> {
                 if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Inspection is closed in this phase.")
@@ -160,16 +160,17 @@ object Engine {
                     Outcome.Rejected(Reject.VERIFICATION_FAILED),
                 )
                 val done = windowed.copy(phase = Phase.DEBRIEF, verification = measured(true), feedback = "Verification complete.")
-                ok(done.copy(bestScore = maxOf(s.bestScore, score(case, done))))
+                val earned = Progression.runBadges(case, done).map { it.name }
+                ok(done.copy(bestScore = maxOf(s.bestScore, score(case, done)), badges = (s.badges + earned).distinct()))
             }
 
             Intent.Replay ->
                 if (s.phase != Phase.DEBRIEF) reject(Reject.WRONG_PHASE, "Finish the case first.")
-                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, feedback = "Replaying the case."))
+                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, badges = s.badges, feedback = "Replaying the case."))
 
             Intent.ReturnHome ->
                 if (s.phase != Phase.DEBRIEF) reject(Reject.WRONG_PHASE, "Finish the case first.")
-                else ok(MissionState(Phase.BRIEFING, bestScore = s.bestScore))
+                else ok(MissionState(Phase.BRIEFING, bestScore = s.bestScore, badges = s.badges))
         }
     }
 }

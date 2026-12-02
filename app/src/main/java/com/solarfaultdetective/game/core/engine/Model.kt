@@ -237,6 +237,8 @@ data class MissionState(
     val hintText: String = "",
     /** Hint steps revealed in this run; each costs one efficiency point (at most five in total). */
     val hintsUsed: Int = 0,
+    /** Distinct [RunBadge] names ever earned on this callout. Kept through replay and return home, like [bestScore]. */
+    val badges: List<String> = emptyList(),
 )
 
 sealed interface Intent {

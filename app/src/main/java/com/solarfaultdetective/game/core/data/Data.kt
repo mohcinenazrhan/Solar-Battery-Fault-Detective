@@ -100,3 +100,27 @@ class SnapshotStore(dir: File) {
         null
     }
 }
+
+/** Daily drill record in its own atomic file, so a drill can never corrupt or change callout progress. */
+class DrillStore(dir: File) {
+    private val file = AtomicFile(File(dir, "drill_record.json"))
+
+    fun save(r: com.solarfaultdetective.game.core.engine.DrillRecord): Boolean {
+        val out = try { file.startWrite() } catch (e: IOException) { return false }
+        return try {
+            out.write(json.encodeToString(com.solarfaultdetective.game.core.engine.DrillRecord.serializer(), r).toByteArray())
+            file.finishWrite(out)
+            true
+        } catch (e: Exception) {
+            file.failWrite(out)
+            false
+        }
+    }
+
+    /** A missing or unreadable file starts a fresh record. */
+    fun load(): com.solarfaultdetective.game.core.engine.DrillRecord = try {
+        json.decodeFromString(com.solarfaultdetective.game.core.engine.DrillRecord.serializer(), file.readFully().decodeToString())
+    } catch (e: Exception) {
+        com.solarfaultdetective.game.core.engine.DrillRecord()
+    }
+}

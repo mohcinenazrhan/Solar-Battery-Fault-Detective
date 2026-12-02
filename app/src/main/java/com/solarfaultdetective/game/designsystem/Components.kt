@@ -215,6 +215,14 @@ fun SegmentBar(done: Int, total: Int, color: Color = Palette.Gold, modifier: Mod
     }
 }
 
+/** Continuous gradient progress bar (XP to the next level). [fraction] is 0..1. */
+@Composable
+fun XpBar(fraction: Float, color: Color = Palette.Gold, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 7.dp) {
+    Box(modifier.fillMaxWidth().height(height).background(Palette.Line, RoundedCornerShape(50))) {
+        if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction.coerceIn(0.03f, 1f)).height(height).progressFill(color))
+    }
+}
+
 /** Numbered badge: solid accent with a dark, geometrically centred numeral. */
 @Composable
 fun NumberBadge(number: Int, size: Dp = 28.dp) {
