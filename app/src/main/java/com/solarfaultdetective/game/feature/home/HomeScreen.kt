@@ -44,7 +44,7 @@ fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BrandHeader(onOpenGuide, onOpenSettings)
+        BrandHeader(onOpenSettings)
         FieldRecordCard(cases, states, drill, onOpenProfile)
         // The current dispatch: the featured job plus the callout choice.
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -55,9 +55,9 @@ fun HomeScreen(
         }
         CasebookCard(chapters, onOpenCasebook)
         DailyJobCard(cases, drill, today, onOpenDrill)
-        ToolsCard(case.tools) { toolsOpen = true }
+        SectionTitle("FIELD KIT", "ui_toolbox")
+        PlayerToolbox(cases, states) { toolsOpen = true }
         HowToPlayRow(onOpenGuide)
-        SettingsRow(onOpenSettings)
         Spacer(Modifier.height(4.dp))
         SimulationNote(case.disclaimer, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
     }

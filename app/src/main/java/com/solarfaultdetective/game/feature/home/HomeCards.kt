@@ -1,5 +1,8 @@
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,7 +88,7 @@ internal fun ArtImage(name: String, modifier: Modifier, scale: ContentScale = Co
 
 /** Brand plus two always-visible 48dp actions: How to play and Settings. */
 @Composable
-internal fun BrandHeader(onOpenGuide: () -> Unit, onOpenSettings: () -> Unit) {
+internal fun BrandHeader(onOpenSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(44.dp).clip(RoundedCornerShape(Radius.Medium)).border(1.dp, HomePalette.Line, RoundedCornerShape(Radius.Medium))
@@ -97,9 +100,7 @@ internal fun BrandHeader(onOpenGuide: () -> Unit, onOpenSettings: () -> Unit) {
             Text("Fault Detective", color = Color.White, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(4.dp))
-        IconAction(IconKind.Help, stringResource(R.string.home_howto_action), onClick = onOpenGuide)
-        Spacer(Modifier.width(4.dp))
-        IconAction(IconKind.Settings, stringResource(R.string.home_settings_action), onClick = onOpenSettings)
+        IconAction(IconKind.Settings, stringResource(R.string.home_settings_action), tint = HomePalette.BrassLight, onClick = onOpenSettings)
     }
 }
 
@@ -434,55 +435,47 @@ internal fun CasebookCard(chapters: List<RoadmapChapter>, onClick: () -> Unit) {
 
 /** Tactile strip of the six real tool artworks. The whole card opens the tool guide. */
 @Composable
-internal fun ToolsCard(tools: List<ToolDef>, onClick: () -> Unit) {
-    val fontScale = LocalDensity.current.fontScale
-    Column(
-        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
-            .clickable(role = Role.Button, onClickLabel = "Open field kit", onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ArtImage("ui_toolbox", Modifier.size(36.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Field kit", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-                Text("Tools, equipment and status signs.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
-            }
-            SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // All six across at default text size; three per row when labels would otherwise break mid-word.
-            val cols = if (fontScale <= 1.05f && maxWidth >= 420.dp) tools.size.coerceIn(1, 6) else 3
-            val gap = 6.dp
-            val tileWidth = (maxWidth - gap * (cols - 1)) / cols
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tools.chunked(cols).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        row.forEach { ToolTile(it, Modifier.weight(1f), tileWidth) }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
+internal fun SectionTitle(text: String, art: String) {
+    Row(Modifier.padding(top = 4.dp).semantics { heading() }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ArtImage(art, Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)))
+        Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
     }
 }
 
+/** PipeCraft's My Tools card: count, bar and a strip of the kit, used items first. The whole card opens the kit. */
 @Composable
-private fun ToolTile(tool: ToolDef, modifier: Modifier, width: Dp) {
-    val shape = RoundedCornerShape(Radius.Medium)
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(minOf(width, 64.dp)).clip(shape).background(HomePalette.Paper, shape),
-            contentAlignment = Alignment.Center,
-        ) { ArtImage(tool.drawable, Modifier.fillMaxSize().padding(4.dp)) }
-        Box(Modifier.heightIn(min = 30.dp).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
-            Text(tool.label, color = HomePalette.Highlight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
+internal fun PlayerToolbox(cases: List<CaseDef>, states: Map<String, MissionState>, open: () -> Unit) {
+    val used = usedKitIds(cases, states)
+    val entries = FIELD_KIT.filter { it.matches.isNotEmpty() || it.section == KitSection.TOOLS }
+    val owned = entries.filter { e -> e.id in used || e.matches.any { it in used } }
+    val total = entries.size
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(HomePalette.Card.copy(alpha = 0.85f), RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClickLabel = "Open field kit, ${owned.size} of $total used", onClick = open)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            ArtImage("ui_toolbox", Modifier.size(52.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("${owned.size} of $total items used", color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black)
+                XpBar(if (total == 0) 0f else owned.size.toFloat() / total, Palette.Gold, Modifier.fillMaxWidth())
+                Text("Use tools and inspect parts on callouts to fill your kit.", color = Palette.Muted, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            SolarIcon(IconKind.Chevron, Palette.Gold, 15.dp)
+        }
+        // A strip of the kit; it never scrolls or takes touches, so taps open the kit.
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState(), enabled = false).clearAndSetSemantics { },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            (owned + (entries - owned.toSet())).take(14).forEach { e ->
+                val on = e in owned
+                ArtImage(e.art, Modifier.background(HomePalette.Paper, RoundedCornerShape(12.dp)).padding(6.dp).size(48.dp).alpha(if (on) 1f else 0.3f))
+            }
         }
     }
 }
-
-/** Compact illustrated action that opens the full-screen play guide. */
 @Composable
 internal fun HowToPlayRow(onClick: () -> Unit) {
     Row(
