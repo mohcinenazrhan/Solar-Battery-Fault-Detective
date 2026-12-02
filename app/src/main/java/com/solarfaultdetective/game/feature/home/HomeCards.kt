@@ -267,7 +267,7 @@ internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: M
 /**
  * Casebook entry in the Home dispatch style: case art under the same bottom fade, mode and status chips on top,
  * case label, title, progress line and symptom over the fade, and a compact action at the bottom right.
- * The whole card is one tap target; the action button repeats it for clarity.
+ * The whole card is one tap target and opens the callout directly; the action button repeats it for clarity.
  */
 @Composable
 internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active: Boolean, onClick: () -> Unit) {
@@ -277,9 +277,9 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
         state.phase == Phase.DEBRIEF -> "Results"
         state.phase != Phase.BRIEFING -> "Resume"
         solved -> "Replay"
-        else -> "Select"
+        else -> "Start"
     }
-    val label = (if (active) "${case.shortTitle} is the active case. " else "Make ${case.shortTitle} the active case. ") + "Returns to Home"
+    val label = "$short ${case.shortTitle}" + if (case.callout.isBlank()) "" else ", ${case.callout}"
     val subtitle = action.subtitle ?: if (case.callout.isNotBlank()) "Own save" else null
     val border = if (active) Palette.Gold else HomePalette.Line
     Box(

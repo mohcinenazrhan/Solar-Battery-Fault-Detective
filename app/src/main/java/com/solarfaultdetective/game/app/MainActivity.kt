@@ -172,7 +172,13 @@ class MainActivity : ComponentActivity() {
                                     Route.Profile -> ProfileScreen(host.cases, host.states, rememberScrollState(), ::back)
                                     Route.Casebook -> CasebookScreen(
                                         host.cases, host.states, case.id, rememberScrollState(),
-                                        onOpenCase = { id -> host.select(id); player.cue(Cue.Click); goHome() },
+                                        // A casebook card opens its callout directly (briefing starts, progress resumes,
+                                        // a solved one shows its results). Leaving the mission still returns Home.
+                                        onOpenCase = { id ->
+                                            host.select(id); player.cue(Cue.Click)
+                                            if (host.state.phase == Phase.BRIEFING) dispatch(Intent.Start)
+                                            stackRaw = NavStack.encode(listOf(Route.Home, Route.Play))
+                                        },
                                         onBack = ::back,
                                     )
                                     Route.Guide -> HowToPlayScreen(
