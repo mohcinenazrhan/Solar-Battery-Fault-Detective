@@ -80,8 +80,12 @@
     <string name="casebook_status_active">ACTIVE</string>
     <string name="casebook_preview">PREVIEW</string>
     <string name="casebook_preview_note">Not playable yet. Preview only.</string>
-    <string name="casebook_make_active">Make active and go to Home</string>
-    <string name="casebook_go_home">Go to Home</string>
+    <string name="casebook_make_active">Select case</string>
+    <string name="casebook_select_callout">Select callout</string>
+    <string name="casebook_select_desc">Make %1$s the active case and return to Home</string>
+    <string name="casebook_select_callout_desc">Make %1$s the active callout and return to Home</string>
+    <string name="casebook_go_home">Go to case</string>
+    <string name="casebook_go_desc">%1$s is the active case. Return to Home to continue.</string>
     <string name="casebook_open_action">Open casebook</string>
 
     <!-- About -->

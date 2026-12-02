@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.solarfaultdetective.game.R
 import com.solarfaultdetective.game.designsystem.launchEmblemId
+import com.solarfaultdetective.game.designsystem.progressFill
 import com.solarfaultdetective.game.designsystem.sceneDrawableId
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -44,7 +45,7 @@ private val LaunchBrass = Color(0xFFE0A93B)
 @Composable
 private fun LaunchLoader(progress: () -> Float, modifier: Modifier = Modifier) {
     Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(LaunchTrack).clearAndSetSemantics { }) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(progress().coerceIn(0f, 1f)).background(LaunchBrass))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(progress().coerceIn(0f, 1f)).progressFill(LaunchBrass, androidx.compose.ui.graphics.RectangleShape))
     }
 }
 

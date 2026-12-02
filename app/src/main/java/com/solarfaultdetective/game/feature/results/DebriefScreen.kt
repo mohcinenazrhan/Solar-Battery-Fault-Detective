@@ -167,7 +167,7 @@ private fun ScoreRow(label: String, value: Int, max: Int) {
         Box(Modifier.weight(1f).height(8.dp).background(Palette.LineSoft, RoundedCornerShape(50))) {
             Box(
                 Modifier.fillMaxHeight().fillMaxWidth(if (max == 0) 0f else (value.toFloat() / max).coerceIn(0f, 1f))
-                    .background(if (full) Palette.Good else Palette.Gold, RoundedCornerShape(50)),
+                    .progressFill(if (full) Palette.Good else Palette.Gold),
             )
         }
         Text("$value/$max", color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))

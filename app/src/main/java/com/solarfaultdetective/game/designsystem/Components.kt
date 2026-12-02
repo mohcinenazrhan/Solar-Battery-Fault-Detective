@@ -23,7 +23,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -193,12 +195,22 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, filled: Bool
     )
 }
 
+/** Filled portion of a progress bar: the accent lightens to its own tone and deepens slightly. Tracks stay neutral. */
+fun Modifier.progressFill(color: Color, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(50)): Modifier =
+    background(
+        Brush.horizontalGradient(listOf(lerp(color, Color.White, 0.25f), color, lerp(color, Color.Black, 0.15f))),
+        shape,
+    )
+
 /** Segmented progress bar (e.g. clues found). */
 @Composable
 fun SegmentBar(done: Int, total: Int, color: Color = Palette.Gold, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(total.coerceAtLeast(1)) { i ->
-            Box(Modifier.weight(1f).height(5.dp).background(if (i < done) color else Palette.Line, RoundedCornerShape(50)))
+            Box(
+                Modifier.weight(1f).height(5.dp)
+                    .then(if (i < done) Modifier.progressFill(color) else Modifier.background(Palette.Line, RoundedCornerShape(50))),
+            )
         }
     }
 }
