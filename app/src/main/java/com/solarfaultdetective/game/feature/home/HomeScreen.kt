@@ -43,6 +43,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BrandHeader(onOpenGuide, onOpenSettings)
+        FieldRecordCard(cases, states, onOpenProfile)
         // The current dispatch: the featured job plus the callout choice.
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DispatchHero(case, state, Modifier.fillMaxWidth(), onStart)
@@ -50,7 +51,6 @@ fun HomeScreen(
             val callouts = cases.filter { caseNumber(it.id) == 3 }
             if (caseNumber(case.id) == 3 && callouts.size > 1) CalloutPicker(callouts, states, activeId, onSelect)
         }
-        FieldRecordCard(cases, states, onOpenProfile)
         CasebookCard(chapters, onOpenCasebook)
         ToolsCard(case.tools) { toolsOpen = true }
         HowToPlayRow(onOpenGuide)
