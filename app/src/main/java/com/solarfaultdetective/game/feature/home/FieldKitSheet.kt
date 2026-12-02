@@ -247,25 +247,39 @@ private fun KitTile(e: KitEntry, used: Boolean, selected: Boolean, modifier: Mod
 
 @Composable
 private fun KitDetail(e: KitEntry, used: Boolean, onClose: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(HomePalette.Card, RoundedCornerShape(20.dp)).border(1.dp, HomePalette.Line, RoundedCornerShape(20.dp)).padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top,
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().background(HomePalette.Card, shape).border(1.dp, HomePalette.Line, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(92.dp).background(HomePalette.Paper, RoundedCornerShape(18.dp)).padding(8.dp)) {
-            ArtImage(e.art, Modifier.size(76.dp).clearAndSetSemantics { })
+        // Header row: art, title, close. The close target sits inside the card padding so it is never clipped.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(72.dp).background(HomePalette.Paper, RoundedCornerShape(16.dp)).padding(6.dp)) {
+                ArtImage(e.art, Modifier.size(60.dp).clearAndSetSemantics { })
+            }
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(e.section.title.uppercase(), color = Palette.SolarBlue, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(e.name, color = Color.White, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                if (e.matches.isNotEmpty()) Text(
+                    if (used) "Used in the field" else "Not used yet",
+                    color = if (used) Palette.Good else Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Close details", onClick = onClose)
+                    .semantics { contentDescription = "Close details" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.1f), CircleShape), contentAlignment = Alignment.Center) {
+                    SolarIcon(IconKind.Close, Palette.Text, 14.dp)
+                }
+            }
         }
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(e.section.title.uppercase(), color = Palette.SolarBlue, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text(e.name, color = Color.White, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+        // Body runs the full card width under the art.
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(e.info, color = HomePalette.Body, fontSize = 13.sp, lineHeight = 18.sp)
             Text((if (e.section == KitSection.SIGNS) "What to do: " else "Shows: ") + e.shows, color = Palette.Text, fontSize = 12.5.sp, lineHeight = 17.sp)
             Text(e.note, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-            if (e.matches.isNotEmpty()) Text(if (used) "Used in the field" else "Not used yet", color = if (used) Palette.Good else Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Close details", onClick = onClose)
-                .semantics { contentDescription = "Close details" },
-            contentAlignment = Alignment.TopEnd,
-        ) { SolarIcon(IconKind.Close, Palette.Muted, 18.dp) }
     }
 }
