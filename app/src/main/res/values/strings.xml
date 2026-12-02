@@ -52,19 +52,20 @@
 
     <!-- How to play -->
     <string name="guide_title">How to play</string>
-    <string name="guide_intro">Every case works the same way: investigate, explain, fix, then prove it. It all happens in a simulated house, so nothing you do touches a real system.</string>
-    <string name="guide_step1_title">Pick a tool, then a component</string>
-    <string name="guide_step1_body">Choose a tool such as the Multimeter, then tap a numbered marker such as the Battery. You get a simulated reading and it goes into your notebook. The Components list does the same without tapping the picture.</string>
-    <string name="guide_step2_title">Evidence is what you measured</string>
-    <string name="guide_step2_body">Each reading is a fact. Evidence is the set of independent facts that point to a cause. Checking the same thing twice adds nothing, so use different tools on different components.</string>
-    <string name="guide_step3_title">Diagnosis is your explanation</string>
-    <string name="guide_step3_body">Once you have enough evidence, name the cause. A wrong guess tells you why it does not fit, and you can try again. A diagnosis is a claim, not proof.</string>
-    <string name="guide_step4_title">Verify proves the outcome</string>
-    <string name="guide_step4_body">Some cases end normally: the system is behaving as expected, so you confirm the finding and compare it with a real sample. Others need a repair: set the virtual safe state, apply a symbolic repair, then compare before and after. Either way, verification shows the readings you chose agree with your diagnosis.</string>
+    <string name="guide_step1_title">Inspect</string>
+    <string name="guide_step1_body">Pick a tool. Tap a marker or open Components.</string>
+    <string name="guide_step2_title">Collect clues</string>
+    <string name="guide_step2_body">Check different components. Read your notebook.</string>
+    <string name="guide_step3_title">Diagnose</string>
+    <string name="guide_step3_body">Pick the cause that fits your clues.</string>
+    <string name="guide_step4_title">Verify</string>
+    <string name="guide_step4_body">Confirm the finding or apply a virtual fix. Compare readings.</string>
     <string name="guide_example_title">Example</string>
-    <string name="guide_example_body">The Multimeter on the Battery reads a voltage and a charge level. That reading is evidence. Deciding \"the battery is not allowed to charge\" is a diagnosis. Seeing the charge rise after the repair is verification.</string>
-    <string name="guide_simulation_note">Simulation only. This game teaches how to reason about faults. It is not a set of instructions for working on real solar, battery or mains equipment.</string>
-    <string name="guide_cta_first_run">Got it, go to Home</string>
+    <string name="guide_example_read">Read</string>
+    <string name="guide_example_record">Record</string>
+    <string name="guide_example_compare">Compare</string>
+    <string name="guide_simulation_note">All equipment and actions are simulated.</string>
+    <string name="guide_cta_first_run">Go to Home</string>
     <string name="guide_cta_done">Done</string>
     <string name="guide_skip">Skip</string>
     <string name="guide_skip_description">Skip the guide and go to Home</string>

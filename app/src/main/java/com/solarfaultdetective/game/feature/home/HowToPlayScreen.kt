@@ -21,11 +21,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.R
@@ -65,7 +67,6 @@ fun HowToPlayScreen(firstRun: Boolean, scroll: ScrollState, onBack: () -> Unit, 
             )
         },
     ) {
-        Text(stringResource(R.string.guide_intro), color = Palette.Text, fontSize = 15.sp, lineHeight = 22.sp)
         val thumbnailWidth = if (LocalDensity.current.fontScale >= 1.3f) 72.dp else 104.dp
         steps.forEachIndexed { i, (title, body) ->
             val thumbnail = when (i) {
@@ -97,16 +98,30 @@ fun HowToPlayScreen(firstRun: Boolean, scroll: ScrollState, onBack: () -> Unit, 
             }
         }
         Column(
-            Modifier.fillMaxWidth().panel(Radius.Large, Palette.Gold.copy(alpha = 0.55f)).padding(14.dp).semantics(mergeDescendants = true) {},
+            Modifier.fillMaxWidth().panel(Radius.Large, Palette.Gold.copy(alpha = 0.55f)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(stringResource(R.string.guide_example_title), color = Palette.Gold, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.guide_example_body), color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                GuideExampleTile(R.drawable.tool_multimeter, R.string.guide_example_read, Modifier.weight(1f))
+                Text("→", color = Palette.Gold, modifier = Modifier.clearAndSetSemantics {})
+                GuideExampleTile(R.drawable.ui_notebook, R.string.guide_example_record, Modifier.weight(1f))
+                Text("→", color = Palette.Gold, modifier = Modifier.clearAndSetSemantics {})
+                GuideExampleTile(R.drawable.guide_verify, R.string.guide_example_compare, Modifier.weight(1f))
+            }
         }
         SimulationNote(stringResource(R.string.guide_simulation_note), Modifier.fillMaxWidth().padding(horizontal = 4.dp))
         CtaButton(
             stringResource(if (firstRun) R.string.guide_cta_first_run else R.string.guide_cta_done),
             Modifier.fillMaxWidth().padding(top = 4.dp), onClick = onFinish,
         )
+    }
+}
+
+@Composable
+private fun GuideExampleTile(art: Int, label: Int, modifier: Modifier) {
+    Column(modifier.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(painterResource(art), null, Modifier.size(width = 70.dp, height = 48.dp))
+        Text(stringResource(label), color = Palette.Text, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }
