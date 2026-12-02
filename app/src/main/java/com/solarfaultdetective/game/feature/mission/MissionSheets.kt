@@ -106,19 +106,19 @@ internal fun ObservationSheet(
         val next = if (guided) Guide.next(case, state) else null
         if (have >= need) {
             ActionRow(
-                secondary = { m -> GhostButton(if (guided) "Notebook" else "Keep inspecting", m, onClick = if (guided) onNotebook else onClose) },
-                primary = { m -> CtaButton("Choose diagnosis", m, onClick = onDiagnose) },
+                secondary = { m -> GhostButton(if (guided) "Notebook" else "Keep inspecting", m, minHeight = MissionCtaHeight, onClick = if (guided) onNotebook else onClose) },
+                primary = { m -> CtaButton("Choose diagnosis", m, minHeight = MissionCtaHeight, onClick = onDiagnose) },
             )
         } else if (next != null) {
             // Closes the sheet; the next target is then highlighted. It never runs the inspection for the player.
             ActionRow(
-                secondary = { m -> GhostButton("Notebook", m, icon = IconKind.Notebook, onClick = onNotebook) },
-                primary = { m -> CtaButton(next.nextLabel, m, subtitle = "Key clues $have/$need", onClick = onClose) },
+                secondary = { m -> GhostButton("Notebook", m, icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onNotebook) },
+                primary = { m -> CtaButton(next.cta, m, status = "Key clues $have of $need found", minHeight = MissionCtaHeight, onClick = onClose) },
             )
         } else {
             ActionRow(
-                secondary = { m -> GhostButton("Notebook", m, icon = IconKind.Notebook, onClick = onNotebook) },
-                primary = { m -> CtaButton("Keep inspecting", m, onClick = onClose) },
+                secondary = { m -> GhostButton("Notebook", m, icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onNotebook) },
+                primary = { m -> CtaButton("Keep inspecting", m, minHeight = MissionCtaHeight, onClick = onClose) },
             )
         }
     }
@@ -384,12 +384,14 @@ internal fun VerifySheet(
         }
         Spacer(Modifier.height(10.dp))
         ActionRow(
-            secondary = { m -> GhostButton("Back", m, onClick = onClose) },
+            secondary = { m -> GhostButton("Back", m, minHeight = MissionCtaHeight, onClick = onClose) },
             primary = { m ->
+                val meaning = if (windowRan) "the recorded window" else "a virtual sample"
+                val n = "$picked check${if (picked == 1) "" else "s"}"
                 CtaButton(
-                    if (windowRan) "Check the recorded window" else "Run virtual sample window", m,
-                    subtitle = if (picked == 0) "Pick at least one check" else "$picked check${if (picked == 1) "" else "s"} selected",
-                    locked = picked == 0, onClick = onRun,
+                    if (picked == 0) "Pick a check" else if (windowRan) "Review $n" else "Run $n", m,
+                    status = if (picked == 0) "Pick at least one check to run $meaning" else "$n selected for $meaning",
+                    locked = picked == 0, minHeight = MissionCtaHeight, onClick = onRun,
                 )
             },
         )

@@ -76,31 +76,33 @@ internal val ButtonMinHeight = 56.dp
 fun CtaButton(
     text: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
+    /** Not drawn: status/context is exposed to accessibility only, so the button stays a single-line row. */
+    status: String? = null,
     locked: Boolean = false,
+    minHeight: Dp = ButtonMinHeight,
     onClick: () -> Unit,
 ) {
     val bg = if (locked) Modifier.background(Palette.CardHi, ButtonShape).border(1.5.dp, Palette.Caution.copy(alpha = 0.8f), ButtonShape)
     else Modifier.background(Palette.PrimaryBrush, ButtonShape)
     val fg = if (locked) Palette.Text else Palette.OnPrimary
     Row(
-        modifier.heightIn(min = ButtonMinHeight).then(bg).clip(ButtonShape)
+        modifier.heightIn(min = minHeight).then(bg).clip(ButtonShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (status != null) "$text. $status" else text
+            }
+            .padding(horizontal = 14.dp, vertical = if (minHeight < ButtonMinHeight) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (locked) { SolarIcon(IconKind.Lock, Palette.Caution, 18.dp); Spacer(Modifier.width(8.dp)) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
-            if (subtitle != null) Text(subtitle, color = fg.copy(alpha = 0.82f), fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
-        }
+        Text(text, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
     }
 }
 
 /** Secondary action: slate fill with a visible neutral keyline. Same height, radius and type scale as [CtaButton]. */
 @Composable
-fun GhostButton(text: String, modifier: Modifier = Modifier, icon: IconKind? = null, art: String? = null, onClick: () -> Unit) {
+fun GhostButton(text: String, modifier: Modifier = Modifier, icon: IconKind? = null, art: String? = null, minHeight: Dp = ButtonMinHeight, onClick: () -> Unit) {
     val artId = if (art != null) drawableId(art) else 0
     // With raster art at enlarged text, shrink only the art, gap and side padding so the label keeps its width.
     val compactArt = artId != 0 && LocalDensity.current.fontScale > 1.15f
@@ -108,11 +110,11 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, icon: IconKind? = n
     val artGap = if (compactArt) 6.dp else 8.dp
     val sidePad = if (compactArt) 8.dp else 14.dp
     Row(
-        modifier.heightIn(min = ButtonMinHeight).clip(ButtonShape)
+        modifier.heightIn(min = minHeight).clip(ButtonShape)
             .background(Palette.Card, ButtonShape)
             .border(if (Contrast.enabled) 2.dp else 1.dp, Palette.Line, ButtonShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = sidePad, vertical = 8.dp),
+            .padding(horizontal = sidePad, vertical = if (minHeight < ButtonMinHeight) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

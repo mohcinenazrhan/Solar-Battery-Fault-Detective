@@ -70,7 +70,7 @@
     {"id": "NORMAL_TAPER", "label": "Normal charge taper near full", "correct": true, "feedback": "Diagnosis confirmed: at {soc} the battery is in its {stage} stage ({event}), taking {chargeW} W of {surplusW} W available, with no warning."}
   ],
   "confirm": {
-    "label": "Compare at a lower modelled charge level",
+    "label": "Compare charge",
     "detail": "Advance to a model reference with the battery at a lower state of charge. Nothing is changed.",
     "resultText": "Recorded: the slow charge is a normal taper. Nothing is broken and no repair is needed. Next, the virtual sample window compares the battery at {soc} with a reference at {afterSoc}."
   },

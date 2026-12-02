@@ -71,7 +71,7 @@
     {"id": "EXPECTED_NIGHT", "label": "Expected: it is night", "correct": true, "feedback": "Diagnosis confirmed: it is {time} and the light is {irr} W/m², so 0 W from the array is expected. The inverter history is normal."}
   ],
   "confirm": {
-    "label": "Confirm: expected at night",
+    "label": "Confirm night mode",
     "detail": "Record that nothing needs fixing. Next you compare against a real daylight sample.",
     "resultText": "Recorded as expected: with the sun down, 0 W of solar is normal and the battery covering the house is the design. No repair is needed. Ready to compare with a real daylight sample."
   },

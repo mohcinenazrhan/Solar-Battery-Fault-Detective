@@ -41,7 +41,7 @@
     {"id": "log", "label": "Event log", "drawable": "tool_log"}
   ],
   "guide": [
-    {"hotspot": "dryer", "tool": "clamp", "question": "What is using so much power?", "cta": "Check the dryer branch", "nextLabel": "Next: check the dryer branch",
+    {"hotspot": "dryer", "tool": "clamp", "question": "What is using so much power?", "cta": "Check dryer load", "nextLabel": "Next: check dryer load",
      "meaning": "The dryer branch draws {branchW} W. The rest of the house uses {baseLoadW} W."},
     {"hotspot": "pv", "tool": "multimeter", "question": "Is the solar array doing its part?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
      "meaning": "The array shows {pvV} V and {pvKw} kW under {irr} W/m², which is normal for the light."},
@@ -78,7 +78,7 @@
     {"id": "HEAVY_LOAD", "label": "A heavy scheduled household load", "correct": true, "feedback": "Diagnosis confirmed: the dryer branch draws {branchW} W, so the house uses {loadW} W against {pvKw} kW of solar, and the battery covers the {dischargeW} W gap."}
   ],
   "confirm": {
-    "label": "Observe the scheduled load ending",
+    "label": "Sample lower load",
     "detail": "Advance the simulation to the end of the dryer cycle. Nothing at the house is touched.",
     "resultText": "Recorded: a heavy scheduled load explains the draining battery. Nothing is broken and no repair is needed. Next, the virtual sample window observes the load returning to {afterLoadW} W, then checks the load and the energy balance."
   },

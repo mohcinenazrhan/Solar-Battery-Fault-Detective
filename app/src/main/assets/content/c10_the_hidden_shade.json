@@ -50,7 +50,7 @@
   "guide": [
     {"hotspot": "weather", "tool": "multimeter", "question": "Does the light change through the day?", "cta": "Check the light", "nextLabel": "Next: check the light",
      "meaning": "The light sensor reads {irr} W/m² now and stays between {lightMin} and {lightMax} W/m² all day. No clouds are passing."},
-    {"hotspot": "inverter", "tool": "log", "question": "When does output drop?", "cta": "Read production history", "nextLabel": "Next: read production history",
+    {"hotspot": "inverter", "tool": "log", "question": "When does output drop?", "cta": "Read output history", "nextLabel": "Next: read production history",
      "meaning": "Output drops at {dipTime} on {dipDays} days in a row and recovers on its own. The trace now shows it row by row."},
     {"hotspot": "pv", "tool": "thermal", "question": "Is part of the array getting less light?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
      "meaning": "A cool band crosses the lower panels while the rest is warm. Cooler cells are the ones getting less light."}
@@ -80,7 +80,7 @@
     {"id": "RECURRING_SHADE", "label": "A recurring local shadow", "correct": true, "feedback": "Diagnosis confirmed: the light holds near {irr} W/m², yet output falls to {pvKw} kW at {dipTime} on {dipDays} days. A fixed object shades part of the array at that time."}
   ],
   "confirm": {
-    "label": "Confirm: recurring local shadow",
+    "label": "Confirm shade",
     "detail": "Record the shadow as the cause. Next you compare a shadow-free window at the same light.",
     "resultText": "Recorded: a recurring local shadow explains the dip. Nothing is broken and no repair is needed. Next, a virtual shadow-free window is compared at the same light reference."
   },

@@ -38,7 +38,7 @@
     {"id": "log", "label": "Event log", "drawable": "tool_log"}
   ],
   "guide": [
-    {"hotspot": "gateway", "tool": "multimeter", "question": "Is the dashboard number old?", "cta": "Read the dashboard feed", "nextLabel": "Next: read the dashboard feed",
+    {"hotspot": "gateway", "tool": "multimeter", "question": "Is the dashboard number old?", "cta": "Read dashboard", "nextLabel": "Next: read the dashboard feed",
      "meaning": "The dashboard shows {gwLoadW} W, stamped {gwAge}. It is a fresh sample, so age is not the problem."},
     {"hotspot": "gateway", "tool": "log", "question": "Where does the dashboard get its number?", "cta": "Read the feed source", "nextLabel": "Next: read the feed source",
      "meaning": "The feed takes its load from source clamp channel 2, which reads {biasW} W above the local meter."},

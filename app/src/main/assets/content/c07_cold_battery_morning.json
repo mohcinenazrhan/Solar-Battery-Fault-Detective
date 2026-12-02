@@ -40,7 +40,7 @@
     {"id": "log", "label": "Event log", "drawable": "tool_log"}
   ],
   "guide": [
-    {"hotspot": "battery", "tool": "thermal", "question": "How warm is the battery?", "cta": "Check battery temperature", "nextLabel": "Next: check battery temperature",
+    {"hotspot": "battery", "tool": "thermal", "question": "How warm is the battery?", "cta": "Check battery temp", "nextLabel": "Next: check battery temperature",
      "meaning": "The battery reads {battC} °C. This model only allows charging at {tempMin} °C or above, so it is too cold."},
     {"hotspot": "gateway", "tool": "log", "question": "Is it cold outside as well?", "cta": "Read site record", "nextLabel": "Next: read the site record",
      "meaning": "The site record shows {ambC} °C outdoors, so the cold battery matches the weather."},
@@ -74,7 +74,7 @@
     {"id": "COLD_PROTECTION", "label": "Cold-temperature charge protection", "correct": true, "feedback": "Diagnosis confirmed: the battery is {battC} °C and outdoors is {ambC} °C, the log shows {event}, and {surplusW} W of spare solar is waiting. The battery is protecting itself until it warms."}
   ],
   "confirm": {
-    "label": "Forecast the virtual warm-up",
+    "label": "Preview warm-up",
     "detail": "Advance the model through the morning warm period. Nothing is heated or touched.",
     "resultText": "Recorded: cold protection explains the idle charge. Nothing is broken and no repair is needed. Next, the virtual sample window runs the warm period (forecast {afterBattC} °C by {afterTime}), then checks permission, temperature and charge."
   },

@@ -43,7 +43,7 @@
      "meaning": "The gateway shows {gwLoadW} W, stamped {gwAge} ago. That is an old sample, not a live reading."},
     {"hotspot": "gateway", "tool": "log", "question": "Is the gateway still publishing?", "cta": "Read gateway log", "nextLabel": "Next: read gateway log",
      "meaning": "The log shows the newest upload is {gwAge} old. The gateway has stopped publishing new samples."},
-    {"hotspot": "meter", "tool": "multimeter", "question": "What is the house really using right now?", "cta": "Read the local meter", "nextLabel": "Next: read the local meter",
+    {"hotspot": "meter", "tool": "multimeter", "question": "What is the house really using right now?", "cta": "Read local meter", "nextLabel": "Next: read local meter",
      "meaning": "The local meter reads {loadW} W right now and keeps updating. The house is running normally."}
   ],
   "observations": [
@@ -72,7 +72,7 @@
     {"id": "STALE_FEED", "label": "Gateway feed is stale", "correct": true, "feedback": "Diagnosis confirmed: the gateway is showing a {gwAge}-old sample ({gwLoadW} W) while the local meter reads {loadW} W live. The feed is stale; the house itself is fine."}
   ],
   "confirm": {
-    "label": "Request virtual telemetry refresh",
+    "label": "Refresh the feed",
     "detail": "Ask the simulated gateway for a new sample. Nothing at the house is touched.",
     "resultText": "Virtual refresh requested: the simulated gateway published a new sample and the snapshot age reset. Next, check it stays fresh and agrees with the local meter under another virtual sample."
   },

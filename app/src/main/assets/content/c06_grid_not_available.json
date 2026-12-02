@@ -69,7 +69,7 @@
     {"id": "UTILITY_INTERRUPTION", "label": "Utility supply interrupted", "correct": true, "feedback": "Diagnosis confirmed: the grid supply reads {grid}, the inverter waits in {inverter} mode with no warning, and the array has {pvV} V and {irr} W/m² of light ready."}
   ],
   "confirm": {
-    "label": "Observe virtual utility restoration",
+    "label": "Observe grid return",
     "detail": "Advance the simulation to the utility supply returning. Nothing at the house is touched.",
     "resultText": "Recorded: a utility interruption explains the idle inverter. Nothing is broken and no repair is needed. Next, the virtual sample window observes the utility returning, then checks grid status, inverter mode and export."
   },

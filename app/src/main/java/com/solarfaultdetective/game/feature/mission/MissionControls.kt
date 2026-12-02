@@ -161,9 +161,9 @@ internal fun StagePanel(case: CaseDef, state: MissionState) {
     }
     val why = when (state.phase) {
         Phase.DIAGNOSED ->
-            if (service) "Why: before any repair, the simulation is made safe so nothing changes while you work. Next: tap Set virtual safe state."
+            if (service) "Why: before any repair, the simulation is made safe so nothing changes while you work. Next: tap Set safe state."
             else "Why: nothing is broken, so there is nothing to repair. Next: confirm the finding, then compare with a virtual sample."
-        Phase.SAFE -> "Why: the repair should match the cause your evidence showed. Next: tap Choose virtual repair and pick one."
+        Phase.SAFE -> "Why: the repair should match the cause your evidence showed. Next: tap Choose repair and pick one."
         Phase.REPAIRED ->
             if (service) "Why: a repair only counts once it is proven. Next: " +
                 (if (case.verifyHint.isNotBlank()) case.verifyHint else "pick checks that show power entering the battery and the charge level rising.")
@@ -193,27 +193,30 @@ internal fun MissionBottomBar(
     guideStep: GuideStep? = null, onGuided: (GuideStep) -> Unit = {},
     modifier: Modifier = Modifier.background(Palette.Navy).padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 8.dp),
 ) {
+    val h = MissionCtaHeight
     ActionRow(
         modifier,
-        secondary = { m -> GhostButton("Components", m, icon = IconKind.List, art = "ui_toolbox", onClick = onComponents) },
+        secondary = { m -> GhostButton("Components", m, icon = IconKind.List, art = "ui_toolbox", minHeight = h, onClick = onComponents) },
         primary = { cta ->
             when (state.phase) {
                 Phase.INSPECT -> if (guideStep != null) {
-                    CtaButton(guideStep.cta, cta, subtitle = Guide.shortTarget(case, guideStep), onClick = { onGuided(guideStep) })
+                    CtaButton(guideStep.cta, cta, status = Guide.shortTarget(case, guideStep), minHeight = h, onClick = { onGuided(guideStep) })
                 } else {
                     val need = case.requiredClues.size
                     val have = need - Engine.missingRequired(case, state).size
                     val locked = have < need
-                    CtaButton("Choose diagnosis", cta, subtitle = if (locked) "Locked · $have/$need key clues" else "Evidence ready", locked = locked, onClick = onDiagnose)
+                    CtaButton("Diagnose", cta, status = if (locked) "Locked. $have of $need key clues found" else "Evidence ready", locked = locked, minHeight = h, onClick = onDiagnose)
                 }
                 // Observation cases show only their own confirmation action: there is no safe state or repair to offer.
                 Phase.DIAGNOSED -> case.confirm?.takeIf { !case.isService }?.let { c ->
-                    CtaButton(c.label, cta, "Step 3 · virtual only", onClick = { dispatch(Intent.ConfirmResolution) })
-                } ?: CtaButton("Set virtual safe state", cta, "Step 3 · symbolic", onClick = { dispatch(Intent.EnterSafeState) })
-                Phase.SAFE -> if (case.isService) CtaButton("Choose virtual repair", cta, "Step 4 · simulated", onClick = onRepair) else Spacer(cta)
+                    CtaButton(c.label, cta, "Step 3, virtual only", minHeight = h, onClick = { dispatch(Intent.ConfirmResolution) })
+                } ?: CtaButton("Set safe state", cta, "Step 3, virtual safe state, symbolic only", minHeight = h, onClick = { dispatch(Intent.EnterSafeState) })
+                Phase.SAFE -> if (case.isService) CtaButton("Choose repair", cta, "Step 4, simulated repair", minHeight = h, onClick = onRepair) else Spacer(cta)
                 Phase.REPAIRED -> CtaButton(
-                    if (state.sampleMinutes > 0) "Review verification checks" else if (case.isService) "Choose verification checks" else "Choose comparison checks",
-                    cta, if (case.isService) "Step 5 · before and after" else "Step 4 · before and after", onClick = onVerify,
+                    if (state.sampleMinutes > 0) "Review checks" else "Verify",
+                    cta, (if (case.isService) "Step 5" else "Step 4") + ", " +
+                        (if (state.sampleMinutes > 0) "review verification checks" else if (case.isService) "choose verification checks" else "choose comparison checks") +
+                        ", before and after", minHeight = h, onClick = onVerify,
                 )
                 else -> Spacer(cta)
             }
@@ -222,3 +225,6 @@ internal fun MissionBottomBar(
 }
 
 internal val SECTION_GAP: Dp = 10.dp
+
+/** Single-line mission CTAs: 48dp touch minimum; text still wraps and the row grows at large font scales. */
+internal val MissionCtaHeight: Dp = 48.dp

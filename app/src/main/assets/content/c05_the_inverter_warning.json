@@ -38,7 +38,7 @@
   "guide": [
     {"hotspot": "inverter", "tool": "log", "question": "What did the inverter record?", "cta": "Read inverter log", "nextLabel": "Next: read inverter log",
      "meaning": "The latest event is {event}: the control profile the inverter loaded disagrees with the one it should have."},
-    {"hotspot": "gateway", "tool": "log", "question": "Which profile should it be running?", "cta": "Read commissioning record", "nextLabel": "Next: read the record",
+    {"hotspot": "gateway", "tool": "log", "question": "Which profile should it be running?", "cta": "Read saved profile", "nextLabel": "Next: read the record",
      "meaning": "The commissioning record says {commissionedProfile}. The inverter reports {loadedProfile}. They differ."},
     {"hotspot": "meter", "tool": "clamp", "question": "Is the surplus reaching the grid?", "cta": "Check export", "nextLabel": "Next: check export",
      "meaning": "Export reads {exportW} W while {curtailW} W of surplus is held back."}
