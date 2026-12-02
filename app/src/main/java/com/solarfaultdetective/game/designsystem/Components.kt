@@ -4,6 +4,7 @@ import android.os.Build
 import android.view.View
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,7 +29,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -41,11 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import com.solarfaultdetective.game.R
 
 /** Flat slate surface with a neutral keyline. [border] carries semantic meaning only when it is not the default. */
 fun Modifier.panel(radius: Dp = Radius.Large, border: Color = Palette.Line, fill: Color = Palette.Card): Modifier {
     val shape = RoundedCornerShape(radius)
-    return this.clip(shape).background(fill, shape).border(1.dp, border, shape)
+    return this.clip(shape).background(fill, shape).border(if (Contrast.enabled) 2.dp else 1.dp, border, shape)
 }
 
 /**
@@ -106,7 +110,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, icon: IconKind? = n
     Row(
         modifier.heightIn(min = ButtonMinHeight).clip(ButtonShape)
             .background(Palette.Card, ButtonShape)
-            .border(1.dp, Palette.Line, ButtonShape)
+            .border(if (Contrast.enabled) 2.dp else 1.dp, Palette.Line, ButtonShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = sidePad, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -214,6 +218,57 @@ fun SheetTitle(title: String, subtitle: String? = null, trailing: (@Composable (
         }
         trailing?.invoke()
     }
+}
+
+/** 48dp Back target with a spoken label; the same destination as the system Back gesture. */
+@Composable
+fun BackAction(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.common_back)
+    Box(
+        modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onBack)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { SolarIcon(IconKind.Back, Palette.Text, 24.dp) }
+}
+
+/**
+ * Full-screen destination: fixed header (Back, heading-marked title, optional trailing action) over a scrolling body.
+ * Pass [scroll] from a saveable holder so the position survives navigating away and rotation. Content scrolls rather
+ * than clips at 200% text and in short landscape.
+ */
+@Composable
+fun SolarScreen(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackAction(onBack)
+            Text(
+                title, color = Palette.Text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() },
+            )
+            trailing?.invoke()
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
+}
+
+/** Small caps section label for settings-style screens. */
+@Composable
+fun SectionHeading(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(), color = Palette.Gold, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+        modifier = modifier.padding(start = 4.dp, top = 6.dp).semantics { heading() },
+    )
 }
 
 enum class Tone { Neutral, Success, Caution, Error }

@@ -68,7 +68,8 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
 private fun Hero(case: CaseDef, total: Int, best: Int) {
     var go by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { go = true }
-    val progress by animateFloatAsState(if (go) total / 100f else 0f, tween(1100), label = "score")
+    // Reduced motion (in-app switch or system remove-animations) fills the score ring at once.
+    val progress by animateFloatAsState(if (go) total / 100f else 0f, tween(if (LocalReduceMotion.current) 0 else 1100), label = "score")
     Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(48.dp).background(Palette.Good.copy(alpha = 0.16f), CircleShape).border(2.dp, Palette.Good, CircleShape), contentAlignment = Alignment.Center) {

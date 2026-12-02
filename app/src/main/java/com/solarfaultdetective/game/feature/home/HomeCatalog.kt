@@ -8,8 +8,13 @@ import java.util.Locale
 
 /** Display-only data for Home. Nothing here feeds the engine, the saves or scoring. */
 
-/** A case in the casebook roadmap. [title] is authored for previews; a playable case takes its title from its [CaseDef]. */
-internal data class RoadmapCase(val number: Int, val title: String, val thumb: String, val playable: Boolean)
+/**
+ * A case in the casebook roadmap. [title] is authored for previews; a playable case takes its title from its [CaseDef].
+ * [variants] are the bundled callouts for this case number (empty for a preview), each with its own save.
+ */
+internal data class RoadmapCase(val number: Int, val title: String, val thumb: String, val variants: List<CaseDef>) {
+    val playable: Boolean get() = variants.isNotEmpty()
+}
 
 internal data class RoadmapChapter(val number: Int, val title: String, val art: String, val cases: List<RoadmapCase>)
 
@@ -38,21 +43,27 @@ private val PREVIEW = listOf(
 
 internal fun caseNumber(id: String): Int? = id.removePrefix("C").takeWhile { it.isDigit() }.toIntOrNull()
 
-/** The roadmap with every bundled callout's case number marked playable (C03 and C03B both map to case 3). */
+/**
+ * The roadmap with every bundled callout attached to its case number (C03 and C03B both belong to case 3).
+ * A future case becomes playable by bundling its [CaseDef]; nothing here or in the engine needs to change.
+ */
 internal fun roadmap(cases: List<CaseDef>): List<RoadmapChapter> {
-    val playable = cases.mapNotNull { c -> caseNumber(c.id)?.let { it to c } }.toMap()
+    val byNumber = cases.mapNotNull { c -> caseNumber(c.id)?.let { it to c } }.groupBy({ it.first }, { it.second })
     return PREVIEW.map { ch ->
         RoadmapChapter(
             ch.number, ch.title, "home_chapter_%02d".format(Locale.US, ch.number),
             ch.cases.map { pc ->
-                val live = playable[pc.number]
-                RoadmapCase(pc.number, live?.shortTitle ?: pc.title, "home_case_%02d".format(Locale.US, pc.number), live != null)
+                val live = byNumber[pc.number].orEmpty()
+                RoadmapCase(pc.number, live.firstOrNull()?.shortTitle ?: pc.title, "home_case_%02d".format(Locale.US, pc.number), live)
             },
         )
     }
 }
 
 internal fun RoadmapChapter.playableCount() = cases.count { it.playable }
+
+internal fun List<RoadmapChapter>.totalCases() = sumOf { it.cases.size }
+internal fun List<RoadmapChapter>.playableCases() = sumOf { it.playableCount() }
 
 /** What each tool does in the simulation. Unknown tool ids fall back to a neutral line. */
 internal fun toolPurpose(toolId: String): String = when (toolId) {
@@ -62,22 +73,6 @@ internal fun toolPurpose(toolId: String): String = when (toolId) {
     "diagram" -> "Shows how the simulated parts connect and what each branch is doing."
     "log" -> "Lists recent simulated system events and the state of each path."
     else -> "Takes a simulated reading from the part you tap."
-}
-
-/** One concrete step of the C03 walk-through. */
-internal data class GuideStepCopy(val title: String, val body: String)
-
-internal fun howToPlaySteps(case: CaseDef): List<GuideStepCopy> {
-    val parts = case.hotspots.joinToString(", ") { it.label }
-    val clues = case.requiredClues.size
-    return listOf(
-        GuideStepCopy("Pick a callout", "Callout A and B are separate cases with separate saves. Switch any time and each keeps its own progress."),
-        GuideStepCopy("Inspect the house", "Choose a tool, then tap a numbered marker ($parts) or use the Components list. Every reading goes into your notebook."),
-        GuideStepCopy("Find $clues independent clues", "Each key clue must come from a different fact. Repeating a reading adds nothing."),
-        GuideStepCopy("Choose a diagnosis", "It unlocks once all $clues key clues are in. A wrong pick explains why, and you can try again."),
-        GuideStepCopy("Set safe state, then repair", "Repairs stay locked until the virtual safe state is set. Both are symbolic and exist only in the simulation."),
-        GuideStepCopy("Verify and review", "Pick checks that compare before and after readings. Then see your score out of 100, replay, or return home."),
-    )
 }
 
 /** Solved means the callout has a best score or sits at its debrief. */

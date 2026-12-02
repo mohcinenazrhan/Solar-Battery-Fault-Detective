@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,12 +46,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.solarfaultdetective.game.R
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.core.engine.Phase
 import com.solarfaultdetective.game.core.engine.ToolDef
 import com.solarfaultdetective.game.designsystem.Emblem
 import com.solarfaultdetective.game.designsystem.HomePalette
+import com.solarfaultdetective.game.designsystem.IconAction
 import com.solarfaultdetective.game.designsystem.IconKind
 import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.Radius
@@ -75,18 +78,23 @@ internal fun ArtImage(name: String, modifier: Modifier, scale: ContentScale = Co
     else Spacer(modifier)
 }
 
+/** Brand plus two always-visible 48dp actions: How to play and Settings. */
 @Composable
-internal fun BrandHeader() {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun BrandHeader(onOpenGuide: () -> Unit, onOpenSettings: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(44.dp).clip(RoundedCornerShape(Radius.Medium)).border(1.dp, HomePalette.Line, RoundedCornerShape(Radius.Medium))
                 .clearAndSetSemantics { },
         ) { Emblem(44) }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
-            Text("SOLAR & BATTERY", color = Color(0xFFB9A57A), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp)
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+            Text("SOLAR & BATTERY", color = HomePalette.BrassText, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp)
             Text("Fault Detective", color = Color.White, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
         }
+        Spacer(Modifier.width(4.dp))
+        IconAction(IconKind.Help, stringResource(R.string.home_howto_action), onClick = onOpenGuide)
+        Spacer(Modifier.width(4.dp))
+        IconAction(IconKind.Settings, stringResource(R.string.home_settings_action), onClick = onOpenSettings)
     }
 }
 
@@ -382,20 +390,39 @@ private fun ToolTile(tool: ToolDef, modifier: Modifier, width: Dp) {
     }
 }
 
-/** Compact illustrated action that opens the short play guide. */
+/** Compact illustrated action that opens the full-screen play guide. */
 @Composable
-internal fun HowToPlayRow(stepCount: Int, onClick: () -> Unit) {
+internal fun HowToPlayRow(onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).panel(Radius.Large, HomePalette.Line, HomePalette.Card)
-            .clickable(role = Role.Button, onClickLabel = "Open how to play", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.home_howto_action), onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ArtImage("home_hint", Modifier.size(36.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("How to play", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-            Text("$stepCount steps, plus Guided vs Practice", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(stringResource(R.string.home_howto_title), color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.home_howto_body), color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+    }
+}
+
+/** Same shape as [HowToPlayRow]; opens full-screen Settings (which also leads to About and Privacy). */
+@Composable
+internal fun SettingsRow(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).panel(Radius.Large, HomePalette.Line, HomePalette.Card)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.home_settings_action), onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { SolarIcon(IconKind.Settings, HomePalette.BrassLight, 26.dp) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.home_settings_title), color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.home_settings_body), color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
         }
         SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
     }

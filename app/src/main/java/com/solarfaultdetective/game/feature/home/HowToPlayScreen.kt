@@ -1,0 +1,87 @@
+package com.solarfaultdetective.game.feature.home
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.solarfaultdetective.game.R
+import com.solarfaultdetective.game.designsystem.CtaButton
+import com.solarfaultdetective.game.designsystem.NumberBadge
+import com.solarfaultdetective.game.designsystem.Palette
+import com.solarfaultdetective.game.designsystem.Radius
+import com.solarfaultdetective.game.designsystem.SimulationNote
+import com.solarfaultdetective.game.designsystem.SolarScreen
+import com.solarfaultdetective.game.designsystem.panel
+
+/**
+ * Short, case-independent guide. [firstRun] shows the first-launch variant: a Skip action in the header and a CTA that
+ * both report deliberate completion through [onFinish] (which travels to Home). Back is never trapped: [onBack] leaves
+ * without recording completion. Reopened from Home or Settings, the single action is Done and returns where it came from.
+ */
+@Composable
+fun HowToPlayScreen(firstRun: Boolean, scroll: ScrollState, onBack: () -> Unit, onFinish: () -> Unit) {
+    val steps = listOf(
+        R.string.guide_step1_title to R.string.guide_step1_body,
+        R.string.guide_step2_title to R.string.guide_step2_body,
+        R.string.guide_step3_title to R.string.guide_step3_body,
+        R.string.guide_step4_title to R.string.guide_step4_body,
+    )
+    val skipLabel = stringResource(R.string.guide_skip)
+    val skipDescription = stringResource(R.string.guide_skip_description)
+    SolarScreen(
+        stringResource(R.string.guide_title), onBack, scroll = scroll,
+        trailing = {
+            // First run only: a text action, 48dp tall, always visible so the guide never has to be scrolled to leave.
+            if (firstRun) Text(
+                skipLabel, color = Palette.Gold, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClickLabel = skipDescription, onClick = onFinish)
+                    .semantics { contentDescription = skipDescription }
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+            )
+        },
+    ) {
+        Text(stringResource(R.string.guide_intro), color = Palette.Text, fontSize = 15.sp, lineHeight = 22.sp)
+        steps.forEachIndexed { i, (title, body) ->
+            Row(
+                Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp).semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                NumberBadge(i + 1)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(title), color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                    Text(stringResource(body), color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+                }
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().panel(Radius.Large, Palette.Gold.copy(alpha = 0.55f)).padding(14.dp).semantics(mergeDescendants = true) {},
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(R.string.guide_example_title), color = Palette.Gold, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.guide_example_body), color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp)
+        }
+        SimulationNote(stringResource(R.string.guide_simulation_note), Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+        CtaButton(
+            stringResource(if (firstRun) R.string.guide_cta_first_run else R.string.guide_cta_done),
+            Modifier.fillMaxWidth().padding(top = 4.dp), onClick = onFinish,
+        )
+    }
+}

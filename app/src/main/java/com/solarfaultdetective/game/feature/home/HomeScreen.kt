@@ -11,73 +11,51 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.designsystem.SimulationNote
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
-
-private enum class HomeSheet { Casebook, Tools, Guide }
 
 /**
- * Dispatch dashboard: brand, real field record, the featured job with the callout choice, then Casebook, Field tools
- * and How to play. Scroll position and any open sheet live here, so choosing a callout changes nothing else on screen.
+ * Dispatch dashboard: brand with Settings and How to play actions, then the featured job (hero and primary action) with
+ * the callout choice straight away so both sit near the top of a 360dp phone, then field record, Casebook, Field tools,
+ * How to play and Settings. Scroll position lives here (saved by the host per destination), so returning from a full
+ * screen lands where the player left.
  */
 @Composable
 fun HomeScreen(
     cases: List<CaseDef>, states: Map<String, MissionState>, activeId: String,
     onSelect: (String) -> Unit, onStart: () -> Unit,
+    onOpenCasebook: () -> Unit, onOpenGuide: () -> Unit, onOpenSettings: () -> Unit,
 ) {
     val case = cases.first { it.id == activeId }
     val state = states.getValue(activeId)
     val chapters = remember(cases) { roadmap(cases) }
-    var sheet by rememberSaveable { mutableStateOf<HomeSheet?>(null) }
-
-    val scroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val topGap = with(LocalDensity.current) { 8.dp.roundToPx() }
-    var dispatchTop by remember { mutableIntStateOf(0) }
-    val goToDispatch: () -> Unit = {
-        sheet = null
-        scope.launch { scroll.animateScrollTo((dispatchTop - topGap).coerceAtLeast(0)) }
-    }
+    var toolsOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BrandHeader()
-        FieldRecordCard(cases, states)
-        // The current dispatch: the featured job plus the callout choice. The Casebook returns here.
-        Column(
-            Modifier.fillMaxWidth().onGloballyPositioned { dispatchTop = it.positionInParent().y.roundToInt() },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        BrandHeader(onOpenGuide, onOpenSettings)
+        // The current dispatch: the featured job plus the callout choice.
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DispatchHero(case, state, Modifier.fillMaxWidth(), onStart)
             CalloutPicker(cases, states, activeId, onSelect)
         }
-        CasebookCard(chapters) { sheet = HomeSheet.Casebook }
-        ToolsCard(case.tools) { sheet = HomeSheet.Tools }
-        HowToPlayRow(howToPlaySteps(case).size) { sheet = HomeSheet.Guide }
+        FieldRecordCard(cases, states)
+        CasebookCard(chapters, onOpenCasebook)
+        ToolsCard(case.tools) { toolsOpen = true }
+        HowToPlayRow(onOpenGuide)
+        SettingsRow(onOpenSettings)
         Spacer(Modifier.height(4.dp))
         SimulationNote(case.disclaimer, Modifier.fillMaxWidth().padding(horizontal = 4.dp))
     }
 
-    when (sheet) {
-        HomeSheet.Casebook -> CasebookSheet(chapters, onClose = { sheet = null }, onChooseCallout = goToDispatch)
-        HomeSheet.Tools -> ToolsSheet(case.tools, case.disclaimer, onClose = { sheet = null })
-        HomeSheet.Guide -> GuideSheet(case, cases, onClose = { sheet = null })
-        null -> Unit
-    }
+    if (toolsOpen) ToolsSheet(case.tools, case.disclaimer, onClose = { toolsOpen = false })
 }

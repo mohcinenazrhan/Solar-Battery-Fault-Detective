@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class IconKind { Back, Pause, Notebook, List, Lock, Check, Info, Sun, Battery, Bolt, Close, Chevron, Arrow }
+enum class IconKind { Back, Pause, Notebook, List, Lock, Check, Info, Sun, Battery, Bolt, Close, Chevron, Arrow, Settings, Help }
 
 /** Small crisp vector icons drawn natively (24-unit grid) so no icon dependency is needed. Decorative: callers describe the action. */
 @Composable
@@ -81,6 +81,26 @@ private fun DrawScope.draw(kind: IconKind, tint: Color) {
             drawRoundRect(tint, o(3.5f, 7f), Size(15f * u, 10f * u), CornerRadius(2.2f * u), style = stroke)
             drawRoundRect(tint, o(19.5f, 10f), Size(2f * u, 4f * u), CornerRadius(0.8f * u))
             drawRoundRect(tint, o(6f, 9.5f), Size(4.5f * u, 5f * u), CornerRadius(0.8f * u))
+        }
+        IconKind.Settings -> {
+            // Gear: hub ring plus eight teeth.
+            drawCircle(tint, 3.2f * u, o(12f, 12f), style = stroke)
+            drawCircle(tint, 6.6f * u, o(12f, 12f), style = stroke)
+            for (i in 0 until 8) {
+                val a = Math.toRadians(i * 45.0)
+                val c = cos(a).toFloat(); val s = sin(a).toFloat()
+                line(12f + c * 7.4f, 12f + s * 7.4f, 12f + c * 10f, 12f + s * 10f)
+            }
+        }
+        IconKind.Help -> {
+            drawCircle(tint, 9.5f * u, o(12f, 12f), style = stroke)
+            val hook = Path().apply {
+                moveTo(9.3f * u, 9.4f * u)
+                cubicTo(9.3f * u, 5.6f * u, 14.7f * u, 5.6f * u, 14.7f * u, 9.2f * u)
+                cubicTo(14.7f * u, 11.4f * u, 12f * u, 11.6f * u, 12f * u, 13.9f * u)
+            }
+            drawPath(hook, tint, style = stroke)
+            drawCircle(tint, 1.2f * u, o(12f, 17.2f))
         }
         IconKind.Bolt -> poly(13.5f, 2f, 5f, 13.5f, 11f, 13.5f, 10f, 22f, 19f, 10f, 13f, 10f, fill = true)
     }

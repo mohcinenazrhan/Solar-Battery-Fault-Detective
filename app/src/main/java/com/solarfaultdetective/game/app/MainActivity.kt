@@ -3,15 +3,19 @@ package com.solarfaultdetective.game.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -23,9 +27,15 @@ import com.solarfaultdetective.game.core.engine.*
 import com.solarfaultdetective.game.designsystem.HomePalette
 import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.SolarTheme
+import com.solarfaultdetective.game.feature.home.CasebookScreen
 import com.solarfaultdetective.game.feature.home.HomeScreen
+import com.solarfaultdetective.game.feature.home.HowToPlayScreen
 import com.solarfaultdetective.game.feature.mission.MissionScreen
 import com.solarfaultdetective.game.feature.results.DebriefScreen
+import com.solarfaultdetective.game.feature.settings.AboutScreen
+import com.solarfaultdetective.game.feature.settings.PrivacyScreen
+import com.solarfaultdetective.game.feature.settings.SettingsScreen
+import com.solarfaultdetective.game.feature.settings.SettingsValues
 
 /** Coordinates pure engine state with snapshot persistence. Each callout keeps its own independent progress. */
 class MissionHost(val cases: List<CaseDef>, private val store: SnapshotStore) {
@@ -58,58 +68,160 @@ class MissionHost(val cases: List<CaseDef>, private val store: SnapshotStore) {
 }
 
 class MainActivity : ComponentActivity() {
+    private var feedback: FeedbackPlayer? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        val settings = AppSettings(this)
+        val player = FeedbackPlayer(settings, window.decorView).also { feedback = it }
         val host = MissionHost(ScenarioLoader.loadAll(this), SnapshotStore(filesDir))
+        val (versionName, versionCode) = installedVersion()
         // Only a genuine launch (no saved instance state) shows the brand hold; recreation and hot resume skip it.
-        val genuineLaunch = savedInstanceState == null
+        // Effective reduced motion (in-app switch or system "remove animations") skips the animated hold and fade entirely;
+        // the system splash and the Home header still carry the branding.
+        val genuineLaunch = savedInstanceState == null && !settings.effectiveReduceMotion()
         setContent {
-            SolarTheme {
+            val reduceMotion = settings.effectiveReduceMotion()
+            SolarTheme(reduceMotion = reduceMotion) {
                 // Not saveable: a recreation passes genuineLaunch = false, so a rotation mid-hold can't replay the splash.
                 var showLaunch by remember(genuineLaunch) { mutableStateOf(genuineLaunch) }
-                // "Save and exit" only changes which screen shows; the engine state is already persisted.
-                // Every fresh launch lands on Home, even with a saved callout; its Resume button returns to the exact saved state.
-                // rememberSaveable keeps the current screen across rotation and process recreation.
-                var atHome by rememberSaveable { mutableStateOf(true) }
-                val homeShown = host.state.phase == Phase.BRIEFING || atHome
+                // Back stack as one saveable string: the current screen and its Back destination survive rotation and
+                // process recreation. Every fresh launch lands on Home (with the first-run guide on top the very first time);
+                // Home's Resume button returns to the exact saved mission state.
+                var stackRaw by rememberSaveable { mutableStateOf(NavStack.encode(NavStack.initial(showGuide = !settings.guideSeen))) }
+                // True only while the automatic first-run guide is the one on screen; any exit from it clears the flag.
+                var firstRunGuide by rememberSaveable { mutableStateOf(!settings.guideSeen) }
+                val stack = NavStack.decode(stackRaw)
+                val s = host.state
+                val case = host.case
+                val top = stack.last()
+                // Once the mission is back at briefing (e.g. after Replay) the Home dashboard shows, as before.
+                val screen = if (top == Route.Play && s.phase == Phase.BRIEFING) Route.Home else top
+
+                fun navigate(route: Route) { stackRaw = NavStack.encode(NavStack.push(stack, route)) }
+                fun back() {
+                    if (screen == Route.Guide) firstRunGuide = false
+                    stackRaw = NavStack.encode(NavStack.pop(stack))
+                }
+                fun goHome() { stackRaw = NavStack.encode(NavStack.push(stack, Route.Home)) }
+                fun finishGuide() {
+                    if (firstRunGuide) {
+                        // Deliberate Start or Skip: only now is the first-run guide marked done.
+                        settings.markGuideSeen()
+                        firstRunGuide = false
+                        player.cue(Cue.Click)
+                        goHome()
+                    } else back()
+                }
+
+                val dispatch: (Intent) -> Unit = { intent ->
+                    val before = host.state
+                    host.dispatch(intent)
+                    cueForTransition(before, host.state)?.let(player::cue)
+                }
+
+                // The mission and its dialogs own Back while a callout is in progress; everywhere else Back pops one screen.
+                BackHandler(enabled = stack.size > 1 && !(screen == Route.Play && s.phase != Phase.DEBRIEF)) { back() }
+
+                val holder = rememberSaveableStateHolder()
                 Box(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.fillMaxSize()
-                            .background(if (homeShown) HomePalette.Background else Palette.AppBackground)
+                            .background(if (screen == Route.Play) Palette.AppBackground else HomePalette.Background)
                             .safeDrawingPadding()
                             // Hide the UI from accessibility services until the branded overlay is dismissed.
                             .then(if (showLaunch) Modifier.clearAndSetSemantics { } else Modifier),
                     ) {
-                        val s = host.state
-                        val case = host.case
                         if (host.saveFailed) androidx.compose.material3.Text(
                             "Progress could not be saved. Your last saved step is kept; keep the app open to continue.",
                             color = Palette.Caution, fontSize = 12.sp, lineHeight = 15.sp,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                         )
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            if (homeShown) {
-                                // Outside key(case.id): picking the other callout must not reset Home's scroll or close its sheet.
-                                HomeScreen(host.cases, host.states, case.id, onSelect = host::select) {
-                                    atHome = false
-                                    if (s.phase == Phase.BRIEFING) host.dispatch(Intent.Start)
-                                }
-                            } else {
-                                // Mission and debrief state is per callout.
-                                key(case.id) {
-                                    if (s.phase == Phase.DEBRIEF) DebriefScreen(case, s, { host.dispatch(Intent.Replay) }, { atHome = true })
-                                    else MissionScreen(case, s, host::dispatch, onExitToHome = { atHome = true })
+                            // Each destination keeps its own saved scroll and UI state while it is off screen.
+                            val stateKey = if (screen == Route.Play) "play:${case.id}" else screen.name
+                            holder.SaveableStateProvider(stateKey) {
+                                when (screen) {
+                                    Route.Home -> HomeScreen(
+                                        host.cases, host.states, case.id, onSelect = host::select,
+                                        onStart = {
+                                            player.cue(Cue.Click)
+                                            if (s.phase == Phase.BRIEFING) dispatch(Intent.Start)
+                                            stackRaw = NavStack.encode(listOf(Route.Home, Route.Play))
+                                        },
+                                        onOpenCasebook = { navigate(Route.Casebook) },
+                                        onOpenGuide = { navigate(Route.Guide) },
+                                        onOpenSettings = { navigate(Route.Settings) },
+                                    )
+                                    // Mission and debrief state is per callout.
+                                    Route.Play -> key(case.id) {
+                                        if (s.phase == Phase.DEBRIEF) DebriefScreen(case, s, { dispatch(Intent.Replay) }, { goHome() })
+                                        else MissionScreen(case, s, dispatch, onExitToHome = { goHome() })
+                                    }
+                                    Route.Casebook -> CasebookScreen(
+                                        host.cases, host.states, case.id, rememberScrollState(),
+                                        onOpenCase = { id -> host.select(id); player.cue(Cue.Click); goHome() },
+                                        onBack = ::back,
+                                    )
+                                    Route.Guide -> HowToPlayScreen(
+                                        firstRun = firstRunGuide, scroll = rememberScrollState(),
+                                        onBack = ::back, onFinish = ::finishGuide,
+                                    )
+                                    Route.Settings -> SettingsScreen(
+                                        SettingsValues(
+                                            sound = settings.soundEnabled, captions = settings.soundCaptions, haptics = settings.haptics,
+                                            reduceMotion = settings.reduceMotion, highContrast = settings.highContrast,
+                                            systemHapticsOff = settings.systemHapticsOff(),
+                                            systemAnimationsOff = AppSettings.systemAnimationsOff(this@MainActivity),
+                                        ),
+                                        versionName = versionName, scroll = rememberScrollState(),
+                                        // Turning a channel on plays one confirming cue through the live settings.
+                                        onSound = { settings.updateSound(it); if (it) player.cue(Cue.Click) },
+                                        onCaptions = { settings.updateCaptions(it); if (it) player.cue(Cue.Click) },
+                                        onHaptics = { settings.updateHaptics(it); if (it) player.cue(Cue.Click) },
+                                        onReduceMotion = settings::updateReduceMotion,
+                                        onHighContrast = settings::updateHighContrast,
+                                        onOpenGuide = { navigate(Route.Guide) },
+                                        onOpenAbout = { navigate(Route.About) },
+                                        onOpenPrivacy = { navigate(Route.Privacy) },
+                                        onBack = ::back,
+                                    )
+                                    Route.About -> AboutScreen(versionName, versionCode, rememberScrollState(), onBack = ::back)
+                                    Route.Privacy -> PrivacyScreen(rememberScrollState(), onBack = ::back)
                                 }
                             }
                         }
                     }
-                    AnimatedVisibility(showLaunch, exit = fadeOut(tween(220))) { SolarLaunchScreen { showLaunch = false } }
+                    CueCaptionHost(player, reduceMotion)
+                    AnimatedVisibility(showLaunch, exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(220))) {
+                        SolarLaunchScreen { showLaunch = false }
+                    }
                 }
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedVersion(): Pair<String, Long> = try {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        (info.versionName ?: "?") to info.longVersionCode
+    } catch (_: Exception) {
+        "?" to 0L
+    }
+
+    // Release the platform tone generator when the app leaves the screen so no audio resource outlives it.
+    override fun onStop() {
+        feedback?.release()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        feedback?.release()
+        feedback = null
+        super.onDestroy()
     }
 }

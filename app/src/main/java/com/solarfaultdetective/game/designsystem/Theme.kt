@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,7 +45,7 @@ object Palette {
     val OnAccent = Color(0xFF1A1408)
 
     // Neutral controls and data: restrained steel-blue
-    val Steel = Color(0xFF8FB0CC)
+    val Steel: Color get() = if (Contrast.enabled) Color(0xFFC4DAEE) else Color(0xFF8FB0CC)
 
     // Role colours
     val Gold = Color(0xFFF2C45E)       // active step, clue progress, solar / PV
@@ -66,12 +71,13 @@ object Palette {
     val Coral = Color(0xFFFF7884)
 
     // Text: brushed silver / muted steel
-    val Text = Color(0xFFE9EDF0)
-    val Muted = Color(0xFFA8B9C9)
+    // Text, supporting text and keylines read [Contrast] so High contrast lifts them app-wide (Home, missions, settings).
+    val Text: Color get() = if (Contrast.enabled) Color.White else Color(0xFFE9EDF0)
+    val Muted: Color get() = if (Contrast.enabled) Color(0xFFE4ECF3) else Color(0xFFA8B9C9)
 
     // Keylines: blue steel
-    val Line = Color(0xFF3A5267)
-    val LineSoft = Color(0xFF2A3D50)
+    val Line: Color get() = if (Contrast.enabled) Color(0xFFB6CADC) else Color(0xFF3A5267)
+    val LineSoft: Color get() = if (Contrast.enabled) Color(0xFF7D97AE) else Color(0xFF2A3D50)
 
     val AppBackground: Brush
         get() = Brush.verticalGradient(listOf(Color(0xFF18222B), Navy, NavyDeep))
@@ -83,11 +89,13 @@ object HomePalette {
     val BgBottom = Palette.NavyDeep
     val Card = Palette.Card
     val Selected = Palette.Sheet
-    val Line = Palette.Line
+    val Line: Color get() = Palette.Line
     val Focus = Color(0xFF6A879E)
-    val Highlight = Color(0xFFD5DEE6)   // brushed-silver highlight
-    val Body = Palette.Muted
+    val Highlight: Color get() = if (Contrast.enabled) Color.White else Color(0xFFD5DEE6)   // brushed-silver highlight
+    val Body: Color get() = Palette.Muted
     val Scrim = Palette.NavyDeep
+    /** Small brass overline text ("SOLAR & BATTERY"). */
+    val BrassText: Color get() = if (Contrast.enabled) Color(0xFFF2D58C) else Color(0xFFB9A57A)
 
     // Asset-sampled materials (Home only): toolbox enamel blues, solar-panel navy, beveled brass, paper.
     val EnamelHigh = Color(0xFF335A87)
@@ -109,16 +117,29 @@ object Radius {
     val Large = 14.dp
 }
 
+/**
+ * The in-app High contrast preference. A single process-wide snapshot state, written only by the settings store, so every
+ * composable that reads a [Palette] role or [panel] border recomposes when it flips. White tool wells ([HomePalette.Paper]) never read it.
+ */
+object Contrast {
+    var enabled by mutableStateOf(false)
+}
+
+/** True when animated holds, fades and count-ups should be skipped (in-app switch or system "remove animations"). */
+val LocalReduceMotion = compositionLocalOf { false }
+
 @Composable
-fun SolarTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Palette.Primary, onPrimary = Palette.OnPrimary, background = Palette.Navy,
-            surface = Palette.Card, onSurface = Palette.Text, onBackground = Palette.Text,
-            secondary = Palette.Accent, onSecondary = Palette.OnAccent,
-        ),
-        content = content,
-    )
+fun SolarTheme(reduceMotion: Boolean = false, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+        MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = Palette.Primary, onPrimary = Palette.OnPrimary, background = Palette.Navy,
+                surface = Palette.Card, onSurface = Palette.Text, onBackground = Palette.Text,
+                secondary = Palette.Accent, onSecondary = Palette.OnAccent,
+            ),
+            content = content,
+        )
+    }
 }
 
 /** Looks up a drawable by name; returns 0 when the artwork is absent. */

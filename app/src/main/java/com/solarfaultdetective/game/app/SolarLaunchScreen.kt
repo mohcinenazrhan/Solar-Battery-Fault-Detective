@@ -4,8 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,21 +81,28 @@ fun SolarLaunchScreen(onFinished: () -> Unit) {
             val wordmark = painterResource(R.drawable.launch_wordmark)
             val aspect = wordmark.intrinsicSize.let { if (it.isSpecified && it.height > 0f) it.width / it.height else 3f }
             val gap = 10.dp
-            // ~310dp wide on a 393dp portrait viewport (345dp content width), never above 320dp; on short screens
-            // the height cap shrinks it so emblem + wordmark always fit.
-            val wordmarkWidth = minOf(maxWidth * 0.9f, 320.dp, maxHeight * 0.34f * aspect)
-            val wordmarkHeight = wordmarkWidth / aspect
-            val emblemSize = minOf(maxWidth * 0.70f, 245.dp, maxHeight - gap - wordmarkHeight).coerceAtLeast(48.dp)
-            // Lift the group slightly above centre only when the screen is tall enough to spare it.
-            val lift = if (maxHeight > maxWidth * 1.7f) maxHeight * 0.07f else 0.dp
-            Column(
-                Modifier.padding(bottom = lift).verticalScroll(rememberScrollState()).clearAndSetSemantics { },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (emblem != 0) Image(painterResource(emblem), null, Modifier.size(emblemSize), contentScale = ContentScale.Fit)
-                Spacer(Modifier.height(gap))
-                // Decorative: the parent already exposes the full app title.
-                Image(wordmark, null, Modifier.width(wordmarkWidth).aspectRatio(aspect), contentScale = ContentScale.Fit)
+            if (maxWidth > maxHeight * 1.5f) {
+                // Short landscape: emblem beside the wordmark so neither has to shrink to fit the height.
+                val emblemSize = minOf(maxHeight * 0.80f, 240.dp).coerceAtLeast(48.dp)
+                val wordmarkWidth = minOf(maxWidth - emblemSize - gap * 2, 320.dp, maxHeight * 0.50f * aspect).coerceAtLeast(48.dp)
+                Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 2)) {
+                    if (emblem != 0) Image(painterResource(emblem), null, Modifier.size(emblemSize), contentScale = ContentScale.Fit)
+                    Image(wordmark, null, Modifier.width(wordmarkWidth).aspectRatio(aspect), contentScale = ContentScale.Fit)
+                }
+            } else {
+                // ~310dp wide on a 393dp portrait viewport (345dp content width), never above 320dp; the height cap
+                // (with a small reserve so nothing touches the safe-area edges) keeps emblem + wordmark inside the screen.
+                val wordmarkWidth = minOf(maxWidth * 0.9f, 320.dp, maxHeight * 0.30f * aspect)
+                val wordmarkHeight = wordmarkWidth / aspect
+                val emblemSize = minOf(maxWidth * 0.70f, 245.dp, maxHeight * 0.92f - gap - wordmarkHeight).coerceAtLeast(48.dp)
+                // Lift the group slightly above centre only when the screen is tall enough to spare it.
+                val lift = if (maxHeight > maxWidth * 1.7f) maxHeight * 0.07f else 0.dp
+                Column(Modifier.padding(bottom = lift).clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (emblem != 0) Image(painterResource(emblem), null, Modifier.size(emblemSize), contentScale = ContentScale.Fit)
+                    Spacer(Modifier.height(gap))
+                    // Decorative: the parent already exposes the full app title.
+                    Image(wordmark, null, Modifier.width(wordmarkWidth).aspectRatio(aspect), contentScale = ContentScale.Fit)
+                }
             }
         }
     }
