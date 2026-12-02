@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.Guide
 import com.solarfaultdetective.game.designsystem.CenteredNumeral
+import com.solarfaultdetective.game.designsystem.Contrast
 import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.Radius
 import com.solarfaultdetective.game.designsystem.panel
@@ -146,7 +147,7 @@ internal fun SceneCard(
                     Text(
                         if (rec) "Tap: $name" else "${i + 1} · ${hs.label}", color = if (rec) Palette.OnAccent else Palette.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.background(if (rec) comp else Palette.Card, pill)
+                        modifier = Modifier.background(if (rec) comp.copy(alpha = if (Contrast.enabled) 0.9f else 0.76f) else Palette.Card.copy(alpha = if (Contrast.enabled) 0.88f else 0.74f), pill)
                             .border(1.dp, comp, pill)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
@@ -167,12 +168,12 @@ private fun Marker(number: Int, active: Boolean, color: Color, description: Stri
     ) {
         if (active) {
             Box(
-                Modifier.size(38.dp).background(color, CircleShape).border(2.dp, Palette.Text, CircleShape),
+                Modifier.size(38.dp).background(color.copy(alpha = if (Contrast.enabled) 0.86f else 0.7f), CircleShape).border(2.dp, Palette.Text, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { CenteredNumeral("$number", Palette.OnAccent, 16.sp, weight = FontWeight.Bold) }
         } else {
             Box(
-                Modifier.size(30.dp).background(Palette.NavyDeep.copy(alpha = 0.85f), CircleShape).border(2.dp, color, CircleShape),
+                Modifier.size(30.dp).background(Palette.NavyDeep.copy(alpha = if (Contrast.enabled) 0.76f else 0.55f), CircleShape).border(2.dp, color, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { CenteredNumeral("$number", Palette.Text, 14.sp, weight = FontWeight.SemiBold) }
         }

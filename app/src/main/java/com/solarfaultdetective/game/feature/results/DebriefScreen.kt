@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import com.solarfaultdetective.game.feature.home.ArtImage
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -22,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +48,7 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
             Hero(case, sc.total, state.bestScore)
             // The lesson comes first: measured verification, then the explanation, then the detailed scoring.
             Verification(state.verification?.readings.orEmpty(), state.verification?.minutes ?: 0)
-            Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().sheenPanel().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (case.isService) "WHY IT WORKED" else "WHAT IT MEANT", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 Text(Engine.render(case, case.debrief), color = Palette.Text, fontSize = 14.5.sp, lineHeight = 21.sp)
             }
@@ -73,39 +76,73 @@ private fun Hero(case: CaseDef, total: Int, best: Int) {
     LaunchedEffect(Unit) { go = true }
     // Reduced motion (in-app switch or system remove-animations) fills the score ring at once.
     val progress by animateFloatAsState(if (go) total / 100f else 0f, tween(if (LocalReduceMotion.current) 0 else 1100), label = "score")
-    Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(48.dp).background(Palette.Good.copy(alpha = 0.16f), CircleShape).border(2.dp, Palette.Good, CircleShape), contentAlignment = Alignment.Center) {
-                SolarIcon(IconKind.Check, Palette.Good, 26.dp)
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(case.outcomeLabel.ifBlank { "CASE SOLVED" }, color = Palette.Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp, textAlign = TextAlign.Center)
-            Text(case.label, color = Palette.Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier.size(168.dp).semantics { contentDescription = "Score $total out of 100" },
-                contentAlignment = Alignment.Center,
-            ) {
+    val shape = RoundedCornerShape(Radius.Large)
+    val stack = LocalDensity.current.fontScale > 1.3f
+    Box(
+        Modifier.fillMaxWidth().padding(top = 4.dp).clip(shape)
+            .background(Brush.verticalGradient(listOf(HomePalette.EnamelHigh, HomePalette.PanelBlue, HomePalette.EnamelDeep, Palette.NavyDeep)), shape)
+            .background(Brush.radialGradient(listOf(HomePalette.BrassMid.copy(alpha = 0.22f), Color.Transparent), center = Offset(150f, 60f), radius = 520f), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(HomePalette.BrassLight.copy(alpha = 0.7f), Palette.Line)), shape),
+    ) {
+        val arc: @Composable (Boolean) -> Unit = { showUnit ->
+            Box(Modifier.size(132.dp).semantics { contentDescription = "Score $total out of 100" }, contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val sw = 12.dp.toPx()
+                    val sw = 11.dp.toPx()
                     val inset = sw / 2
                     val arcSize = Size(size.width - sw, size.height - sw)
-                    drawArc(Palette.LineSoft, 135f, 270f, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-                    drawArc(Palette.Gold, 135f, 270f * progress, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                    drawArc(Palette.Steel.copy(alpha = 0.26f), 135f, 270f, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+                    drawArc(
+                        Brush.linearGradient(listOf(Palette.PrimaryStart, HomePalette.BrassLight, HomePalette.BrassMid), Offset(0f, 0f), Offset(size.width, size.height)),
+                        135f, 270f * progress, false, Offset(inset, inset), arcSize, style = Stroke(sw, cap = StrokeCap.Round),
+                    )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$total", color = Palette.Text, fontSize = 56.sp, fontWeight = FontWeight.SemiBold, lineHeight = 60.sp)
-                    Text("OUT OF 100", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+                    Text("$total", color = Palette.Text, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 48.sp)
+                    if (showUnit) Text("OUT OF 100", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
                 }
             }
-            if (best > 0) { Spacer(Modifier.height(8.dp)); Pill("BEST SCORE $best", Palette.Muted) }
+        }
+        val info: @Composable (Alignment.Horizontal) -> Unit = { h ->
+            Column(horizontalAlignment = h, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SolarIcon(IconKind.Check, Palette.Good, 16.dp)
+                    Text(case.outcomeLabel.ifBlank { "CASE SOLVED" }, color = Palette.Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
+                }
+                Text(case.label, color = Palette.Text, fontSize = 14.sp, lineHeight = 18.sp)
+                if (best > 0) {
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ArtImage("ui_best_score", Modifier.size(24.dp))
+                        Text("BEST SCORE $best", color = HomePalette.BrassText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                    }
+                }
+            }
+        }
+        if (stack) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                arc(false)
+                Text("OUT OF 100", Modifier.clearAndSetSemantics { }, color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+                info(Alignment.CenterHorizontally)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                arc(true)
+                Box(Modifier.weight(1f)) { info(Alignment.Start) }
+            }
         }
     }
 }
 
+/** Panel with a gradual enamel-to-ink sheen instead of a flat fill. */
+private fun Modifier.sheenPanel(): Modifier {
+    val shape = RoundedCornerShape(Radius.Large)
+    return clip(shape)
+        .background(Brush.verticalGradient(listOf(Palette.CardHi, Palette.Card, Color(0xFF122133))), shape)
+        .border(if (Contrast.enabled) 2.dp else 1.dp, Palette.Line, shape)
+}
+
 @Composable
 private fun Breakdown(sc: Engine.Score, safetyLabel: String, wrong: Int, repeats: Int, incomplete: Int) {
-    Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().sheenPanel().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("SCORE BREAKDOWN", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         ScoreRow("Diagnosis", sc.diagnosis, 35)
         ScoreRow("Evidence", sc.evidence, 25)
@@ -113,10 +150,8 @@ private fun Breakdown(sc: Engine.Score, safetyLabel: String, wrong: Int, repeats
         ScoreRow("Verification", sc.verification, 15)
         ScoreRow("Efficiency", sc.efficiency, 5)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.LineSoft))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat("Wrong picks", wrong, Modifier.weight(1f))
-            Stat("Repeated inspections", repeats, Modifier.weight(1f))
-        }
+        Stat("Wrong picks", wrong, Modifier.fillMaxWidth())
+        Stat("Repeated inspections", repeats, Modifier.fillMaxWidth())
         Stat("Incomplete verifications", incomplete, Modifier.fillMaxWidth())
     }
 }
@@ -142,7 +177,7 @@ private fun ScoreRow(label: String, value: Int, max: Int) {
 @Composable
 private fun Stat(label: String, value: Int, modifier: Modifier) {
     Row(
-        modifier.background(Palette.NavyDeep.copy(alpha = 0.6f), RoundedCornerShape(Radius.Medium)).padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier.heightIn(min = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = Palette.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f), lineHeight = 15.sp)
@@ -152,29 +187,25 @@ private fun Stat(label: String, value: Int, modifier: Modifier) {
 
 @Composable
 private fun Verification(readings: List<Reading>, minutes: Int) {
-    Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().sheenPanel().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text("VIRTUAL VERIFICATION", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         if (minutes > 0) Text(
             "Your chosen checks, read from one $minutes-minute virtual window.",
             color = Palette.Muted, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp),
         )
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.weight(1f))
-            Text("BEFORE", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-            Text("AFTER", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1.25f))
-        }
+        Spacer(Modifier.height(4.dp))
+        val stack = LocalDensity.current.fontScale > 1.3f
         readings.forEachIndexed { i, r ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.LineSoft))
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp)
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Palette.LineSoft, Palette.Line, Palette.LineSoft))))
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 10.dp)
                     .semantics(mergeDescendants = true) {
                         contentDescription = "${r.label}: before ${r.before}, after ${r.after}, " +
                             (if (r.role == "WEAK") "unchanged, not proof" else if (r.ok) "passed" else "failed")
                     },
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // A weak check (e.g. PV output) is neutral: it neither proves nor disproves charging.
                     val tint = if (r.role == "WEAK") Palette.Muted else if (r.ok) Palette.Good else Palette.Coral
                     Box(
@@ -182,10 +213,29 @@ private fun Verification(readings: List<Reading>, minutes: Int) {
                         contentAlignment = Alignment.Center,
                     ) { if (r.role != "WEAK") SolarIcon(if (r.ok) IconKind.Check else IconKind.Close, tint, 12.dp) }
                     Spacer(Modifier.width(8.dp))
-                    Text(r.label, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp)
+                    Text(r.label, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, modifier = Modifier.weight(1f))
                 }
-                Text(r.before, color = Palette.Muted, fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f).padding(end = 6.dp))
-                Text(r.after, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, modifier = Modifier.weight(1.25f))
+                val before: @Composable (Modifier) -> Unit = { m ->
+                    Column(m) {
+                        Text("BEFORE", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(r.before, color = Palette.Muted, fontSize = 13.sp, lineHeight = 17.sp)
+                    }
+                }
+                val after: @Composable (Modifier) -> Unit = { m ->
+                    Column(m) {
+                        Text("AFTER", color = HomePalette.BrassText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(r.after, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp)
+                    }
+                }
+                if (stack) {
+                    Column(Modifier.padding(start = 28.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        before(Modifier.fillMaxWidth()); after(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(start = 28.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        before(Modifier.weight(1f)); after(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
