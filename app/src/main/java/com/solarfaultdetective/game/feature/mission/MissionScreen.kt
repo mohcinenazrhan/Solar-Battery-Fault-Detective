@@ -8,7 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.solarfaultdetective.game.core.engine.*
 import com.solarfaultdetective.game.designsystem.Palette
@@ -84,24 +86,14 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
     BackHandler(enabled = shown is Overlay.None) { overlay = Overlay.Pause }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val sceneMax = (maxHeight - 410.dp).coerceAtLeast(200.dp)
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MissionTopBar(case, state, onPause = { overlay = Overlay.Pause }, onNotebook = { overlay = Overlay.Notebook })
-                MissionStepper(stepIndex(case, state))
-            }
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
-            ) {
-                SceneCard(case, hotspot, inspecting, toolLabel, sceneMax, recommended = guideStep?.hotspot, onSelect = ::onMarker)
-                TelemetryStrip(Engine.telemetry(case, state)) { overlay = Overlay.SystemInfo }
-                if (inspecting) {
-                    if (guideOn) GuidePanel(case, state, guideStep, onHide = { setGuide(false) })
-                    else ToolTray(case, tool, onShowGuide = { setGuide(true) }) { tool = it }
-                    EvidencePanel(case, state, guided = guideOn) { overlay = Overlay.Notebook }
-                } else StagePanel(state)
-            }
+        // 200% text or a short landscape window: compact phase text, and the tools + action dock scroll inline with the content
+        // instead of being pinned (a pinned dock would starve the scene of height).
+        val compact = maxHeight < 480.dp || LocalDensity.current.fontScale > 1.3f
+        val sceneMax = (maxHeight - if (compact) 96.dp else 440.dp).coerceAtLeast(200.dp)
+        val sceneArt = if (Sim.sampleShown(case, state)) case.afterScene else case.scene
+        val tools: (@Composable () -> Unit)? =
+            if (inspecting && !guideOn) ({ ToolTray(case, tool, onShowGuide = { setGuide(true) }, dock = !compact) { tool = it } }) else null
+        val actions: @Composable (Modifier) -> Unit = { m ->
             MissionBottomBar(
                 case, state,
                 onComponents = { overlay = Overlay.Components },
@@ -110,7 +102,36 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
                 onVerify = { overlay = Overlay.Verify },
                 dispatch = dispatch,
                 guideStep = guideStep, onGuided = ::guidedInspect,
+                modifier = m,
             )
+        }
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(horizontal = 12.dp).padding(top = 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MissionTopBar(case, state, onPause = { overlay = Overlay.Pause }, onNotebook = { overlay = Overlay.Notebook })
+                MissionStepper(stepsFor(case), stepIndex(case, state), compact)
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
+            ) {
+                SceneCard(case, hotspot, inspecting, toolLabel, sceneMax, recommended = guideStep?.hotspot, scene = sceneArt, onSelect = ::onMarker)
+                TelemetryStrip(Engine.telemetry(case, state)) { overlay = Overlay.SystemInfo }
+                if (inspecting) {
+                    if (guideOn) GuidePanel(case, state, guideStep, onHide = { setGuide(false) })
+                    EvidencePanel(case, state, guided = guideOn) { overlay = Overlay.Notebook }
+                } else StagePanel(case, state)
+                if (compact) {
+                    tools?.invoke()
+                    actions(Modifier.padding(top = 4.dp))
+                }
+            }
+            if (!compact) {
+                // Tools sit directly above the primary action, in thumb reach.
+                Column(Modifier.background(Palette.Navy).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 8.dp)) {
+                    tools?.invoke()
+                    actions(Modifier.padding(top = 4.dp))
+                }
+            }
         }
     }
 

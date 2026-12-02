@@ -157,7 +157,7 @@ internal fun HomeChip(text: String, textColor: Color = HomePalette.Highlight) {
 /** The next job: house art on top with the title laid over a dark gradient, ink body with the symptom and the primary action. */
 @Composable
 internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier, onStart: () -> Unit) {
-    val art = sceneDrawableId()
+    val art = sceneDrawableId(case.scene)
     val action = heroAction(case, state)
     val showSolvedStatus = state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))
     Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
@@ -180,13 +180,13 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                     HomeChip(if (case.guidedDefault) "Guided" else "Practice")
                     Spacer(Modifier.width(8.dp))
                     HomeChip(
-                        statusLabel(state),
+                        statusLabel(case, state),
                         textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
                     )
                 }
                 Column {
                     Text(
-                        "CASE %02d · %s".format(Locale.US, caseNumber(case.id) ?: 0, case.callout.uppercase(Locale.US)),
+                        "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                         color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
                     )
                     Text(
@@ -268,7 +268,7 @@ internal fun CalloutPicker(cases: List<CaseDef>, states: Map<String, MissionStat
 @Composable
 private fun CalloutCard(case: CaseDef, state: MissionState, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val mode = if (case.guidedDefault) "Guided" else "Practice"
-    val status = if (state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))) "Solved" else statusLabel(state)
+    val status = if (state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))) "Solved" else statusLabel(case, state)
     val shape = RoundedCornerShape(Radius.Medium)
     Row(
         modifier.heightIn(min = 54.dp).clip(shape)

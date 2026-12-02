@@ -225,7 +225,7 @@ internal fun ChoiceSheet(
     val have = need - missing
     val locked = missing > 0
     SolarSheet(onDismiss = onClose) {
-        SheetTitle("Choose diagnosis", "What is stopping the battery from charging?")
+        SheetTitle("Choose diagnosis", case.question)
         FeedbackPanel(
             if (locked) "Locked: find $missing more independent clue${if (missing == 1) "" else "s"}" else "Evidence complete",
             tone = if (locked) Tone.Caution else Tone.Success,
@@ -342,9 +342,10 @@ internal fun VerifySheet(
     val picked = state.selectedChecks.size
     SolarSheet(onDismiss = onClose) {
         SheetTitle(
-            "Verify the repair",
+            if (case.isService) "Verify the repair" else "Compare with a real sample",
             if (windowRan) "Window recorded: ${state.sampleMinutes} virtual min. More checks re-read it; time does not advance."
-            else "Prove it worked: pick checks that show power entering the battery and the charge level rising. One ${case.sim.sampleMinutes}-minute virtual window will run.",
+            else (if (case.verifyHint.isNotBlank()) case.verifyHint else "Prove it worked: pick checks that show power entering the battery and the charge level rising.") +
+                " One ${case.sim.sampleMinutes}-minute virtual window will run.",
         ) { Pill(if (windowRan) "WINDOW RUN" else "BEFORE / AFTER", if (windowRan) Palette.Good else Palette.Steel) }
         if (state.feedback.isNotBlank() && windowRan) {
             var hidden by remember(state.feedback, state.selectedChecks.size) { mutableStateOf(false) }
@@ -401,7 +402,7 @@ private fun MeasuredPanel(readings: List<com.solarfaultdetective.game.core.engin
         Text("MEASURED · BEFORE → AFTER", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         readings.forEachIndexed { i, r ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.LineSoft))
-            val verdict = if (r.role == "WEAK") "unchanged, not proof of charging" else if (r.ok) "improved" else "not improved"
+            val verdict = if (r.role == "WEAK") "unchanged, not proof" else if (r.ok) "improved" else "not improved"
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp)
                     .semantics(mergeDescendants = true) { contentDescription = "${r.label}: before ${r.before}, after ${r.after}, $verdict" },

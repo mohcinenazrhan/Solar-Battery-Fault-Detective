@@ -78,12 +78,13 @@ internal fun toolPurpose(toolId: String): String = when (toolId) {
 /** Solved means the callout has a best score or sits at its debrief. */
 internal fun isSolved(s: MissionState) = s.bestScore > 0 || s.phase == Phase.DEBRIEF
 
-internal fun statusLabel(s: MissionState): String = when (s.phase) {
+/** Neutral state text: observation cases never say "repaired". */
+internal fun statusLabel(case: CaseDef, s: MissionState): String = when (s.phase) {
     Phase.BRIEFING -> if (s.bestScore > 0) "Solved · best ${s.bestScore}" else "Not started"
     Phase.INSPECT -> "Inspecting"
     Phase.DIAGNOSED -> "Diagnosed"
     Phase.SAFE -> "Safe state set"
-    Phase.REPAIRED -> "Repaired · verify"
+    Phase.REPAIRED -> if (case.isService) "Repaired · verify" else "Confirmed · compare"
     Phase.DEBRIEF -> "Solved · best ${s.bestScore}"
 }
 
@@ -92,7 +93,7 @@ internal data class HeroAction(val label: String, val subtitle: String?)
 
 internal fun heroAction(case: CaseDef, s: MissionState): HeroAction = when (s.phase) {
     Phase.BRIEFING -> HeroAction(
-        if (case.guidedDefault) "Start guided callout" else "Start practice callout",
+        "Start ${if (case.guidedDefault) "guided" else "practice"} ${if (case.callout.isBlank()) "case" else "callout"}",
         if (s.bestScore > 0) "Best score ${s.bestScore}" else null,
     )
     Phase.INSPECT -> HeroAction("Resume callout", "Key clues ${Engine.cluesFound(case, s).count { it in case.requiredClues }}/${case.requiredClues.size}")
@@ -102,6 +103,7 @@ internal fun heroAction(case: CaseDef, s: MissionState): HeroAction = when (s.ph
 
 /** The symptom line, built from the case's own simulation data. */
 internal fun symptomLine(case: CaseDef): String {
+    if (case.symptom.isNotBlank()) return case.symptom
     val soc = "%.1f".format(Locale.US, case.sim.socPercent).removeSuffix(".0")
     return "Battery stuck at $soc% in bright sun."
 }

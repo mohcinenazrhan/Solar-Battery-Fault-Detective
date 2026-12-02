@@ -40,7 +40,9 @@ object Guide {
     )
 
     /** Steps in teaching order. Each is kept only if the case really has that observation and it gives a required clue. */
-    fun steps(case: CaseDef): List<GuideStep> = plan.mapNotNull { p ->
+    fun steps(case: CaseDef): List<GuideStep> = (if (case.guide.isEmpty()) plan else case.guide.map {
+        Plan(it.hotspot, it.tool, it.question, it.cta, it.nextLabel, it.meaning)
+    }).mapNotNull { p ->
         val clue = case.observations.firstOrNull { it.hotspot == p.hotspot && it.tool == p.tool }?.clue
         if (clue == null || clue !in case.requiredClues) null
         else GuideStep(clue, p.hotspot, p.tool, p.question, p.cta, p.nextLabel, p.meaning)

@@ -45,14 +45,16 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
             Hero(case, sc.total, state.bestScore)
             Breakdown(
                 sc,
+                // Observation cases have no safe state; the same 20 points reward the explicit confirmation step.
+                safetyLabel = if (case.isService) "Safety gate" else "Confirmation",
                 wrong = state.wrongGuesses.size + state.wrongRepairs.size,
                 repeats = state.duplicateTaps,
                 incomplete = state.incompleteAttempts.size,
             )
             Verification(state.verification?.readings.orEmpty(), state.verification?.minutes ?: 0)
             Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("WHY IT WORKED", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                Text(case.debrief, color = Palette.Text, fontSize = 14.5.sp, lineHeight = 21.sp)
+                Text(if (case.isService) "WHY IT WORKED" else "WHAT IT MEANT", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Text(Engine.render(case, case.debrief), color = Palette.Text, fontSize = 14.5.sp, lineHeight = 21.sp)
             }
             SimulationNote(case.disclaimer, Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
         }
@@ -76,8 +78,8 @@ private fun Hero(case: CaseDef, total: Int, best: Int) {
                 SolarIcon(IconKind.Check, Palette.Good, 26.dp)
             }
             Spacer(Modifier.height(10.dp))
-            Text("CASE SOLVED", color = Palette.Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp)
-            Text("C03 · ${case.callout}", color = Palette.Muted, fontSize = 13.sp)
+            Text(case.outcomeLabel.ifBlank { "CASE SOLVED" }, color = Palette.Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp, textAlign = TextAlign.Center)
+            Text(case.label, color = Palette.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(12.dp))
             Box(
                 Modifier.size(168.dp).semantics { contentDescription = "Score $total out of 100" },
@@ -101,12 +103,12 @@ private fun Hero(case: CaseDef, total: Int, best: Int) {
 }
 
 @Composable
-private fun Breakdown(sc: Engine.Score, wrong: Int, repeats: Int, incomplete: Int) {
+private fun Breakdown(sc: Engine.Score, safetyLabel: String, wrong: Int, repeats: Int, incomplete: Int) {
     Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("SCORE BREAKDOWN", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         ScoreRow("Diagnosis", sc.diagnosis, 35)
         ScoreRow("Evidence", sc.evidence, 25)
-        ScoreRow("Safety gate", sc.safety, 20)
+        ScoreRow(safetyLabel, sc.safety, 20)
         ScoreRow("Verification", sc.verification, 15)
         ScoreRow("Efficiency", sc.efficiency, 5)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.LineSoft))
@@ -167,7 +169,7 @@ private fun Verification(readings: List<Reading>, minutes: Int) {
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp)
                     .semantics(mergeDescendants = true) {
                         contentDescription = "${r.label}: before ${r.before}, after ${r.after}, " +
-                            (if (r.role == "WEAK") "unchanged, not proof of charging" else if (r.ok) "passed" else "failed")
+                            (if (r.role == "WEAK") "unchanged, not proof" else if (r.ok) "passed" else "failed")
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {

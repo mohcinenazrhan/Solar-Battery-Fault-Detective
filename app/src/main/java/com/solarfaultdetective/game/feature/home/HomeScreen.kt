@@ -46,7 +46,9 @@ fun HomeScreen(
         // The current dispatch: the featured job plus the callout choice.
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DispatchHero(case, state, Modifier.fillMaxWidth(), onStart)
-            CalloutPicker(cases, states, activeId, onSelect)
+            // Callout A/B exists only for C03; every other case is a single playable case. Both stay reachable in the Casebook.
+            val callouts = cases.filter { caseNumber(it.id) == 3 }
+            if (caseNumber(case.id) == 3 && callouts.size > 1) CalloutPicker(callouts, states, activeId, onSelect)
         }
         FieldRecordCard(cases, states)
         CasebookCard(chapters, onOpenCasebook)

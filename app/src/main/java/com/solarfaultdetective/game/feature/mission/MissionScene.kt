@@ -57,9 +57,11 @@ internal fun SceneCard(
     toolLabel: String,
     maxHeight: Dp,
     recommended: String? = null,
+    /** Preferred artwork resource; blank or missing falls back to the default daylight house. Markers use the same normalised anchors on either. */
+    scene: String = "",
     onSelect: (String) -> Unit,
 ) {
-    val artId = sceneDrawableId()
+    val artId = sceneDrawableId(scene)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val w = maxWidth
         if (artId == 0) {
@@ -86,7 +88,7 @@ internal fun SceneCard(
                 .border(1.dp, Palette.Line, SCENE_SHAPE),
         ) {
             Image(
-                painter, "Cutaway of the solar house. Use the numbered markers or the Components list.",
+                painter, "Illustrated solar house. Use the numbered markers or the Components list.",
                 Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.Center,
             )
             // Soft vignette keeps markers legible over bright art.

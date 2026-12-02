@@ -77,10 +77,20 @@ object Engine {
             }
 
             Intent.EnterSafeState ->
-                if (s.phase != Phase.DIAGNOSED) reject(Reject.WRONG_PHASE, "Safe state needs a confirmed diagnosis first.")
+                if (!case.isService) reject(Reject.NOT_APPLICABLE, "This case needs no safe state.")
+                else if (s.phase != Phase.DIAGNOSED) reject(Reject.WRONG_PHASE, "Safe state needs a confirmed diagnosis first.")
                 else ok(s.copy(phase = Phase.SAFE, feedback = case.safeStateText))
 
+            Intent.ConfirmResolution -> {
+                val action = case.confirm
+                if (case.isService || action == null) return reject(Reject.NOT_APPLICABLE, "This case has no confirmation step.")
+                if (s.phase != Phase.DIAGNOSED) return reject(Reject.WRONG_PHASE, "Confirm only after the correct diagnosis.")
+                // Skips safe state and repair: verification opens directly.
+                ok(s.copy(phase = Phase.REPAIRED, feedback = view.fill(action.resultText)))
+            }
+
             is Intent.Repair -> {
+                if (!case.isService) return reject(Reject.NOT_APPLICABLE, "No repair is needed in this case.")
                 if (s.phase != Phase.SAFE) return reject(Reject.SAFETY_GATE, "Blocked: set the virtual safe state before any virtual repair.")
                 val opt = case.repairs.firstOrNull { it.id == intent.optionId } ?: return reject(Reject.UNKNOWN_ID, "Unknown repair option.")
                 if (opt.fixes != case.sim.fault) {

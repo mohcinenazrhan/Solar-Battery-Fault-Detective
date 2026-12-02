@@ -40,13 +40,18 @@ import com.solarfaultdetective.game.designsystem.*
 
 /** Five tool tiles in one equal-width row; scrolls horizontally at 320dp / large fonts. */
 @Composable
-internal fun ToolTray(case: CaseDef, selectedId: String, onShowGuide: () -> Unit, onSelect: (String) -> Unit) {
+internal fun ToolTray(
+    case: CaseDef, selectedId: String, onShowGuide: () -> Unit,
+    /** Docked above the main action: shorter, always one scrollable row so it never starves the actions. */
+    dock: Boolean = false,
+    onSelect: (String) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("TOOLS", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Text(if (dock) "TOOL · tap a marker to use it" else "TOOLS", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             GuideToggle("Show guide", onShowGuide)
         }
-        Text("Choose a tool, then tap a component.", color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth())
+        if (!dock) Text("Choose a tool, then tap a component.", color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth())
         BoxWithConstraints(Modifier.fillMaxWidth().selectableGroupSemantics()) {
             val compact = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.15f
             if (compact) {
@@ -54,7 +59,7 @@ internal fun ToolTray(case: CaseDef, selectedId: String, onShowGuide: () -> Unit
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    case.tools.forEach { ToolTile(it, it.id == selectedId, Modifier.width(88.dp).fillMaxHeight()) { onSelect(it.id) } }
+                    case.tools.forEach { ToolTile(it, it.id == selectedId, Modifier.width(if (dock) 84.dp else 88.dp).fillMaxHeight()) { onSelect(it.id) } }
                 }
             } else {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -135,30 +140,38 @@ internal fun GuidePanel(case: CaseDef, state: MissionState, step: GuideStep?, on
             )
         } else {
             Text("You have all the clues.", color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text("Review your readings, then choose what is stopping the battery from charging.", color = Palette.Muted, fontSize = 13.5.sp, lineHeight = 19.sp)
+            Text(
+                if (case.isService) "Review your readings, then choose what is stopping the battery from charging."
+                else "Review your readings, then answer: ${case.question}", color = Palette.Muted, fontSize = 13.5.sp, lineHeight = 19.sp)
         }
     }
 }
 
 /** Replaces the tool tray after inspection closes: stage label, a plain-language why and next action, and engine feedback. */
 @Composable
-internal fun StagePanel(state: MissionState) {
+internal fun StagePanel(case: CaseDef, state: MissionState) {
+    val service = case.isService
+    val total = stepsFor(case).size
     val (step, title) = when (state.phase) {
         Phase.DIAGNOSED -> 3 to "Diagnosis confirmed"
         Phase.SAFE -> 4 to "Virtual safe state set"
-        Phase.REPAIRED -> 5 to (if (state.sampleMinutes > 0) "Sample window recorded" else "Virtual repair applied")
+        Phase.REPAIRED -> if (service) 5 to (if (state.sampleMinutes > 0) "Sample window recorded" else "Virtual repair applied")
+        else 4 to (if (state.sampleMinutes > 0) "Sample recorded" else "Finding confirmed")
         else -> 0 to ""
     }
     val why = when (state.phase) {
-        Phase.DIAGNOSED -> "Why: before any repair, the simulation is made safe so nothing changes while you work. Next: tap Set virtual safe state."
+        Phase.DIAGNOSED ->
+            if (service) "Why: before any repair, the simulation is made safe so nothing changes while you work. Next: tap Set virtual safe state."
+            else "Why: nothing is broken, so there is nothing to repair. Next: confirm the finding, then compare with a real sample."
         Phase.SAFE -> "Why: the repair should match the cause your evidence showed. Next: tap Choose virtual repair and pick one."
         Phase.REPAIRED ->
-            "Why: a repair only counts once it is proven. Next: pick checks that show power entering the battery and the charge level rising."
+            if (service) "Why: a repair only counts once it is proven. Next: pick checks that show power entering the battery and the charge level rising."
+            else "Why: a finding only counts once a real sample agrees. Next: pick checks that compare the sample with what you saw."
         else -> ""
     }
     Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("STEP $step OF 5", Palette.Gold)
+            Pill("STEP ${step.coerceAtMost(total)} OF $total", Palette.Gold)
             Pill("VIRTUAL ONLY", Palette.Muted)
         }
         Text(title, color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -177,9 +190,10 @@ internal fun MissionBottomBar(
     case: CaseDef, state: MissionState, onComponents: () -> Unit, onDiagnose: () -> Unit,
     onRepair: () -> Unit, onVerify: () -> Unit, dispatch: (Intent) -> Unit,
     guideStep: GuideStep? = null, onGuided: (GuideStep) -> Unit = {},
+    modifier: Modifier = Modifier.background(Palette.Navy).padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 8.dp),
 ) {
     ActionRow(
-        Modifier.background(Palette.Navy).padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 8.dp),
+        modifier,
         secondary = { m -> GhostButton("Components", m, icon = IconKind.List, art = "ui_toolbox", onClick = onComponents) },
         primary = { cta ->
             when (state.phase) {
@@ -191,11 +205,14 @@ internal fun MissionBottomBar(
                     val locked = have < need
                     CtaButton("Choose diagnosis", cta, subtitle = if (locked) "Locked · $have/$need key clues" else "Evidence ready", locked = locked, onClick = onDiagnose)
                 }
-                Phase.DIAGNOSED -> CtaButton("Set virtual safe state", cta, "Step 3 · symbolic", onClick = { dispatch(Intent.EnterSafeState) })
-                Phase.SAFE -> CtaButton("Choose virtual repair", cta, "Step 4 · simulated", onClick = onRepair)
+                // Observation cases show only their own confirmation action: there is no safe state or repair to offer.
+                Phase.DIAGNOSED -> case.confirm?.takeIf { !case.isService }?.let { c ->
+                    CtaButton(c.label, cta, "Step 3 · virtual only", onClick = { dispatch(Intent.ConfirmResolution) })
+                } ?: CtaButton("Set virtual safe state", cta, "Step 3 · symbolic", onClick = { dispatch(Intent.EnterSafeState) })
+                Phase.SAFE -> if (case.isService) CtaButton("Choose virtual repair", cta, "Step 4 · simulated", onClick = onRepair) else Spacer(cta)
                 Phase.REPAIRED -> CtaButton(
-                    if (state.sampleMinutes > 0) "Review verification checks" else "Choose verification checks", cta,
-                    "Step 5 · before and after", onClick = onVerify,
+                    if (state.sampleMinutes > 0) "Review verification checks" else if (case.isService) "Choose verification checks" else "Choose comparison checks",
+                    cta, if (case.isService) "Step 5 · before and after" else "Step 4 · before and after", onClick = onVerify,
                 )
                 else -> Spacer(cta)
             }

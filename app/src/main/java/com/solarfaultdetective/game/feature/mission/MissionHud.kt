@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -33,14 +34,18 @@ import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
 
 internal val STEPS = listOf("Inspect", "Diagnose", "Safe state", "Repair", "Verify")
+/** Observation cases have no safe state or repair: they confirm the finding, then compare against a real sample. */
+internal val OBSERVE_STEPS = listOf("Inspect", "Diagnose", "Confirm", "Compare")
+
+internal fun stepsFor(case: CaseDef) = if (case.isService) STEPS else OBSERVE_STEPS
 
 internal fun stepIndex(case: CaseDef, s: MissionState) = when (s.phase) {
     Phase.BRIEFING -> 0
     Phase.INSPECT -> if (Engine.missingRequired(case, s).isEmpty()) 1 else 0
     Phase.DIAGNOSED -> 2
     Phase.SAFE -> 3
-    Phase.REPAIRED -> 4
-    Phase.DEBRIEF -> 5
+    Phase.REPAIRED -> if (case.isService) 4 else 3
+    Phase.DEBRIEF -> stepsFor(case).size
 }
 
 internal fun goalText(case: CaseDef, s: MissionState): String = when (s.phase) {
@@ -52,11 +57,12 @@ internal fun goalText(case: CaseDef, s: MissionState): String = when (s.phase) {
             else -> "Evidence ready: choose a diagnosis"
         }
     }
-    Phase.DIAGNOSED -> "Goal: set the virtual safe state"
+    Phase.DIAGNOSED -> if (case.isService) "Goal: set the virtual safe state" else "Goal: confirm the finding"
     Phase.SAFE -> "Goal: choose the virtual repair"
     Phase.REPAIRED ->
         if (s.sampleMinutes > 0) "Goal: add the missing proof from the sample window"
-        else "Goal: pick checks and run the virtual sample window"
+        else if (case.isService) "Goal: pick checks and run the virtual sample window"
+        else "Goal: pick checks and compare with a real sample"
     Phase.DEBRIEF -> "Case complete"
 }
 
@@ -70,8 +76,9 @@ internal fun MissionTopBar(
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(IconKind.Pause, "Pause mission", onClick = onPause)
         Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-            Text("C03 · ${case.callout}", color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(goalText(case, state), color = Palette.Muted, fontSize = 12.sp, maxLines = 2, lineHeight = 16.sp)
+            Text(case.label, color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // No line cap: at 200% text the goal wraps rather than clipping.
+            Text(goalText(case, state), color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         IconAction(
             IconKind.Notebook, "Notebook. $req of ${case.requiredClues.size} key clues found, ${state.observations.size} observations",
@@ -88,10 +95,19 @@ private val STEP_BADGE = 24.dp
  * line passes through all five centres. Labels sit below on a fixed two-line box and never move the badge.
  */
 @Composable
-internal fun MissionStepper(current: Int) {
-    val description = "Progress: step ${(current + 1).coerceAtMost(STEPS.size)} of ${STEPS.size}, ${STEPS.getOrElse(current) { "Complete" }}"
+internal fun MissionStepper(steps: List<String>, current: Int, compact: Boolean = false) {
+    val description = "Progress: step ${(current + 1).coerceAtMost(steps.size)} of ${steps.size}, ${steps.getOrElse(current) { "Complete" }}"
+    if (compact) {
+        // 200% text or a short landscape window: one line of text instead of five badges with wrapping labels.
+        Text(
+            "Step ${(current + 1).coerceAtMost(steps.size)} of ${steps.size} · ${steps.getOrElse(current) { "Complete" }}",
+            color = Palette.Gold, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
+        )
+        return
+    }
     Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
-        STEPS.forEachIndexed { i, label ->
+        steps.forEachIndexed { i, label ->
             val active = i == current
             val done = i < current
             Column(
@@ -99,7 +115,7 @@ internal fun MissionStepper(current: Int) {
                     val cy = STEP_BADGE.toPx() / 2f
                     val lineW = 2.dp.toPx()
                     if (i > 0) drawLine(if (i <= current) Palette.Good else Palette.Line, Offset(0f, cy), Offset(size.width / 2, cy), lineW)
-                    if (i < STEPS.lastIndex) drawLine(if (i < current) Palette.Good else Palette.Line, Offset(size.width / 2, cy), Offset(size.width, cy), lineW)
+                    if (i < steps.lastIndex) drawLine(if (i < current) Palette.Good else Palette.Line, Offset(size.width / 2, cy), Offset(size.width, cy), lineW)
                 },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -133,20 +149,37 @@ private fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%
 internal fun TelemetryStrip(t: Telemetry, onOpen: () -> Unit) {
     val sysColor = when (t.inverterStatus) { "WARNING" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
     val sysText = t.inverterStatus.lowercase().replaceFirstChar { it.uppercase() }
-    Row(
-        Modifier.fillMaxWidth().panel(Radius.Large, border = Palette.Line, fill = Palette.CardHi)
-            .clickable(role = Role.Button, onClickLabel = "Open system info", onClick = onOpen)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "System info. PV ${kw(t.pvPowerW)}, battery ${pct(t.socPercent)}, system ${sysText.lowercase()}. Opens details."
-            }
-            .heightIn(min = 52.dp).padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val frame = Modifier.fillMaxWidth().panel(Radius.Large, border = Palette.Line, fill = Palette.CardHi)
+        .clickable(role = Role.Button, onClickLabel = "Open system info", onClick = onOpen)
+        .semantics(mergeDescendants = true) {
+            contentDescription = "System info. PV ${kw(t.pvPowerW)}, battery ${pct(t.socPercent)}, system ${sysText.lowercase()}. Opens details."
+        }
+        .heightIn(min = 52.dp).padding(vertical = 6.dp)
+    if (LocalDensity.current.fontScale > 1.3f) {
+        // Large text: one metric per line so no value or caption is clipped by a narrow third of the width.
+        Column(frame.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MetricLine(IconKind.Sun, "PV", kw(t.pvPowerW), "${t.pvVoltageV} V", Palette.Gold, Palette.Text)
+            MetricLine(IconKind.Battery, "SOC", pct(t.socPercent), "Charge ${t.batteryChargeW} W", Palette.Good, Palette.Text)
+            MetricLine(IconKind.Bolt, "System", sysText, "Tap for info", sysColor, sysColor)
+        }
+        return
+    }
+    Row(frame, verticalAlignment = Alignment.CenterVertically) {
         Metric(Modifier.weight(1f), IconKind.Sun, "PV", kw(t.pvPowerW), "${t.pvVoltageV} V", Palette.Gold, Palette.Text)
         MetricDivider()
         Metric(Modifier.weight(1f), IconKind.Battery, "SOC", pct(t.socPercent), "Charge ${t.batteryChargeW} W", Palette.Good, Palette.Text)
         MetricDivider()
         Metric(Modifier.weight(1f), IconKind.Bolt, "System", sysText, "Tap for info", sysColor, sysColor)
+    }
+}
+
+@Composable
+private fun MetricLine(icon: IconKind, label: String, value: String, sub: String, iconColor: Color, valueColor: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SolarIcon(icon, iconColor, 14.dp)
+        Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        Text(value, color = valueColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
@@ -210,6 +243,6 @@ private fun Metric(modifier: Modifier, icon: IconKind, label: String, value: Str
             Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, maxLines = 1)
         }
         Text(value, color = valueColor, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = 22.sp)
-        Text(sub, color = Palette.Muted, fontSize = 10.5.sp, maxLines = 1, lineHeight = 12.sp)
+        Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
     }
 }

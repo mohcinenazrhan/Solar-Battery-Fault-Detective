@@ -16,8 +16,14 @@ import java.io.IOException
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 object ScenarioLoader {
-    /** Callouts in display order. The first entry keeps the original C03 id so old saves resume there. */
-    val FILES = listOf("content/c03_battery_not_charging.json", "content/c03b_battery_not_charging.json")
+    /**
+     * Cases in display order. The first entry is the default on a fresh install; players with a save keep the case they
+     * had open. C03 and C03B keep their original ids and files so existing saves resume unchanged.
+     */
+    val FILES = listOf(
+        "content/c01_no_sun_no_solar.json", "content/c02_the_shaded_roof.json",
+        "content/c03_battery_not_charging.json", "content/c03b_battery_not_charging.json",
+    )
 
     fun loadAll(context: Context): List<CaseDef> = FILES.map { path ->
         context.assets.open(path).use { json.decodeFromString(CaseDef.serializer(), it.readBytes().decodeToString()) }

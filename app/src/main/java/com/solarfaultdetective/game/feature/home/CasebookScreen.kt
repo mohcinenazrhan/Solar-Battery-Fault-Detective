@@ -74,11 +74,11 @@ fun CasebookScreen(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        "${caseLabel(caseNumber(active.id) ?: 0)} · ${active.callout}", color = Palette.Muted,
+                        caseLabel(caseNumber(active.id) ?: 0) + if (active.callout.isBlank()) "" else " · ${active.callout}", color = Palette.Muted,
                         fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
                     )
                     Text(active.shortTitle, color = Palette.Text, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("${active.modeLabel()} · ${statusLabel(state)}", color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
+                    Text("${active.modeLabel()} · ${statusLabel(active, state)}", color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
                 }
                 CtaButton(stringResource(R.string.casebook_active_action), Modifier.fillMaxWidth(), onClick = { onOpenCase(active.id) })
             }
@@ -133,8 +133,11 @@ private fun PlayableCase(c: RoadmapCase, states: Map<String, MissionState>, acti
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("${v.callout} · ${v.modeLabel()}", color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Own save · ${statusLabel(states.getValue(v.id))}", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                        Text(
+                            if (v.callout.isBlank()) v.modeLabel() else "${v.callout} · ${v.modeLabel()}",
+                            color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                        Text("Own save · ${statusLabel(v, states.getValue(v.id))}", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                     if (on) Pill(stringResource(R.string.casebook_status_active), Palette.Gold, filled = true)
                 }

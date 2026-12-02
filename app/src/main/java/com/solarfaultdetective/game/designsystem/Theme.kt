@@ -151,7 +151,9 @@ fun drawableId(name: String): Int {
 
 /** Preferred scene artwork (house_cutaway), falling back to house_day; 0 if neither is bundled. */
 @Composable
-fun sceneDrawableId(): Int {
+fun sceneDrawableId(preferred: String = ""): Int {
+    val own = drawableId(preferred)
+    if (own != 0) return own
     val cutaway = drawableId("house_cutaway")
     return if (cutaway != 0) cutaway else drawableId("house_day")
 }

@@ -17,9 +17,20 @@ data class Telemetry(
 
 /** The single injected fault of a callout. Resolved only by the matching symbolic repair. */
 @Serializable
-enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD }
+enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD, NONE }
 
-/** Authored simulation inputs. Every displayed number is computed from these plus [MissionState]. */
+/** Ambient condition of the inspected sample. Observation cases are DAY after the comparison sample. */
+@Serializable
+enum class SimCondition { DAY, NIGHT, SHADE }
+
+/** How a case ends: a symbolic service repair (C03), or an observation outcome that needs no repair. */
+@Serializable
+enum class Resolution { SAFE_SERVICE, EXPECTED, CONTEXT }
+
+/**
+ * Authored simulation inputs. Every displayed number is computed from these plus [MissionState].
+ * The optional fields describe a before sample and a comparison ("after") sample; a negative after value means unchanged.
+ */
 @Serializable
 data class SimParams(
     val pvVoltageV: Int,
@@ -28,8 +39,25 @@ data class SimParams(
     val socPercent: Double,
     val batteryCapacityWh: Int,
     val sampleMinutes: Int,
-    val fault: FaultKind,
+    val fault: FaultKind = FaultKind.NONE,
     val gridConnected: Boolean = true,
+    val condition: SimCondition = SimCondition.DAY,
+    val irradianceWm2: Int = 0,
+    val afterIrradianceWm2: Int = -1,
+    val afterPvPowerW: Int = -1,
+    val afterPvVoltageV: Int = -1,
+    val timeLabel: String = "",
+    val afterTimeLabel: String = "",
+)
+
+/** The one case-specific action that closes an observation case's diagnosis (no safe state, no repair). */
+@Serializable
+data class ConfirmAction(val label: String, val detail: String, val resultText: String)
+
+/** An authored guided inspection step: a real (hotspot, tool) pair that yields a required clue. */
+@Serializable
+data class GuideStepDef(
+    val hotspot: String, val tool: String, val question: String, val cta: String, val nextLabel: String, val meaning: String,
 )
 
 @Serializable data class Hotspot(val id: String, val label: String, val x: Float, val y: Float)
@@ -85,9 +113,31 @@ data class CaseDef(
     val disclaimer: String,
     /** True for the guided callout: the guide starts on. Practice callouts start with it off. */
     val guidedDefault: Boolean = false,
+    /** Scene artwork resource shown while inspecting; blank uses the default daylight house. */
+    val scene: String = "",
+    /** Artwork once the comparison sample has run; blank returns to the default daylight house. */
+    val afterScene: String = "",
+    /** Neutral compact symptom line; blank falls back to the battery-level symptom. */
+    val symptom: String = "",
+    /** The plain-language question the diagnosis answers. */
+    val question: String = "What is stopping the battery from charging?",
+    val resolution: Resolution = Resolution.SAFE_SERVICE,
+    /** Required for EXPECTED and CONTEXT cases: the single action that closes the diagnosis. */
+    val confirm: ConfirmAction? = null,
+    /** What the verification step is asked to prove; blank uses the service-repair wording. */
+    val verifyHint: String = "",
+    /** Debrief headline; blank means "CASE SOLVED". */
+    val outcomeLabel: String = "",
+    /** Authored guide steps; empty uses the original C03 plan. */
+    val guide: List<GuideStepDef> = emptyList(),
 ) {
     /** Title without the case-number prefix, e.g. "Battery Not Charging". */
     val shortTitle: String get() = title.substringAfter("· ", title)
+
+    val isService: Boolean get() = resolution == Resolution.SAFE_SERVICE
+
+    /** "C03" plus the callout label when there is one. */
+    val label: String get() = id + if (callout.isBlank()) "" else " · $callout"
 }
 
 enum class Phase { BRIEFING, INSPECT, DIAGNOSED, SAFE, REPAIRED, DEBRIEF }
@@ -135,6 +185,8 @@ sealed interface Intent {
     data class SubmitHypothesis(val id: String) : Intent
     data object EnterSafeState : Intent
     data class Repair(val optionId: String) : Intent
+    /** Observation cases only: accept the case's confirmation/context action after the correct diagnosis. */
+    data object ConfirmResolution : Intent
     data class ToggleCheck(val checkId: String) : Intent
     data object RunVerification : Intent
     data object Replay : Intent
@@ -143,7 +195,7 @@ sealed interface Intent {
 
 enum class Reject {
     WRONG_PHASE, EVIDENCE_REQUIRED, SAFETY_GATE, UNKNOWN_ID, VERIFICATION_FAILED,
-    REPAIR_MISMATCH, VERIFICATION_INCOMPLETE,
+    REPAIR_MISMATCH, VERIFICATION_INCOMPLETE, NOT_APPLICABLE,
 }
 
 sealed interface Outcome {
