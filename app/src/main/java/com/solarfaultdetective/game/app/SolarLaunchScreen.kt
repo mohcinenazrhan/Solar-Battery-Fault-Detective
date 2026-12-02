@@ -30,7 +30,23 @@ import androidx.compose.ui.unit.dp
 import com.solarfaultdetective.game.R
 import com.solarfaultdetective.game.designsystem.launchEmblemId
 import com.solarfaultdetective.game.designsystem.sceneDrawableId
-import kotlinx.coroutines.delay
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+
+private val LaunchTrack = Color(0xFF2A3A52)
+private val LaunchBrass = Color(0xFFE0A93B)
+
+/** Decorative 4dp loader; ~54% of its local width, driven by the launch timeline. */
+@Composable
+private fun LaunchLoader(progress: () -> Float, modifier: Modifier = Modifier) {
+    Box(modifier.height(4.dp).clip(RoundedCornerShape(2.dp)).background(LaunchTrack).clearAndSetSemantics { }) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(progress().coerceIn(0f, 1f)).background(LaunchBrass))
+    }
+}
 
 private val LaunchNavy = Color(0xFF0B1B30)
 private val LaunchCobalt = Color(0xFF1B3F6B)
@@ -40,8 +56,10 @@ private const val LAUNCH_HOLD_MS = 850L
 @Composable
 fun SolarLaunchScreen(onFinished: () -> Unit) {
     val finished by rememberUpdatedState(onFinished)
+    val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(LAUNCH_HOLD_MS)
+        // One timeline: the bar fills over the existing hold, then the screen dismisses.
+        progress.animateTo(1f, tween(LAUNCH_HOLD_MS.toInt(), easing = LinearEasing))
         finished()
     }
     val scene = sceneDrawableId()
@@ -87,14 +105,18 @@ fun SolarLaunchScreen(onFinished: () -> Unit) {
                 val wordmarkWidth = minOf(maxWidth - emblemSize - gap * 2, 320.dp, maxHeight * 0.50f * aspect).coerceAtLeast(48.dp)
                 Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 2)) {
                     if (emblem != 0) Image(painterResource(emblem), null, Modifier.size(emblemSize), contentScale = ContentScale.Fit)
-                    Image(wordmark, null, Modifier.width(wordmarkWidth).aspectRatio(aspect), contentScale = ContentScale.Fit)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(wordmark, null, Modifier.width(wordmarkWidth).aspectRatio(aspect), contentScale = ContentScale.Fit)
+                        Spacer(Modifier.height(12.dp))
+                        LaunchLoader({ progress.value }, Modifier.width(wordmarkWidth * 0.54f))
+                    }
                 }
             } else {
                 // ~310dp wide on a 393dp portrait viewport (345dp content width), never above 320dp; the height cap
                 // (with a small reserve so nothing touches the safe-area edges) keeps emblem + wordmark inside the screen.
                 val wordmarkWidth = minOf(maxWidth * 0.9f, 320.dp, maxHeight * 0.30f * aspect)
                 val wordmarkHeight = wordmarkWidth / aspect
-                val emblemSize = minOf(maxWidth * 0.70f, 245.dp, maxHeight * 0.92f - gap - wordmarkHeight).coerceAtLeast(48.dp)
+                val emblemSize = minOf(maxWidth * 0.70f, 245.dp, maxHeight * 0.92f - gap - wordmarkHeight - 18.dp).coerceAtLeast(48.dp)
                 // Lift the group slightly above centre only when the screen is tall enough to spare it.
                 val lift = if (maxHeight > maxWidth * 1.7f) maxHeight * 0.07f else 0.dp
                 Column(Modifier.padding(bottom = lift).clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -102,6 +124,8 @@ fun SolarLaunchScreen(onFinished: () -> Unit) {
                     Spacer(Modifier.height(gap))
                     // Decorative: the parent already exposes the full app title.
                     Image(wordmark, null, Modifier.width(wordmarkWidth).aspectRatio(aspect), contentScale = ContentScale.Fit)
+                    Spacer(Modifier.height(14.dp))
+                    LaunchLoader({ progress.value }, Modifier.width(wordmarkWidth * 0.54f))
                 }
             }
         }
