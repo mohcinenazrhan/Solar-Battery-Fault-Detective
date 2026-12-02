@@ -1,0 +1,137 @@
+package com.solarfaultdetective.game.core.engine
+
+object Engine {
+    fun cluesFound(case: CaseDef, s: MissionState): Set<String> =
+        s.observations.mapNotNull { id -> case.observations.firstOrNull { it.id == id }?.clue }.toSet()
+
+    fun missingRequired(case: CaseDef, s: MissionState): List<String> =
+        case.requiredClues.filterNot { it in cluesFound(case, s) }
+
+    /** The battery-permission status is hidden from the HUD until the player has read it (or diagnosed). */
+    fun bmsRevealed(case: CaseDef, s: MissionState): Boolean =
+        s.phase >= Phase.DIAGNOSED || case.permissionClue in cluesFound(case, s)
+
+    /** Authored text with simulation tokens resolved against the inspected (fault present) system. */
+    fun render(case: CaseDef, text: String): String = Sim.faulted(case).fill(text)
+
+    data class Score(val diagnosis: Int, val evidence: Int, val safety: Int, val verification: Int, val efficiency: Int) {
+        val total get() = (diagnosis + evidence + safety + verification + efficiency).coerceIn(0, 100)
+    }
+
+    /** 100-point rubric: 35 diagnosis, 25 evidence, 20 safety gate, 15 verification, 5 efficiency. */
+    fun scoreBreakdown(case: CaseDef, s: MissionState): Score {
+        val found = case.requiredClues.count { it in cluesFound(case, s) }
+        val passed = s.verification?.passed == true
+        val slips = s.wrongGuesses.size + s.duplicateTaps + s.wrongRepairs.size + s.incompleteAttempts.size
+        return Score(
+            diagnosis = if (s.phase >= Phase.DIAGNOSED) 35 else 0,
+            evidence = when {
+                case.requiredClues.isEmpty() || s.evidenceCredit -> 25
+                else -> 25 * found / case.requiredClues.size
+            },
+            safety = if (s.phase >= Phase.SAFE) 20 else 0,
+            verification = if (passed) 15 else 0,
+            efficiency = if (passed) (5 - slips).coerceIn(0, 5) else 0,
+        )
+    }
+
+    fun score(case: CaseDef, s: MissionState): Int = scoreBreakdown(case, s).total
+
+    /** Telemetry as the player currently sees it, derived from the shared simulation. */
+    fun telemetry(case: CaseDef, s: MissionState): Telemetry = Sim.at(case, s).telemetry()
+
+    private fun key(checks: List<String>) = checks.sorted().joinToString(",")
+
+    fun reduce(case: CaseDef, s: MissionState, intent: Intent): Step {
+        fun reject(r: Reject, msg: String) = Step(s.copy(feedback = msg), Outcome.Rejected(r))
+        fun ok(n: MissionState) = Step(n, Outcome.Accepted)
+        val view = Sim.faulted(case)
+        return when (intent) {
+            Intent.Start ->
+                if (s.phase != Phase.BRIEFING) reject(Reject.WRONG_PHASE, "Case already started.")
+                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, feedback = "Pick a component and a tool, then inspect."))
+
+            is Intent.Inspect -> {
+                if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Inspection is closed in this phase.")
+                if (case.hotspots.none { it.id == intent.hotspot } || case.tools.none { it.id == intent.tool })
+                    return reject(Reject.UNKNOWN_ID, "Unknown component or tool.")
+                val obs = case.observations.firstOrNull { it.hotspot == intent.hotspot && it.tool == intent.tool }
+                    ?: return ok(s.copy(feedback = case.fallbackObservation))
+                val text = "${obs.title}: ${view.fill(obs.text)}"
+                if (obs.id in s.observations) ok(s.copy(duplicateTaps = s.duplicateTaps + 1, feedback = "Already in your notebook — $text"))
+                else ok(s.copy(observations = s.observations + obs.id, feedback = text))
+            }
+
+            is Intent.SubmitHypothesis -> {
+                if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Diagnosis is already made or not yet open.")
+                val h = case.hypotheses.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown hypothesis.")
+                val missing = missingRequired(case, s)
+                if (missing.isNotEmpty())
+                    return reject(Reject.EVIDENCE_REQUIRED, "Not enough evidence yet. Find ${missing.size} more independent clue(s) before diagnosing.")
+                val text = view.fill(h.feedback)
+                when {
+                    h.correct -> ok(s.copy(phase = Phase.DIAGNOSED, feedback = text))
+                    h.id in s.wrongGuesses -> ok(s.copy(feedback = "Already ruled out. $text"))
+                    else -> ok(s.copy(wrongGuesses = s.wrongGuesses + h.id, feedback = "$text Try another hypothesis."))
+                }
+            }
+
+            Intent.EnterSafeState ->
+                if (s.phase != Phase.DIAGNOSED) reject(Reject.WRONG_PHASE, "Safe state needs a confirmed diagnosis first.")
+                else ok(s.copy(phase = Phase.SAFE, feedback = case.safeStateText))
+
+            is Intent.Repair -> {
+                if (s.phase != Phase.SAFE) return reject(Reject.SAFETY_GATE, "Blocked: set the virtual safe state before any virtual repair.")
+                val opt = case.repairs.firstOrNull { it.id == intent.optionId } ?: return reject(Reject.UNKNOWN_ID, "Unknown repair option.")
+                if (opt.fixes != case.sim.fault) {
+                    val tried = if (opt.id in s.wrongRepairs) s.wrongRepairs else s.wrongRepairs + opt.id
+                    Step(s.copy(wrongRepairs = tried, feedback = view.fill(opt.wrongText)), Outcome.Rejected(Reject.REPAIR_MISMATCH))
+                } else ok(s.copy(phase = Phase.REPAIRED, feedback = view.fill(opt.appliedText)))
+            }
+
+            is Intent.ToggleCheck -> {
+                if (s.phase != Phase.REPAIRED) return reject(Reject.WRONG_PHASE, "Verification checks open after the virtual repair.")
+                if (case.checks.none { it.id == intent.checkId }) return reject(Reject.UNKNOWN_ID, "Unknown check.")
+                val next = if (intent.checkId in s.selectedChecks) s.selectedChecks - intent.checkId else s.selectedChecks + intent.checkId
+                ok(s.copy(selectedChecks = next))
+            }
+
+            Intent.RunVerification -> {
+                if (s.phase != Phase.REPAIRED) return reject(Reject.WRONG_PHASE, "Nothing to verify yet.")
+                val chosen = case.checks.filter { it.id in s.selectedChecks }
+                if (chosen.isEmpty()) return reject(Reject.VERIFICATION_INCOMPLETE, "Choose at least one check first. Nothing has been run.")
+                // The sample window runs once. Later attempts re-read it and never advance time.
+                val base = if (s.sampleMinutes == 0) s.copy(sampleMinutes = case.sim.sampleMinutes) else s
+                // Actual measurements of the checks run, kept even when the attempt is insufficient or fails.
+                val readings = chosen.map { Sim.reading(case, it) }
+                fun measured(passed: Boolean) = Verification(readings, passed, chosen.map { it.id }, base.sampleMinutes)
+                val windowed = base.copy(verification = measured(false))
+                val missing = case.checks.filter { it.role == CheckRole.REQUIRED && it.id !in s.selectedChecks }
+                if (missing.isNotEmpty()) {
+                    val k = key(chosen.map { it.id })
+                    val attempts = if (k in s.incompleteAttempts) s.incompleteAttempts else s.incompleteAttempts + k
+                    val weak = chosen.filter { it.role == CheckRole.WEAK && it.why.isNotBlank() }.joinToString(" ") { it.why }
+                    val msg = "Not enough proof to finish. Still needed: ${missing.joinToString { it.label }}. " +
+                        (if (weak.isNotBlank()) "$weak " else "") +
+                        "The ${case.sim.sampleMinutes}-minute virtual window has already run once; adding checks re-reads it and does not advance time."
+                    return Step(windowed.copy(incompleteAttempts = attempts, feedback = msg), Outcome.Rejected(Reject.VERIFICATION_INCOMPLETE))
+                }
+                val failed = chosen.indices.filter { chosen[it].role == CheckRole.REQUIRED && !readings[it].ok }
+                if (failed.isNotEmpty()) return Step(
+                    windowed.copy(feedback = "Verification failed: " + failed.joinToString { readings[it].label } + " did not improve. Check the system state."),
+                    Outcome.Rejected(Reject.VERIFICATION_FAILED),
+                )
+                val done = windowed.copy(phase = Phase.DEBRIEF, verification = measured(true), feedback = "Verification complete.")
+                ok(done.copy(bestScore = maxOf(s.bestScore, score(case, done))))
+            }
+
+            Intent.Replay ->
+                if (s.phase != Phase.DEBRIEF) reject(Reject.WRONG_PHASE, "Finish the case first.")
+                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, feedback = "Replaying the case."))
+
+            Intent.ReturnHome ->
+                if (s.phase != Phase.DEBRIEF) reject(Reject.WRONG_PHASE, "Finish the case first.")
+                else ok(MissionState(Phase.BRIEFING, bestScore = s.bestScore))
+        }
+    }
+}

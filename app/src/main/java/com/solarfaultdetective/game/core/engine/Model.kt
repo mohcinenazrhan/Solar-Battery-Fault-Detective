@@ -1,0 +1,154 @@
+package com.solarfaultdetective.game.core.engine
+
+import kotlinx.serialization.Serializable
+
+/** Telemetry as the player sees it. Always derived from [SimView]; never authored. */
+@Serializable
+data class Telemetry(
+    val pvVoltageV: Int,
+    val pvPowerW: Int,
+    val loadW: Int,
+    val socPercent: Double,
+    val inverterStatus: String,
+    val gridConnected: Boolean,
+    val bmsAllowsCharging: Boolean,
+    val batteryChargeW: Int = 0,
+)
+
+/** The single injected fault of a callout. Resolved only by the matching symbolic repair. */
+@Serializable
+enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD }
+
+/** Authored simulation inputs. Every displayed number is computed from these plus [MissionState]. */
+@Serializable
+data class SimParams(
+    val pvVoltageV: Int,
+    val pvPowerW: Int,
+    val loadW: Int,
+    val socPercent: Double,
+    val batteryCapacityWh: Int,
+    val sampleMinutes: Int,
+    val fault: FaultKind,
+    val gridConnected: Boolean = true,
+)
+
+@Serializable data class Hotspot(val id: String, val label: String, val x: Float, val y: Float)
+@Serializable data class ToolDef(val id: String, val label: String, val drawable: String)
+@Serializable data class ClueDef(val id: String, val label: String, val required: Boolean)
+
+/** [text] may contain simulation tokens such as {pvKw} or {chargeW}; see [SimView.fill]. */
+@Serializable
+data class Observation(
+    val id: String, val hotspot: String, val tool: String,
+    val title: String, val text: String, val clue: String? = null,
+)
+
+@Serializable
+data class Hypothesis(val id: String, val label: String, val correct: Boolean, val feedback: String)
+
+/** A symbolic repair option. It resolves the simulation only when [fixes] equals the case's fault. */
+@Serializable
+data class RepairOption(
+    val id: String, val label: String, val detail: String,
+    val fixes: FaultKind, val appliedText: String, val wrongText: String,
+)
+
+@Serializable
+enum class CheckRole { REQUIRED, SUPPORTING, WEAK }
+
+/** A verification measurement the player may choose. Values are computed from the simulation. */
+@Serializable
+data class CheckDef(val id: String, val label: String, val detail: String, val role: CheckRole, val why: String = "")
+
+@Serializable
+data class CaseDef(
+    val schemaVersion: Int,
+    val id: String,
+    /** Neutral label such as "Callout A". Must not hint at the cause. */
+    val callout: String,
+    val title: String,
+    val briefing: String,
+    val sim: SimParams,
+    /** Clue id that reports battery charge permission; gates the BMS row of the HUD. */
+    val permissionClue: String = "",
+    val requiredClues: List<String>,
+    val clues: List<ClueDef>,
+    val hotspots: List<Hotspot>,
+    val tools: List<ToolDef>,
+    val observations: List<Observation>,
+    val fallbackObservation: String,
+    val hypotheses: List<Hypothesis>,
+    val safeStateText: String,
+    val repairs: List<RepairOption>,
+    val checks: List<CheckDef>,
+    val debrief: String,
+    val disclaimer: String,
+    /** True for the guided callout: the guide starts on. Practice callouts start with it off. */
+    val guidedDefault: Boolean = false,
+) {
+    /** Title without the case-number prefix, e.g. "Battery Not Charging". */
+    val shortTitle: String get() = title.substringAfter("· ", title)
+}
+
+enum class Phase { BRIEFING, INSPECT, DIAGNOSED, SAFE, REPAIRED, DEBRIEF }
+
+/** [role] is a [CheckRole] name, or empty for readings saved by the original single-case build. */
+@Serializable
+data class Reading(val label: String, val before: String, val after: String, val ok: Boolean, val role: String = "")
+
+@Serializable
+data class Verification(
+    val readings: List<Reading>,
+    val passed: Boolean,
+    val checks: List<String> = emptyList(),
+    val minutes: Int = 0,
+)
+
+/**
+ * Everything the player has done in one case. All fields added after snapshot v1 have defaults so
+ * old saves decode unchanged; see SnapshotCodec for the version-aware migration.
+ */
+@Serializable
+data class MissionState(
+    val phase: Phase = Phase.BRIEFING,
+    val observations: List<String> = emptyList(),
+    val duplicateTaps: Int = 0,
+    val wrongGuesses: List<String> = emptyList(),
+    val feedback: String = "",
+    val verification: Verification? = null,
+    val bestScore: Int = 0,
+    /** Repair option ids tried against the wrong fault. */
+    val wrongRepairs: List<String> = emptyList(),
+    /** Verification checks the player has ticked. Persisted so the sheet resumes exactly. */
+    val selectedChecks: List<String> = emptyList(),
+    /** Virtual minutes elapsed in the single sample window. 0 until the window has run. */
+    val sampleMinutes: Int = 0,
+    /** Distinct insufficient check sets already tried (keys), used to dedupe efficiency penalties. */
+    val incompleteAttempts: List<String> = emptyList(),
+    /** Set by migration for v1 saves that already passed the old evidence gate, so score is not reduced. */
+    val evidenceCredit: Boolean = false,
+)
+
+sealed interface Intent {
+    data object Start : Intent
+    data class Inspect(val hotspot: String, val tool: String) : Intent
+    data class SubmitHypothesis(val id: String) : Intent
+    data object EnterSafeState : Intent
+    data class Repair(val optionId: String) : Intent
+    data class ToggleCheck(val checkId: String) : Intent
+    data object RunVerification : Intent
+    data object Replay : Intent
+    data object ReturnHome : Intent
+}
+
+enum class Reject {
+    WRONG_PHASE, EVIDENCE_REQUIRED, SAFETY_GATE, UNKNOWN_ID, VERIFICATION_FAILED,
+    REPAIR_MISMATCH, VERIFICATION_INCOMPLETE,
+}
+
+sealed interface Outcome {
+    data object Accepted : Outcome
+    data class Rejected(val reason: Reject) : Outcome
+}
+
+data class Step(val state: MissionState, val outcome: Outcome)

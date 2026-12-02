@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Solar &amp; Battery Fault Detective</string>
+    <string name="launch_title_full">Solar &amp; Battery Fault Detective</string>
+    <string name="launch_emblem_description">Solar and Battery Fault Detective emblem</string>
+    <style name="Theme.SolarFaultDetective" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/launch_navy</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

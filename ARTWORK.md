@@ -1,0 +1,82 @@
+# Android prototype artwork
+
+Created with the built-in ChatGPT Images generator. The production files are in `app/src/main/res/drawable-nodpi/`.
+
+| Resource | Contents |
+| --- | --- |
+| `house_day.webp` | Sunny residential exterior, PV array, inverter, battery and grid pole |
+| `tool_multimeter.webp`, `tool_thermal.webp`, `tool_clamp.webp`, `tool_diagram.webp`, `tool_log.webp` | Tool sprites sliced from the generated transparent sheet |
+| `launcher_art.webp` | Launcher and app emblem |
+
+Normalized coordinates in the cropped scene image are PV (0.25, 0.19), inverter (0.64, 0.68), battery (0.64, 0.87) and grid (0.94, 0.24). Use the same image-to-view transform for the image and hotspots.
+
+## Generation prompts
+
+### House
+
+Use case: stylized-concept. Produce the clean portrait scene background for a native mobile solar-and-battery fault detective game. Wide view of a warm white modern two story suburban home, blue photovoltaic array prominent on its charcoal angled roof in upper left, a compact rectangular white wall-mounted inverter visibly centered around 55% width and 49% height, taller white floor-standing home battery below it at 57% width 75% height inside the open garage, distant power pole at right edge. Beautiful polished game environment art, realistic 3D rendered architectural green landscaping, sunny cyan sky, warm daylight. Compose to be readable even as a small landscape crop of the central area, keep all equipment visible. Device surfaces simple. Render only the scene artwork, no UI no words no overlays no labels no diagrams no arrows no status lights or warning icons. Portrait 4:5 or 3:4.
+
+### Tool sheet
+
+Use case: stylized-concept. Create a game inventory sprite sheet of exactly five isolated premium realistic 3D instrument icons, placed left to right in five equally wide columns in one horizontal row on a genuine transparent alpha background: yellow digital multimeter, compact handheld thermal camera with colorful thermal display, red-jaw clamp meter, small tilted tablet showing abstract blue wiring diagram, compact black event-log terminal with abstract cyan lines. Each centered uniformly in its own fifth with equal padding. Matching scale and perspective, punchy shapes that read at 40 dp. Wide landscape 3:1 composition. Keep silhouettes and any shadows entirely inside their allotted fifth. No labels, text, badges, backgrounds, shelves, UI frames, or overlapping silhouettes.
+
+### Launcher
+
+Use case: logo-brand. Android launcher artwork, centered square app icon for Solar & Battery Fault Detective. Bold simple premium game emblem: a golden sun partially behind a deep blue photovoltaic panel, with a cyan magnifying glass in front of one corner. Rich plain deep navy background fills the entire square, with very subtle cyan glow around the emblem. Crisp readable silhouette at 48 pixels, keep all important objects within center 64 percent to survive adaptive masking. Original icon art only, no words, text, borders, device frames, or extra symbols.
+
+## Mission cutaway redesign
+
+`app/src/main/res/drawable-nodpi/house_cutaway.webp` is the new illustrated mission environment, generated with the built-in ChatGPT Images tool and cropped to 1448 × 970. The case JSON holds the normalized hotspots. The older scene and all five original tool sprites are retained.
+
+### Generation prompt
+
+Use case: stylized-concept. A single environment asset for a polished native mobile educational energy-detective video game. Landscape 4:3 or 3:2. Art only. Three-quarter front perspective, a modern white-and-slate two-story solar home shown as a game-ready architectural dollhouse cutaway with an open garage on the right and a warm readable living room on the left, with a crisp roof carrying a large brilliant blue photovoltaic array in the upper-left half. Inside the open right garage show a visibly distinct small light gray wall-mounted rectangular inverter centered roughly at (64% width, 58% height), taller white battery cabinet below it at approx (64%, 80%); grid power pole at (91%, 30%). Keep room between the inverter and battery so each can be selected. Roof panels at (30%, 30%). The digital artwork should feel crafted, rich detail in materials yet with clean silhouettes, a high-end stylized 3D rendering with warm amber interior lights and crisp cool blue daylight with saturated green landscaping. Keep the front, roof, both devices, and grid pole within the image with small outer margins, composed for small phone viewing. Original new house design. No UI, lettering, status symbols, people, numbers, badges, overlays, luminous arrows or schematic lines. Clearly separated focal objects, no unnecessary clutter.
+
+## Callout and field-tool artwork
+
+Original art created with the built-in ChatGPT Images tool. The transparent sheet was sliced into four Android WebP assets in `app/src/main/res/drawable-nodpi/`.
+
+- `ui_callout_guided.webp` — field-training clipboard.
+- `ui_callout_practice.webp` — magnifier and solar panel.
+- `ui_toolbox.webp` — technician’s tool case.
+- `ui_notebook.webp` — field notebook.
+
+### Generation prompt
+
+Use case: stylized-concept. One production-ready transparent inventory sprite sheet for a professional solar service training mobile app. Create four isolated original icons in a single perfectly spaced horizontal row, each centered in its own equal-width quarter, no overlaps and 12% safety padding. Left to right: (1) an amber-edged silver field-training clipboard with a dark blue solar-grid diagram and a yellow check, (2) an inspection magnifying glass with dark navy and brushed metallic handle magnifying a tiny angled cobalt solar panel, (3) a sturdy charcoal technician toolbox with warm gold corner bumpers and one recessed blue handle, (4) a rugged ink-blue field notebook with visible white page edges and a simple small golden lightning tab. Premium realistic 3D hard-surface product rendering, clean strong silhouettes visible at 32–48 dp, three-quarter angle, dark navy, brushed steel and restrained warm golden sun accents. Even neutral studio key light. No label text, letters, numerals, frames, tiles, borders, background, people, stickers, large outer shadows or ground plane. Genuine transparent alpha. Wide 4:1 if possible, all icons the same optical size. Each object entirely contained in its allotted quarter.
+
+## Field-equipment launcher and Home logo
+
+The built-in ChatGPT Images tool created the previous square field-equipment emblem. `app/src/main/res/drawable-nodpi/launcher_field.webp` (512 × 512) is retained as a fallback.
+
+### Generation prompt
+
+Use case: logo-brand. Generate a new original square Android launcher logo for Solar & Battery Fault Detective, a professional solar-service diagnosis training app. Match premium realistic hard-surface illustrated field equipment: graphite, ink-blue leather, brushed steel, and deep amber molded protective bumpers. Emblem: a chunky angled deep cobalt photovoltaic panel, partially covered by a large brushed steel inspection magnifier with navy handle and restrained amber collar. A simple matte amber sun disc with three bold short rays behind the panel. Crisp bold compact silhouettes readable as a 40px app icon, realistic material shading and highlights with sober industrial tool branding. Put emblem within central 67% of the square to survive circle masks. Full-bleed charcoal navy subtly textured background, quiet contrast near edges, no border. Do not include text, letters, numerals, neon, cyan, green, exaggerated cartoon gloss, or extra objects. Square composition.
+
+## Home best-score medallion
+
+The built-in ChatGPT Images tool created the original gold-and-steel medallion. Production resource: `app/src/main/res/drawable-nodpi/ui_best_score.webp` (192 × 192, transparent).
+
+### Generation prompt
+
+Use case: logo-brand. Create one original transparent cutout icon for the Best score indicator in a professional solar service training app. A compact rugged hexagonal achievement medallion, dark graphite navy center plate, broad embossed golden star as the single focal mark, warm brushed equipment-gold bevel and a slim brushed-steel edge. Straight on with a hint of depth, realistic materials matching photographed or realistic 3D handheld inspection gear, clearly readable at 24dp on navy, disciplined silhouette and no fine clutter. Centered square with quiet padding. No text, digits, XP, ribbons, background tile, neon, sparkles, separate pieces or decorative rays. Genuine alpha around the object.
+
+## Solar launcher and splash emblem
+
+The built-in ChatGPT Images tool generated `launch_emblem.webp` for the branded splash and Home. The same artwork is padded for the adaptive icon in `launch_icon_foreground.webp` and flattened onto navy for the launcher fallback.
+
+### Generation prompt
+
+Create an original, text-free square emblem for Solar & Battery Fault Detective, using the PLC Fault Detective launcher as a palette and industrial-rendering reference. A vivid solar-gold hard hat sits on a graphite home battery with three status lamps. An angled cobalt photovoltaic panel with a silver frame sits in front, beside a brushed steel inspection magnifier with navy glass and a gold lightning bolt. Use a compact silhouette, decisive contrast, warm yellow-gold and controlled blue reflections. Keep every object within a square genuinely transparent canvas. Omit lettering, borders and background.
+
+## Splash wordmark
+
+The built-in ChatGPT Images tool generated the transparent lettering in `app/src/main/res/drawable-nodpi/launch_wordmark.webp`. The splash pairs it with the separate solar emblem and exposes the full app name to accessibility services.
+
+### Generation prompt
+
+Create an original deluxe game-title WORDMARK ASSET ONLY for Solar & Battery Fault Detective. Use the supplied reference only for the professional industrial mystery game tone and the yellow-gold / silvery-white branding. Draw exactly these three centered lines of lettering (case and spelling are important): top line 'SOLAR & BATTERY', middle line 'FAULT', bottom line 'DETECTIVE'. No other text anywhere. Design distinctive custom display lettering rather than generic typed text: carefully spaced compact heavy engineered letterforms, upright with subtly clipped machined corners, recognizable and very clear letter shapes, strong silhouettes, clean counters, and restrained dimensional precision inspired by stamped industrial equipment nameplates. Middle FAULT is warm brushed solar gold with a restrained pale-gold key edge and shallow dark navy bevel. Bottom DETECTIVE is cool ivory-steel with a slim blue-steel lower bevel and very bright faces. Balance these main lines to make one close-knit visual block, with FAULT a little taller and DETECTIVE longer and slightly shallower, tight interline spacing but no overlaps. Top SOLAR & BATTERY is small but clear, steel-white with a warm hint, widely tracked, with a tiny thin warm-gold tapered rule on either side as part of the lettering lockup. Visually weighted for a 320 px wide mobile splash wordmark under an existing illustrated gold hard hat and solar panel mark. High-end graphic identity, clearly readable when reduced, no rough grunge, no bright cyan, no lens flares, no shadows floating beyond the text. No plaque, rectangle, colored band, boxed word, badge, background, icons, hard hat, equipment, or illustration. True transparent RGBA background. Wide horizontal wordmark composition, tightly framed but keep clear margins. Typography is the only subject.
+
+## Home dashboard artwork
+
+Home reuses the solar emblem, house cutaway, and five mission tools. The casebook, chapter crests, case thumbnails and Home utility artwork come from the project’s `future-assets` pack. Their source images and prompts are recorded in that pack’s `asset-manifest.json` and `generation-prompts.txt`. Bundled copies are named `home_*.webp` in `app/src/main/res/drawable-nodpi/`.

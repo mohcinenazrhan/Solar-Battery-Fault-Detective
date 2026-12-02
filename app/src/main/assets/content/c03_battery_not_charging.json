@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 2,
+  "id": "C03",
+  "callout": "Callout A",
+  "guidedDefault": true,
+  "title": "C03 · Battery Not Charging",
+  "briefing": "A homeowner reports the home battery sits at {soc} and never charges, even in bright sun. The inverter shows a warning. Inspect the virtual house, gather independent evidence, then form a diagnosis. Everything here is a simulation.",
+  "sim": {
+    "pvVoltageV": 380, "pvPowerW": 2500, "loadW": 800, "socPercent": 12.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "PATH_OPEN", "gridConnected": true
+  },
+  "permissionClue": "BATT_OK_TO_CHARGE",
+  "requiredClues": ["PV_AVAILABLE", "BATT_OK_TO_CHARGE", "VIRTUAL_BATT_PATH_OPEN"],
+  "clues": [
+    {"id": "PV_AVAILABLE", "label": "PV surplus is available", "required": true},
+    {"id": "BATT_OK_TO_CHARGE", "label": "Battery controller permits charging", "required": true},
+    {"id": "VIRTUAL_BATT_PATH_OPEN", "label": "Controller log: VIRTUAL_BATT_PATH_OPEN", "required": true}
+  ],
+  "hotspots": [
+    {"id": "pv", "label": "PV array", "x": 0.3, "y": 0.23},
+    {"id": "inverter", "label": "Inverter", "x": 0.72, "y": 0.595},
+    {"id": "battery", "label": "Battery", "x": 0.72, "y": 0.805},
+    {"id": "grid", "label": "Grid", "x": 0.94, "y": 0.218}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "observations": [
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Virtual PV string shows {pvV} V and {pvKw} kW available. The sun is doing its job.", "clue": "PV_AVAILABLE"},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "Healthy virtual PV current, about {pvA} A. Power is available.", "clue": "PV_AVAILABLE"},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels look evenly warm. No hot spots."},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "PV feeds the inverter, which splits power between house load, grid and battery."},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter event log", "text": "Latest event: {event}. Battery branch path: {path}. Surplus power cannot reach the battery.", "clue": "VIRTUAL_BATT_PATH_OPEN"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery link event", "text": "Repeated event: {event}. Charge path state: {path}.", "clue": "VIRTUAL_BATT_PATH_OPEN"},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. No overheating."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House load is {loadW} W. Roughly {surplusKw} kW of surplus is not being used by the battery.", "clue": "PV_AVAILABLE"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Status: {inverter}."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "Battery branch status: path {path}. The inverter splits power between load, grid and this branch."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. The battery controller {bms} charging.", "clue": "BATT_OK_TO_CHARGE"},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Cool and normal. Not working, not hot."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Virtual charge flow is {chargeW} W despite {surplusW} W of surplus."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "Controller signal on the diagram: charging {bms}.", "clue": "BATT_OK_TO_CHARGE"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "Grid is {grid} and normal."},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Export is about {exportW} W.{exportNote}"},
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
+    {"id": "grid_thermal", "hotspot": "grid", "tool": "thermal", "title": "Grid heat", "text": "Nothing unusual."},
+    {"id": "grid_diagram", "hotspot": "grid", "tool": "diagram", "title": "Grid in the diagram", "text": "Grid connects through the inverter. Normal."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "LOW_SUN", "label": "Low sun", "correct": false, "feedback": "Not low sun. PV shows {pvKw} kW available, well above the {loadW} W load. Look at where the surplus goes."},
+    {"id": "FULL_BATTERY", "label": "Battery is full", "correct": false, "feedback": "Not full. State of charge is only {soc}. A full battery would stop charging, but this one is nearly empty."},
+    {"id": "CONTROLLER_INHIBIT", "label": "Controller / BMS charge hold", "correct": false, "feedback": "Not a controller hold. The battery controller {bms} charging, and the log points at an open path, not a held command."},
+    {"id": "BATT_PATH_INTERRUPTED", "label": "Interrupted battery path", "correct": true, "feedback": "Diagnosis confirmed: the virtual battery charge path is {path}. PV surplus is available, the controller permits charging, and the log reports VIRTUAL_BATT_PATH_OPEN."}
+  ],
+  "safeStateText": "Virtual safe state set: the simulated system is marked de-energized and locked out in the model, so charge and export read 0 W. This is a symbolic step only.",
+  "repairs": [
+    {"id": "REPLACE_PATH", "label": "Replace virtual battery path", "detail": "Symbolic: restore the simulated link between inverter and battery.", "fixes": "PATH_OPEN",
+     "appliedText": "Abstract repair applied: the virtual battery path was replaced in the simulation. The system stays locked out until you verify. No real procedure is shown or implied.",
+     "wrongText": "That did not clear the fault: the path reads {path} and the controller {bms} charging, so the problem is elsewhere. Re-check your evidence."},
+    {"id": "CLEAR_HOLD", "label": "Clear virtual charge hold", "detail": "Symbolic: reset the simulated controller's charge permission.", "fixes": "CONTROLLER_HOLD",
+     "appliedText": "Abstract repair applied: the simulated controller's charge hold was cleared. The system stays locked out until you verify. No real procedure is shown or implied.",
+     "wrongText": "That did not clear the fault: the controller {bms} charging and the path reads {path}, so a hold is not what is stopping the charge. Re-check your evidence."}
+  ],
+  "checks": [
+    {"id": "CHARGE_POWER", "label": "Charge power", "detail": "Is power actually flowing into the battery?", "role": "REQUIRED"},
+    {"id": "SOC_TREND", "label": "State-of-charge trend", "detail": "Is the battery level rising over the sample window?", "role": "REQUIRED"},
+    {"id": "CONTROLLER_STATUS", "label": "Controller status", "detail": "Supporting: do the path and permission now read healthy?", "role": "SUPPORTING"},
+    {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
+     "why": "PV output was the same before and after, so it cannot show the battery is charging."}
+  ],
+  "debrief": "PV was available and the battery controller permitted charging, so the fault sat in the path between inverter and battery. The VIRTUAL_BATT_PATH_OPEN event and the zero charge flow confirmed it. After the virtual path replacement and the return to virtual operation, the surplus charged the battery and the state of charge rose.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+}

@@ -1,0 +1,402 @@
+package com.solarfaultdetective.game.feature.home
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.solarfaultdetective.game.core.engine.CaseDef
+import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.core.engine.Phase
+import com.solarfaultdetective.game.core.engine.ToolDef
+import com.solarfaultdetective.game.designsystem.Emblem
+import com.solarfaultdetective.game.designsystem.HomePalette
+import com.solarfaultdetective.game.designsystem.IconKind
+import com.solarfaultdetective.game.designsystem.Palette
+import com.solarfaultdetective.game.designsystem.Radius
+import com.solarfaultdetective.game.designsystem.SegmentBar
+import com.solarfaultdetective.game.designsystem.SolarIcon
+import com.solarfaultdetective.game.designsystem.drawableId
+import com.solarfaultdetective.game.designsystem.panel
+import com.solarfaultdetective.game.designsystem.sceneDrawableId
+import java.util.Locale
+
+private val CardShape = RoundedCornerShape(Radius.Large)
+
+// Selected callout only: warm graphite fill, gold keyline, pale-gold title.
+private val SelectedFill = HomePalette.PanelBlue
+private val SelectedBody = Color(0xFFC9D6E4)
+
+/** Bundled artwork by resource name. Reserves its space and draws nothing if the file is absent. */
+@Composable
+internal fun ArtImage(name: String, modifier: Modifier, scale: ContentScale = ContentScale.Fit, alignment: Alignment = Alignment.Center) {
+    val id = drawableId(name)
+    if (id != 0) Image(painterResource(id), null, modifier, contentScale = scale, alignment = alignment)
+    else Spacer(modifier)
+}
+
+@Composable
+internal fun BrandHeader() {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(Radius.Medium)).border(1.dp, HomePalette.Line, RoundedCornerShape(Radius.Medium))
+                .clearAndSetSemantics { },
+        ) { Emblem(44) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+            Text("SOLAR & BATTERY", color = Color(0xFFB9A57A), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp)
+            Text("Fault Detective", color = Color.White, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Real progress only: solved callouts out of the playable callouts, and the best score earned (a dash until one exists). */
+@Composable
+internal fun FieldRecordCard(cases: List<CaseDef>, states: Map<String, MissionState>) {
+    val solved = cases.count { isSolved(states.getValue(it.id)) }
+    val total = cases.size
+    val best = cases.maxOfOrNull { states.getValue(it.id).bestScore } ?: 0
+    val summary = "$solved of $total callouts solved"
+    Row(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(horizontal = 12.dp, vertical = 10.dp)
+            .clearAndSetSemantics {
+                contentDescription = "Field record. $summary. " + if (best > 0) "Best score $best out of 100." else "No best score yet."
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ArtImage("home_field_record", Modifier.size(40.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Field record", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(summary, color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+            Spacer(Modifier.height(2.dp))
+            SegmentBar(solved, total, color = HomePalette.BrassLight)
+        }
+        Spacer(Modifier.width(14.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ArtImage("ui_best_score", Modifier.size(28.dp))
+            Column {
+                Text("Best score", color = HomePalette.Highlight, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
+                if (best > 0) {
+                    Row {
+                        Text(
+                            "$best", color = HomePalette.Cream, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.alignByBaseline(),
+                        )
+                        Text(" / 100", color = HomePalette.Highlight, fontSize = 12.sp, lineHeight = 20.sp, maxLines = 1, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.alignByBaseline())
+                    }
+                } else {
+                    Text("No score yet", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                }
+            }
+        }
+    }
+}
+
+/** Read-only chip with a translucent backing for contrast over artwork. */
+@Composable
+internal fun HomeChip(text: String, textColor: Color = HomePalette.Highlight) {
+    val shape = RoundedCornerShape(Radius.Small)
+    Text(
+        text.uppercase(Locale.US), color = textColor, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp, maxLines = 1,
+        modifier = Modifier.background(Palette.NavyDeep.copy(alpha = 0.80f), shape).padding(horizontal = 8.dp, vertical = 3.dp),
+    )
+}
+
+/** The next job: house art on top with the title laid over a dark gradient, ink body with the symptom and the primary action. */
+@Composable
+internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier, onStart: () -> Unit) {
+    val art = sceneDrawableId()
+    val action = heroAction(case, state)
+    val showSolvedStatus = state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))
+    Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
+        Box(Modifier.fillMaxWidth()) {
+            if (art != 0) Image(painterResource(art), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            else Box(Modifier.matchParentSize().background(HomePalette.Selected))
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.30f to Color.Transparent,
+                        0.50f to Color.Transparent, 1f to HomePalette.Scrim.copy(alpha = 0.94f),
+                    ),
+                ),
+            )
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 124.dp).padding(16.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                    HomeChip(if (case.guidedDefault) "Guided" else "Practice")
+                    Spacer(Modifier.width(8.dp))
+                    HomeChip(
+                        statusLabel(state),
+                        textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
+                    )
+                }
+                Column {
+                    Text(
+                        "CASE %02d · %s".format(Locale.US, caseNumber(case.id) ?: 0, case.callout.uppercase(Locale.US)),
+                        color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+                    )
+                    Text(
+                        case.shortTitle, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+            }
+        }
+        val fontScale = LocalDensity.current.fontScale
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
+            val stack = maxWidth < 300.dp || fontScale >= 1.3f
+            val info: @Composable (Modifier) -> Unit = { m ->
+                Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold) }
+                    Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+            if (stack) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    info(Modifier.fillMaxWidth())
+                    DispatchButton(action, state, Modifier.align(Alignment.End), onStart)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    info(Modifier.weight(1f))
+                    DispatchButton(action, state, Modifier, onStart)
+                }
+            }
+        }
+    }
+}
+
+/** Compact trailing action with a full phase-specific accessibility label. */
+@Composable
+private fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, onClick: () -> Unit) {
+    val short = when (state.phase) {
+        Phase.BRIEFING -> "Start callout"
+        Phase.DEBRIEF -> "Results"
+        else -> "Resume"
+    }
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier.heightIn(min = 48.dp).clip(shape)
+            .background(Brush.horizontalGradient(listOf(HomePalette.EnamelDeep, HomePalette.EnamelHigh)), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(HomePalette.PanelEdge.copy(alpha = 0.9f), HomePalette.EnamelDeep)), shape)
+            .clickable(role = Role.Button, onClickLabel = action.label, onClick = onClick)
+            .semantics { contentDescription = action.label + (action.subtitle?.let { ". $it" } ?: "") }
+            .padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.clearAndSetSemantics { }) {
+            Text(short, color = HomePalette.Cream, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 14.dp)
+        }
+    }
+}
+
+/** Callout A / B as two equal cards (stacked on narrow screens or large text). Each keeps its own saved progress. */
+@Composable
+internal fun CalloutPicker(cases: List<CaseDef>, states: Map<String, MissionState>, activeId: String, onSelect: (String) -> Unit) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stack = maxWidth < 330.dp || fontScale >= 1.3f
+        val group = Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "Choose callout" }
+        if (stack) {
+            Column(group, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                cases.forEach { c -> CalloutCard(c, states.getValue(c.id), c.id == activeId, Modifier.fillMaxWidth()) { onSelect(c.id) } }
+            }
+        } else {
+            Row(group.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Equal-height cards side by side.
+                cases.forEach { c -> CalloutCard(c, states.getValue(c.id), c.id == activeId, Modifier.weight(1f).fillMaxHeight()) { onSelect(c.id) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalloutCard(case: CaseDef, state: MissionState, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val mode = if (case.guidedDefault) "Guided" else "Practice"
+    val status = if (state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))) "Solved" else statusLabel(state)
+    val shape = RoundedCornerShape(Radius.Medium)
+    Row(
+        modifier.heightIn(min = 54.dp).clip(shape)
+            .background(if (on) SelectedFill else HomePalette.Card, shape)
+            .border(if (on) 1.5.dp else 1.dp, if (on) HomePalette.BrassLight else HomePalette.Line, shape)
+            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ArtImage(if (case.guidedDefault) "ui_callout_guided" else "ui_callout_practice", Modifier.size(28.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(case.callout, color = if (on) HomePalette.Cream else Palette.Text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (on) {
+                    Box(
+                        Modifier.size(16.dp).background(HomePalette.EnamelDeep, CircleShape).border(1.dp, HomePalette.BrassLight, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SolarIcon(IconKind.Check, HomePalette.BrassLight, 10.dp)
+                    }
+                }
+            }
+            Text("$mode · $status", color = if (on) SelectedBody else HomePalette.Body, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2)
+        }
+    }
+}
+
+/** Illustrated neighbourhood card that opens the read-only casebook roadmap. */
+@Composable
+internal fun CasebookCard(chapters: List<RoadmapChapter>, onClick: () -> Unit) {
+    val total = chapters.sumOf { it.cases.size }
+    val live = chapters.sumOf { it.playableCount() }
+    Box(
+        Modifier.fillMaxWidth().clip(CardShape).border(1.dp, HomePalette.Line, CardShape)
+            .clickable(role = Role.Button, onClickLabel = "Open casebook", onClick = onClick),
+    ) {
+        ArtImage("home_casebook", Modifier.matchParentSize(), ContentScale.Crop, BiasAlignment(0f, 0.78f))
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.horizontalGradient(
+                    0f to Color.Transparent, 0.32f to HomePalette.Scrim.copy(alpha = 0.30f),
+                    0.62f to HomePalette.Scrim.copy(alpha = 0.90f), 1f to HomePalette.Scrim.copy(alpha = 0.96f),
+                ),
+            ),
+        )
+        Column(
+            Modifier.fillMaxWidth(0.64f).align(Alignment.CenterEnd).heightIn(min = 108.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ArtImage("home_missions", Modifier.size(32.dp))
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text("Casebook", color = Palette.Text, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("$total cases · ${chapters.size} chapters", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$live playable · ${total - live} in development", color = HomePalette.Highlight, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+                SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+            }
+        }
+    }
+}
+
+/** Tactile strip of the five real tool artworks. The whole card opens the tool guide. */
+@Composable
+internal fun ToolsCard(tools: List<ToolDef>, onClick: () -> Unit) {
+    val fontScale = LocalDensity.current.fontScale
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
+            .clickable(role = Role.Button, onClickLabel = "Open field tools guide", onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ArtImage("ui_toolbox", Modifier.size(36.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Field tools", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text("${tools.size} virtual tools. See what each one does.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+            SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Five across at default text size; three per row when labels would otherwise break mid-word.
+            val cols = if (fontScale <= 1.05f && maxWidth >= 300.dp) tools.size.coerceIn(1, 5) else 3
+            val gap = 6.dp
+            val tileWidth = (maxWidth - gap * (cols - 1)) / cols
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tools.chunked(cols).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEach { ToolTile(it, Modifier.weight(1f), tileWidth) }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolTile(tool: ToolDef, modifier: Modifier, width: Dp) {
+    val shape = RoundedCornerShape(Radius.Medium)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(minOf(width, 64.dp)).clip(shape).background(HomePalette.Paper, shape),
+            contentAlignment = Alignment.Center,
+        ) { ArtImage(tool.drawable, Modifier.fillMaxSize().padding(4.dp)) }
+        Box(Modifier.heightIn(min = 30.dp).padding(top = 4.dp), contentAlignment = Alignment.TopCenter) {
+            Text(tool.label, color = HomePalette.Highlight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2)
+        }
+    }
+}
+
+/** Compact illustrated action that opens the short play guide. */
+@Composable
+internal fun HowToPlayRow(stepCount: Int, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).panel(Radius.Large, HomePalette.Line, HomePalette.Card)
+            .clickable(role = Role.Button, onClickLabel = "Open how to play", onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ArtImage("home_hint", Modifier.size(36.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("How to play", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text("$stepCount steps, plus Guided vs Practice", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+    }
+}
