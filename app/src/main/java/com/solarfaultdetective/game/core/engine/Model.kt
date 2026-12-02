@@ -18,6 +18,12 @@ data class Telemetry(
     val feedAgeText: String = "",
     val gatewayLoadW: Int = -1,
     val profileText: String = "",
+    /** Case-specific context inputs; null means the case does not model them. */
+    val batteryTempC: Int? = null,
+    val ambientC: Int? = null,
+    val dischargeW: Int = 0,
+    /** Charge stage label ("Bulk", "Taper", "Held · cold", "Idle") for cases that model it; blank otherwise. */
+    val chargeStage: String = "",
 )
 
 /** The single injected fault of a callout. Resolved only by the matching symbolic repair. */
@@ -63,6 +69,20 @@ data class SimParams(
     /** PROFILE_MISMATCH: the virtual control profile currently loaded versus the commissioned one. */
     val profileLoaded: String = "",
     val profileCommissioned: String = "",
+    /** Virtual battery/ambient temperatures (°C) for the inspected and comparison samples; null = not modelled / unchanged. */
+    val batteryTempC: Int? = null,
+    val afterBatteryTempC: Int? = null,
+    val ambientC: Int? = null,
+    val afterAmbientC: Int? = null,
+    /** Fictional lowest battery temperature at which the model allows charging; null = no temperature protection. */
+    val chargeMinTempC: Int? = null,
+    /** Comparison-sample starting state of charge; negative means unchanged. */
+    val afterSocPercent: Double = -1.0,
+    /** From this SOC upward the model limits charge power to [taperChargeW]; negative disables the taper. */
+    val taperStartPercent: Double = -1.0,
+    val taperChargeW: Int = 0,
+    /** When true the battery supplies any shortfall even in a DAY sample (a heavy house load). */
+    val batteryCoversLoad: Boolean = false,
 )
 
 /** The one case-specific action that closes an observation case's diagnosis (no safe state, no repair). */
@@ -145,6 +165,8 @@ data class CaseDef(
     val outcomeLabel: String = "",
     /** Authored guide steps; empty uses the original C03 plan. */
     val guide: List<GuideStepDef> = emptyList(),
+    /** Context readout keys shown under the telemetry strip (see ContextReadout); empty shows none. */
+    val readout: List<String> = emptyList(),
 ) {
     /** Title without the case-number prefix, e.g. "Battery Not Charging". */
     val shortTitle: String get() = title.substringAfter("· ", title)

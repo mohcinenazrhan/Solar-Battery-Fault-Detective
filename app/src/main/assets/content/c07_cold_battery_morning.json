@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "id": "C07",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C07 · Cold Battery Morning",
+  "briefing": "It is a bright, frosty morning. The array is producing and the house is only using a little, yet the battery is not taking any charge. Inspect the virtual utility bay, gather independent evidence, then decide what is behind it. Everything here is a simulation.",
+  "symptom": "Sunny cold morning, but the battery is not charging.",
+  "question": "Why is the battery not charging on a sunny morning?",
+  "resolution": "CONTEXT",
+  "outcomeLabel": "COLD PROTECTION · NO REPAIR NEEDED",
+  "scene": "scene_utility_bay",
+  "afterScene": "scene_utility_bay",
+  "verifyHint": "Prove it was temperature: run the virtual warm period, then check the permission, the battery temperature and the charge under the same light and load.",
+  "readout": ["BATT_TEMP", "LOAD"],
+  "permissionClue": "PERMISSION_COLD",
+  "sim": {
+    "pvVoltageV": 372, "pvPowerW": 1800, "loadW": 600, "socPercent": 54.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 90, "condition": "DAY", "irradianceWm2": 420,
+    "timeLabel": "07:40", "afterTimeLabel": "09:10",
+    "batteryTempC": 2, "afterBatteryTempC": 11, "ambientC": 0, "afterAmbientC": 6, "chargeMinTempC": 5
+  },
+  "requiredClues": ["BATT_COLD", "AMBIENT_COLD", "PERMISSION_COLD", "PATH_CLOSED"],
+  "clues": [
+    {"id": "BATT_COLD", "label": "Battery is below its allowed charging range", "required": true},
+    {"id": "AMBIENT_COLD", "label": "The outdoor air is cold too", "required": true},
+    {"id": "PERMISSION_COLD", "label": "Charge permission is withheld for temperature", "required": true},
+    {"id": "PATH_CLOSED", "label": "Spare solar is available and the charge path is closed", "required": true}
+  ],
+  "hotspots": [
+    {"id": "inverter", "label": "Inverter", "x": 0.25, "y": 0.45},
+    {"id": "battery", "label": "Battery", "x": 0.47, "y": 0.58},
+    {"id": "gateway", "label": "Gateway", "x": 0.645, "y": 0.48}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "battery", "tool": "thermal", "question": "How warm is the battery?", "cta": "Check battery temperature", "nextLabel": "Next: check battery temperature",
+     "meaning": "The battery reads {battC} °C. This model only allows charging at {tempMin} °C or above, so it is too cold."},
+    {"hotspot": "gateway", "tool": "log", "question": "Is it cold outside as well?", "cta": "Read site record", "nextLabel": "Next: read the site record",
+     "meaning": "The site record shows {ambC} °C outdoors, so the cold battery matches the weather."},
+    {"hotspot": "battery", "tool": "log", "question": "What did the battery record?", "cta": "Read battery log", "nextLabel": "Next: read battery log",
+     "meaning": "The log shows {event}: the battery withheld charge permission because of temperature."},
+    {"hotspot": "inverter", "tool": "clamp", "question": "Is the charge path open?", "cta": "Check charge flow", "nextLabel": "Next: check charge flow",
+     "meaning": "{surplusW} W of spare solar is available and the path is closed, yet the battery takes {chargeW} W."}
+  ],
+  "observations": [
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery temperature", "text": "Casing reads {battC} °C, below this model's {tempMin} °C charging minimum. Evenly cold, no hot spots.", "clue": "BATT_COLD"},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Temperature protection", "text": "In this model the battery only accepts charge at {tempMin} °C or above. Forecast: about {afterBattC} °C by {afterTime}, which is inside the range."},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Latest event: {event} (synthetic code). Charge permission is withheld while the battery is below its allowed range. This is normal protective logic, not a fault.", "clue": "PERMISSION_COLD"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Charge permission: the battery {bms} charging."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charge {chargeW} W. Stage: {stage}."},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Site record", "text": "Outdoor temperature {ambC} °C at {time}. Overnight low was colder. Light {irr} W/m².", "clue": "AMBIENT_COLD"},
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Gateway status", "text": "Online and publishing fresh samples."},
+    {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Cool with the air, as expected."},
+    {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The gateway records outdoor conditions and relays battery events."},
+    {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Data only; nothing to measure here."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W, house load {loadW} W: {surplusW} W spare. Battery charge {chargeW} W, export {exportW} W. The charge path is {path}.", "clue": "PATH_CLOSED"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "No path or inverter fault logged. Mode {inverter}. Charge path {path}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V, {pvA} A."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal warmth."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "PV feeds the inverter, which supplies the house and the battery branch."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "PATH_INTERRUPTED", "label": "Interrupted charge path", "correct": false, "feedback": "Not an interrupted path. The path reads {path} with no path event logged; the battery itself withholds charge with event {event}."},
+    {"id": "CONTROLLER_FAULT", "label": "Battery controller fault", "correct": false, "feedback": "Not a fault. A hold would log CHG_HOLD_ACTIVE. This is {event}, tied to the {battC} °C battery reading, which is normal protective logic."},
+    {"id": "LOW_SUN", "label": "Too little sun", "correct": false, "feedback": "Not low sun. The array makes {pvKw} kW against a {loadW} W house load, so {surplusW} W is spare."},
+    {"id": "COLD_PROTECTION", "label": "Cold-temperature charge protection", "correct": true, "feedback": "Diagnosis confirmed: the battery is {battC} °C and outdoors is {ambC} °C, the log shows {event}, and {surplusW} W of spare solar is waiting. The battery is protecting itself until it warms."}
+  ],
+  "confirm": {
+    "label": "Forecast the virtual warm-up",
+    "detail": "Advance the model through the morning warm period. Nothing is heated or touched.",
+    "resultText": "Recorded: cold protection explains the idle charge. Nothing is broken and no repair is needed. Next, the virtual sample window runs the warm period (forecast {afterBattC} °C by {afterTime}), then checks permission, temperature and charge."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "PERMISSION_STATE", "label": "Charge permission", "detail": "Is charge permission active after the warm period?", "role": "REQUIRED"},
+    {"id": "CHARGE_POWER", "label": "Charge power", "detail": "Does the battery take the spare solar after the warm period?", "role": "REQUIRED"},
+    {"id": "TEMP_RANGE", "label": "Battery temperature", "detail": "Supporting: is the battery now inside its allowed range?", "role": "SUPPORTING"},
+    {"id": "HOUSE_LOAD", "label": "House load", "detail": "Is the house using the same power?", "role": "WEAK",
+     "why": "The house load was the same before and after, so it cannot show the battery warmed up."}
+  ],
+  "debrief": "The battery read {battC} °C and the site {ambC} °C, the log showed {event} and {surplusW} W of spare solar was available with the path closed. Nothing was broken: in this model the battery will not charge below {tempMin} °C. In the virtual sample it warmed to {afterBattC} °C, permission became active and it took {afterChargeW} W under the same light and load.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Temperatures and limits are fictional model values, not real manufacturer data. This game gives no real electrical, wiring or repair instructions."
+}

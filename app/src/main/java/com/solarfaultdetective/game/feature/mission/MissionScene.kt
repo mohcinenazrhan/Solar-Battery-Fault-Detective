@@ -43,6 +43,9 @@ import com.solarfaultdetective.game.designsystem.panel
 import com.solarfaultdetective.game.designsystem.sceneDrawableId
 
 private val SCENE_SHAPE = RoundedCornerShape(14.dp)
+
+/** Art at least this wide relative to its height (the 2:1 utility bay) is shown whole instead of cropped. */
+internal fun isWideScene(aspect: Float) = aspect >= 1.8f
 private val LABEL_WIDTH = 132.dp
 
 /**
@@ -75,21 +78,25 @@ internal fun SceneCard(
         val iw = painter.intrinsicSize.width
         val ih = painter.intrinsicSize.height
         val aspect = if (iw > 0f && ih > 0f) iw / ih else 1.25f
-        val h = maxOf(minOf((w / aspect).coerceIn(258.dp, 328.dp), maxHeight), 200.dp)
+        // Wide utility scenes keep their full width (Fit) so outer markers stay on the equipment; other art crops to fill.
+        val fit = isWideScene(aspect)
+        val h = if (fit) minOf(w / aspect, maxHeight).coerceAtLeast(120.dp)
+        else maxOf(minOf((w / aspect).coerceIn(258.dp, 328.dp), maxHeight), 200.dp)
 
-        // Same transform as ContentScale.Crop + Alignment.Center.
-        val drawnW = maxOf(w.value, h.value * aspect)
+        // One transform for image and markers: ContentScale.Fit or Crop, centred.
+        val drawnW = if (fit) minOf(w.value, h.value * aspect) else maxOf(w.value, h.value * aspect)
         val drawnH = drawnW / aspect
         val offX = (w.value - drawnW) / 2f
         val offY = (h.value - drawnH) / 2f
 
         Box(
             Modifier.fillMaxWidth().height(h).clip(SCENE_SHAPE)
+                .then(if (fit) Modifier.background(Palette.NavyDeep) else Modifier)
                 .border(1.dp, Palette.Line, SCENE_SHAPE),
         ) {
             Image(
-                painter, "Illustrated solar house. Use the numbered markers or the Components list.",
-                Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.Center,
+                painter, "Illustrated solar scene. Use the numbered markers or the Components list.",
+                Modifier.fillMaxSize(), contentScale = if (fit) ContentScale.Fit else ContentScale.Crop, alignment = Alignment.Center,
             )
             // Soft vignette keeps markers legible over bright art.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Palette.NavyDeep.copy(alpha = 0.45f)))))

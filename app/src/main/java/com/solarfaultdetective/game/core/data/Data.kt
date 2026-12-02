@@ -24,6 +24,7 @@ object ScenarioLoader {
         "content/c01_no_sun_no_solar.json", "content/c02_the_shaded_roof.json",
         "content/c03_battery_not_charging.json", "content/c03b_battery_not_charging.json",
         "content/c04_sensor_gone_silent.json", "content/c05_the_inverter_warning.json", "content/c06_grid_not_available.json",
+        "content/c07_cold_battery_morning.json", "content/c08_battery_nearly_full.json", "content/c09_unexpected_house_load.json",
     )
 
     fun loadAll(context: Context): List<CaseDef> = FILES.map { path ->

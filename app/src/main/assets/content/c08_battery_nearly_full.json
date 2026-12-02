@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "id": "C08",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C08 · Battery Nearly Full",
+  "briefing": "On a sunny afternoon the homeowner sees the battery creeping up very slowly and fears something is wrong, even though a lot of solar is being produced. Inspect the virtual utility bay, gather independent evidence, then decide what is going on. Everything here is a simulation.",
+  "symptom": "Sunny afternoon, but the battery charges very slowly near the top.",
+  "question": "Why is the battery charging so slowly when there is plenty of sun?",
+  "resolution": "EXPECTED",
+  "outcomeLabel": "NORMAL TAPER · NO REPAIR NEEDED",
+  "scene": "scene_utility_bay",
+  "afterScene": "scene_utility_bay",
+  "verifyHint": "Prove it is normal: compare with a lower modelled charge level and check that the surplus is accounted for and the charge level stays capped.",
+  "readout": ["LOAD", "SURPLUS"],
+  "permissionClue": "TAPER_STAGE",
+  "sim": {
+    "pvVoltageV": 380, "pvPowerW": 3000, "loadW": 700, "socPercent": 97.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 860,
+    "timeLabel": "13:20", "afterSocPercent": 62.0, "taperStartPercent": 90.0, "taperChargeW": 400
+  },
+  "requiredClues": ["SOC_HIGH", "TAPER_STAGE", "SURPLUS_NO_WARNING"],
+  "clues": [
+    {"id": "SOC_HIGH", "label": "The battery is already nearly full", "required": true},
+    {"id": "TAPER_STAGE", "label": "The charge stage is a normal taper", "required": true},
+    {"id": "SURPLUS_NO_WARNING", "label": "Plenty of surplus and no warning", "required": true}
+  ],
+  "hotspots": [
+    {"id": "inverter", "label": "Inverter", "x": 0.25, "y": 0.45},
+    {"id": "battery", "label": "Battery", "x": 0.47, "y": 0.58},
+    {"id": "meter", "label": "Local meter", "x": 0.80, "y": 0.48}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "battery", "tool": "multimeter", "question": "How full is the battery?", "cta": "Check battery level", "nextLabel": "Next: check battery level",
+     "meaning": "State of charge is {soc}, already in the upper range."},
+    {"hotspot": "battery", "tool": "log", "question": "What charge stage is it in?", "cta": "Read battery log", "nextLabel": "Next: read battery log",
+     "meaning": "The log shows {event}: the stage is {stage}, which limits charge to about {taperW} W near full."},
+    {"hotspot": "inverter", "tool": "clamp", "question": "Is there surplus, and is anything wrong?", "cta": "Check solar flow", "nextLabel": "Next: check solar flow",
+     "meaning": "{surplusW} W of surplus is available and the inverter reads {inverter} with no warning."}
+  ],
+  "observations": [
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}, in the upper range. Charge permission: the battery {bms} charging.", "clue": "SOC_HIGH"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Latest event: {event} (synthetic code). Charge stage: {stage}. Near full, the model limits charge to about {taperW} W. This is normal, not a fault.", "clue": "TAPER_STAGE"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charge {chargeW} W of the {surplusW} W available. Stage: {stage}."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Charge stages", "text": "Model: above {taperStart} the battery tapers its charge to {taperW} W. Reference: at {afterSoc} it would accept {afterChargeW} W of the same {afterSurplusW} W surplus."},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal warmth. Nothing unusual."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W, house load {loadW} W: {surplusW} W spare. Battery {chargeW} W, export {exportW} W. Inverter {inverter}, no warning.", "clue": "SURPLUS_NO_WARNING"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "No warning raised. Mode {inverter}. Spare solar is {surplusW} W under {irr} W/m².", "clue": "SURPLUS_NO_WARNING"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V, {pvA} A."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Warm in sun, inside the normal band."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "PV supplies the house first; the rest goes to the battery up to its stage limit and the remainder is exported."},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "Export {exportW} W. The surplus the battery does not take leaves the house."},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "Grid is {grid} and normal at the meter."},
+    {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "No grid events."},
+    {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal warmth."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The meter sits between the house and the grid and counts what leaves."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "PATH_OPEN", "label": "Interrupted charge path", "correct": false, "feedback": "Not an interrupted path. The battery is taking {chargeW} W, so the path is closed and carrying charge."},
+    {"id": "LOW_PRODUCTION", "label": "Low solar production", "correct": false, "feedback": "Not low production. The array makes {pvKw} kW at {irr} W/m² against a {loadW} W load, leaving {surplusW} W spare."},
+    {"id": "BMS_HOLD", "label": "Battery controller hold", "correct": false, "feedback": "Not a hold. A hold would log CHG_HOLD_ACTIVE and charge 0 W. Here the battery {bms} charging, takes {chargeW} W and logs {event}."},
+    {"id": "NORMAL_TAPER", "label": "Normal charge taper near full", "correct": true, "feedback": "Diagnosis confirmed: at {soc} the battery is in its {stage} stage ({event}), taking {chargeW} W of {surplusW} W available, with no warning."}
+  ],
+  "confirm": {
+    "label": "Compare at a lower modelled charge level",
+    "detail": "Advance to a model reference with the battery at a lower state of charge. Nothing is changed.",
+    "resultText": "Recorded: the slow charge is a normal taper. Nothing is broken and no repair is needed. Next, the virtual sample window compares the battery at {soc} with a reference at {afterSoc}."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "TAPER_COMPARE", "label": "Charge vs available surplus", "detail": "Does the battery take only part of the surplus near full, and all of it at the lower level?", "role": "REQUIRED"},
+    {"id": "ENERGY_BALANCE", "label": "Energy balance", "detail": "Is every watt accounted for between house, battery and export?", "role": "REQUIRED"},
+    {"id": "SOC_CAP", "label": "State of charge over the window", "detail": "Supporting: does the charge level stay capped at 100% and climb slower near the top?", "role": "SUPPORTING"},
+    {"id": "HOUSE_LOAD", "label": "House load", "detail": "Is the house using the same power?", "role": "WEAK",
+     "why": "The house load was the same in both samples, so it cannot show the taper was normal."}
+  ],
+  "debrief": "The battery read {soc}, the log showed {event} with stage {stage}, and the inverter had {surplusW} W of surplus with no warning. Nothing was broken: near full the battery takes only {chargeW} W and the rest ({exportW} W) is exported. At the lower reference of {afterSoc} the same battery accepted {afterChargeW} W, which shows the charge path and controller are healthy.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Charge stages and limits are fictional model values, not real manufacturer data. This game gives no real electrical, wiring or repair instructions."
+}

@@ -35,7 +35,7 @@ class SimView(
     val gatewayLoadW: Int get() = if (feedStale) params.staleLoadW else loadW
     val profileText: String get() = if (profileMismatch) params.profileLoaded else params.profileCommissioned
     val pathClosed: Boolean get() = !(faultActive && params.fault == FaultKind.PATH_OPEN)
-    val bmsPermits: Boolean get() = !(faultActive && params.fault == FaultKind.CONTROLLER_HOLD)
+    val bmsPermits: Boolean get() = !(faultActive && params.fault == FaultKind.CONTROLLER_HOLD) && tempOk
 
     val pvPowerW: Int get() = if (after && params.afterPvPowerW >= 0) params.afterPvPowerW else params.pvPowerW
     val pvVoltageV: Int get() = if (after && params.afterPvVoltageV >= 0) params.afterPvVoltageV else params.pvVoltageV
@@ -43,11 +43,32 @@ class SimView(
     val timeLabel: String get() = if (after && params.afterTimeLabel.isNotBlank()) params.afterTimeLabel else params.timeLabel
     val condition: SimCondition get() = if (after) SimCondition.DAY else params.condition
 
+    val batteryTempC: Int? get() = if (after && params.afterBatteryTempC != null) params.afterBatteryTempC else params.batteryTempC
+    val ambientC: Int? get() = if (after && params.afterAmbientC != null) params.afterAmbientC else params.ambientC
+    /** Fictional temperature protection: charging is permitted only at or above the model's minimum. */
+    val tempOk: Boolean get() {
+        val min = params.chargeMinTempC ?: return true
+        return (batteryTempC ?: Int.MAX_VALUE) >= min
+    }
+    /** State of charge at the start of this sample (the comparison sample may start lower). */
+    val startSocPercent: Double get() = if (after && params.afterSocPercent >= 0) params.afterSocPercent else params.socPercent
+    private val taperCapW: Int get() =
+        if (params.taperStartPercent >= 0 && startSocPercent >= params.taperStartPercent) params.taperChargeW else Int.MAX_VALUE
+    val taperActive: Boolean get() = !lockout && pathClosed && bmsPermits && startSocPercent < 100.0 && surplusW > taperCapW
+
     val surplusW: Int get() = (pvPowerW - loadW).coerceAtLeast(0)
-    /** A battery already at 100% accepts nothing. */
-    val chargeW: Int get() = if (!lockout && pathClosed && bmsPermits && params.socPercent < 100.0) surplusW else 0
-    /** Battery output covering a shortfall. Only observation cases (non-DAY authored condition) model it. */
-    val dischargeW: Int get() = if (params.condition == SimCondition.DAY || lockout) 0 else (loadW - pvPowerW).coerceAtLeast(0)
+    /** A battery already at 100% accepts nothing; a taper limits power near full. */
+    val chargeW: Int get() = if (!lockout && pathClosed && bmsPermits && startSocPercent < 100.0) minOf(surplusW, taperCapW) else 0
+    /** Battery output covering a shortfall. Observation cases (non-DAY condition) and heavy-load cases model it. */
+    val dischargeW: Int get() =
+        if (lockout || (params.condition == SimCondition.DAY && !params.batteryCoversLoad)) 0 else (loadW - pvPowerW).coerceAtLeast(0)
+    val modelsStage: Boolean get() = params.chargeMinTempC != null || params.taperStartPercent >= 0
+    val chargeStage: String get() = when {
+        !tempOk -> "Held · cold"
+        taperActive -> "Taper"
+        chargeW > 0 -> "Bulk"
+        else -> "Idle"
+    }
     /** Positive = charging, negative = battery supplying the house. */
     val netBatteryW: Int get() = chargeW - dischargeW
     /** A disconnected grid exports nothing; a mismatched control profile also holds export back (curtailed). */
@@ -59,6 +80,8 @@ class SimView(
     val eventCode: String get() = when {
         faultActive && params.fault == FaultKind.PATH_OPEN -> "VIRTUAL_BATT_PATH_OPEN"
         faultActive && params.fault == FaultKind.CONTROLLER_HOLD -> "CHG_HOLD_ACTIVE"
+        !tempOk -> "CHG_INHIBIT_COLD"
+        taperActive -> "CHG_TAPER_ACTIVE"
         feedStale -> "GW_SAMPLE_STALE"
         profileMismatch -> "PROFILE_MISMATCH"
         lockout -> "VIRTUAL_SAFE_LOCKOUT"
@@ -79,7 +102,7 @@ class SimView(
         else -> "NORMAL"
     }
     val socPercent: Double
-        get() = (params.socPercent + netBatteryW * (minutes / 60.0) / params.batteryCapacityWh * 100.0).coerceIn(0.0, 100.0)
+        get() = (startSocPercent + netBatteryW * (minutes / 60.0) / params.batteryCapacityWh * 100.0).coerceIn(0.0, 100.0)
 
     fun telemetry() = Telemetry(
         pvVoltageV = pvVoltageV, pvPowerW = pvPowerW, loadW = loadW,
@@ -88,7 +111,12 @@ class SimView(
         feedAgeText = if (params.fault == FaultKind.STALE_FEED) age(feedAgeMin) else "",
         gatewayLoadW = if (params.fault == FaultKind.STALE_FEED) gatewayLoadW else -1,
         profileText = if (params.fault == FaultKind.PROFILE_MISMATCH) profileText else "",
+        batteryTempC = batteryTempC, ambientC = ambientC, dischargeW = dischargeW,
+        chargeStage = if (modelsStage) chargeStage else "",
     )
+
+    /** The comparison sample as a fresh view (start of its window), used by forecast tokens in authored text. */
+    private fun comparison() = SimView(params, faultActive = false, lockout = false, minutes = 0, after = true)
 
     /** Short controller status used by the optional verification check. */
     fun controllerStatus(): String =
@@ -100,7 +128,16 @@ class SimView(
         val amps = if (pvVoltageV > 0) pvPowerW.toDouble() / pvVoltageV else 0.0
         val afterPv = if (params.afterPvPowerW >= 0) params.afterPvPowerW else params.pvPowerW
         val afterLight = if (params.afterIrradianceWm2 >= 0) params.afterIrradianceWm2 else params.irradianceWm2
+        val cmp = comparison()
+        val baseLoad = if (params.afterLoadW >= 0) params.afterLoadW else params.loadW
         val tokens = mapOf(
+            "battC" to "${batteryTempC ?: 0}", "ambC" to "${ambientC ?: 0}", "tempMin" to "${params.chargeMinTempC ?: 0}",
+            "afterBattC" to "${cmp.batteryTempC ?: 0}", "afterAmbC" to "${cmp.ambientC ?: 0}",
+            "stage" to chargeStage, "afterStage" to cmp.chargeStage,
+            "afterSoc" to pct(cmp.startSocPercent), "taperStart" to pct(params.taperStartPercent.coerceAtLeast(0.0)), "taperW" to "${params.taperChargeW}",
+            "afterChargeW" to "${cmp.chargeW}", "afterSurplusW" to "${cmp.surplusW}", "afterExportW" to "${cmp.exportW}",
+            "afterLoadW" to "${cmp.loadW}", "baseLoadW" to "$baseLoad", "branchW" to "${(params.loadW - baseLoad).coerceAtLeast(0)}",
+            "afterDischargeW" to "${cmp.dischargeW}",
             "pvKw" to kw(pvPowerW), "pvW" to "$pvPowerW", "pvV" to "$pvVoltageV",
             "pvA" to "%.1f".format(Locale.US, amps), "loadW" to "$loadW",
             "gwAge" to age(feedAgeMin), "gwLoadW" to "$gatewayLoadW", "profile" to profileText,
@@ -164,6 +201,12 @@ object Sim {
 
     private fun signed(w: Int) = if (w > 0) "+$w W" else "$w W"
 
+    private fun permission(v: SimView) = when {
+        v.bmsPermits -> "Active"
+        !v.tempOk -> "Withheld (battery below allowed range)"
+        else -> "Withheld"
+    }
+
     private fun sample(v: SimView): String {
         val time = if (v.timeLabel.isBlank()) "" else " · ${v.timeLabel}"
         return "${v.pvPowerW} W at ${v.lightWm2} W/m²$time"
@@ -219,6 +262,40 @@ object Sim {
                 kotlin.math.abs(b.gatewayLoadW - b.loadW) > MATCH_W && kotlin.math.abs(a.gatewayLoadW - a.loadW) <= MATCH_W, role,
             )
             LOCAL_STEADY -> Reading("Local meter", "${b.loadW} W", "${a.loadW} W (still live)", a.loadW > 0 && b.loadW > 0, role)
+            PERMISSION_STATE -> Reading(
+                "Charge permission", permission(b), permission(a), !b.bmsPermits && a.bmsPermits, role,
+            )
+            TEMP_RANGE -> {
+                val min = case.sim.chargeMinTempC
+                fun t(v: SimView) = "${v.batteryTempC ?: "n/a"} °C" + if (min == null) "" else if (v.tempOk) " (in range)" else " (below range)"
+                Reading("Battery temperature", t(b), t(a), min != null && !b.tempOk && a.tempOk, role)
+            }
+            TAPER_COMPARE -> Reading(
+                "Charge vs available surplus",
+                "${b.chargeW} W of ${b.surplusW} W at ${SimView.pct(b.startSocPercent)}",
+                "${a.chargeW} W of ${a.surplusW} W at ${SimView.pct(a.startSocPercent)}",
+                b.chargeW > 0 && b.chargeW < b.surplusW && a.chargeW == a.surplusW && a.surplusW > 0, role,
+            )
+            SOC_CAP -> {
+                val bw = SimView(case.sim, faultActive = true, lockout = false, minutes = case.sim.sampleMinutes)
+                val gainB = bw.socPercent - b.startSocPercent
+                val gainA = a.socPercent - a.startSocPercent
+                Reading(
+                    "State of charge over the window",
+                    "${SimView.pct(b.startSocPercent)} → ${SimView.pct(bw.socPercent)} in ${bw.minutes} virtual min",
+                    "${SimView.pct(a.startSocPercent)} → ${SimView.pct(a.socPercent)} in ${a.minutes} virtual min",
+                    bw.socPercent <= 100.0 && a.socPercent <= 100.0 && gainB >= 0 && gainA > gainB, role,
+                )
+            }
+            ENERGY_BALANCE -> {
+                fun balanced(v: SimView) = v.pvPowerW + v.dischargeW == v.loadW + v.chargeW + v.exportW + v.curtailedW
+                fun line(v: SimView) = "solar ${v.pvPowerW} W + battery ${v.dischargeW} W = house ${v.loadW} W + charge ${v.chargeW} W + export ${v.exportW} W"
+                Reading(
+                    "Energy balance", line(b), line(a),
+                    balanced(b) && balanced(a) && (a.loadW != b.loadW || a.chargeW != b.chargeW), role,
+                )
+            }
+            LOAD_DROP -> Reading("House load", "${b.loadW} W", "${a.loadW} W", a.loadW < b.loadW, role)
             else -> Reading(check.label, "n/a", "n/a", false, role)
         }
     }
@@ -232,6 +309,12 @@ object Sim {
     const val FEED_AGE = "FEED_AGE"
     const val FEED_MATCH = "FEED_MATCH"
     const val LOCAL_STEADY = "LOCAL_STEADY"
+    const val PERMISSION_STATE = "PERMISSION_STATE"
+    const val TEMP_RANGE = "TEMP_RANGE"
+    const val TAPER_COMPARE = "TAPER_COMPARE"
+    const val SOC_CAP = "SOC_CAP"
+    const val ENERGY_BALANCE = "ENERGY_BALANCE"
+    const val LOAD_DROP = "LOAD_DROP"
 
     const val CHARGE_POWER = "CHARGE_POWER"
     const val SOC_TREND = "SOC_TREND"

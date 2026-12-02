@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "id": "C09",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C09 · Unexpected House Load",
+  "briefing": "The homeowner says the battery is draining and nothing is charging on a sunny afternoon. Inspect the virtual utility room, compare the solar, the house load and the battery, then decide what is going on. Everything here is a simulation.",
+  "symptom": "Sunny afternoon, but the battery is draining instead of charging.",
+  "question": "Why is the battery draining on a sunny afternoon?",
+  "resolution": "CONTEXT",
+  "outcomeLabel": "HEAVY LOAD · NO REPAIR NEEDED",
+  "scene": "scene_house_load",
+  "afterScene": "scene_house_load",
+  "verifyHint": "Prove it was the load: observe the scheduled load ending, then check the house load and that every watt is accounted for between house, battery and export.",
+  "readout": ["LOAD", "BATTERY"],
+  "permissionClue": "BATT_COVERING",
+  "sim": {
+    "pvVoltageV": 376, "pvPowerW": 2400, "loadW": 3200, "socPercent": 70.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 620,
+    "timeLabel": "14:10", "afterTimeLabel": "15:05", "afterLoadW": 700, "batteryCoversLoad": true
+  },
+  "requiredClues": ["BRANCH_HIGH", "PV_HEALTHY", "BATT_COVERING"],
+  "clues": [
+    {"id": "BRANCH_HIGH", "label": "One branch is drawing a large load", "required": true},
+    {"id": "PV_HEALTHY", "label": "The array is producing normally for the light", "required": true},
+    {"id": "BATT_COVERING", "label": "The battery is covering the shortfall and is permitted", "required": true},
+    {"id": "HOUSE_TOTAL", "label": "House load is above solar output", "required": false},
+    {"id": "SCHEDULE", "label": "The heavy load runs on a schedule", "required": false}
+  ],
+  "hotspots": [
+    {"id": "dryer", "label": "Dryer branch", "x": 0.23, "y": 0.59},
+    {"id": "monitor", "label": "House monitor", "x": 0.54, "y": 0.40},
+    {"id": "battery", "label": "Battery", "x": 0.80, "y": 0.56},
+    {"id": "pv", "label": "PV view", "x": 0.73, "y": 0.145}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "dryer", "tool": "clamp", "question": "What is using so much power?", "cta": "Check the dryer branch", "nextLabel": "Next: check the dryer branch",
+     "meaning": "The dryer branch draws {branchW} W. The rest of the house uses {baseLoadW} W."},
+    {"hotspot": "pv", "tool": "multimeter", "question": "Is the solar array doing its part?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
+     "meaning": "The array shows {pvV} V and {pvKw} kW under {irr} W/m², which is normal for the light."},
+    {"hotspot": "battery", "tool": "clamp", "question": "What is the battery doing?", "cta": "Check battery flow", "nextLabel": "Next: check battery flow",
+     "meaning": "The battery is supplying {dischargeW} W to cover what solar cannot, and it {bms} charging."}
+  ],
+  "observations": [
+    {"id": "dryer_clamp", "hotspot": "dryer", "tool": "clamp", "title": "Dryer branch", "text": "The dryer branch draws {branchW} W, the big step in the house load. The rest of the house uses {baseLoadW} W.", "clue": "BRANCH_HIGH"},
+    {"id": "dryer_log", "hotspot": "dryer", "tool": "log", "title": "Dryer events", "text": "Heating cycle running (synthetic event). Scheduled to finish around {afterTime}."},
+    {"id": "dryer_thermal", "hotspot": "dryer", "tool": "thermal", "title": "Dryer heat", "text": "Warm, as expected while the cycle runs."},
+    {"id": "dryer_multimeter", "hotspot": "dryer", "tool": "multimeter", "title": "Dryer reading", "text": "Branch supplied normally. Nothing abnormal."},
+    {"id": "dryer_diagram", "hotspot": "dryer", "tool": "diagram", "title": "Dryer in the diagram", "text": "The dryer is a separate household branch. It draws from solar first, then the battery."},
+    {"id": "monitor_clamp", "hotspot": "monitor", "tool": "clamp", "title": "House total", "text": "House load {loadW} W against {pvW} W of solar. Battery {dischargeW} W, export {exportW} W.", "clue": "HOUSE_TOTAL"},
+    {"id": "monitor_log", "hotspot": "monitor", "tool": "log", "title": "Load schedule", "text": "Scheduled heavy load active at {time}. Expected to return to ordinary demand ({baseLoadW} W) around {afterTime}.", "clue": "SCHEDULE"},
+    {"id": "monitor_multimeter", "hotspot": "monitor", "tool": "multimeter", "title": "Monitor status", "text": "Online and publishing fresh samples."},
+    {"id": "monitor_diagram", "hotspot": "monitor", "tool": "diagram", "title": "Energy balance", "text": "Solar {pvW} W plus battery {dischargeW} W supplies the {loadW} W house load. Nothing is exported."},
+    {"id": "monitor_thermal", "hotspot": "monitor", "tool": "thermal", "title": "Monitor heat", "text": "Normal warmth."},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V and {pvKw} kW under {irr} W/m²: normal for the light.", "clue": "PV_HEALTHY"},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged. Light {irr} W/m² at {time}.", "clue": "PV_HEALTHY"},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A. All of it goes to the house."},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Evenly warm. No hot spots."},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "PV feeds the house first. Any shortfall is met by the battery."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery supplying {dischargeW} W to the house. The battery {bms} charging.", "clue": "BATT_COVERING"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Event: {event}. No hold and no fault. Charge permission is active; there is simply no spare solar to charge with.", "clue": "BATT_COVERING"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Battery {bms} charging."},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal warmth for a battery under load."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery covers whatever solar cannot supply, and charges only from surplus."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "LOW_PV", "label": "Low solar production", "correct": false, "feedback": "Not low production. The array shows {pvV} V and {pvKw} kW under {irr} W/m², normal for the light. The load is the problem: {loadW} W."},
+    {"id": "BMS_HOLD", "label": "Battery controller hold", "correct": false, "feedback": "Not a hold. The battery {bms} charging, logs {event}, and is supplying {dischargeW} W. There is just no surplus to charge with."},
+    {"id": "BATTERY_FAULT", "label": "Failed battery", "correct": false, "feedback": "Not a failed battery. It is delivering {dischargeW} W to the house exactly as it should."},
+    {"id": "HEAVY_LOAD", "label": "A heavy scheduled household load", "correct": true, "feedback": "Diagnosis confirmed: the dryer branch draws {branchW} W, so the house uses {loadW} W against {pvKw} kW of solar, and the battery covers the {dischargeW} W gap."}
+  ],
+  "confirm": {
+    "label": "Observe the scheduled load ending",
+    "detail": "Advance the simulation to the end of the dryer cycle. Nothing at the house is touched.",
+    "resultText": "Recorded: a heavy scheduled load explains the draining battery. Nothing is broken and no repair is needed. Next, the virtual sample window observes the load returning to {afterLoadW} W, then checks the load and the energy balance."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "LOAD_DROP", "label": "House load", "detail": "Did the house load fall back to ordinary demand?", "role": "REQUIRED"},
+    {"id": "ENERGY_BALANCE", "label": "Energy balance", "detail": "Is every watt accounted for between house, battery and export?", "role": "REQUIRED"},
+    {"id": "CHARGE_BALANCE", "label": "Battery balance", "detail": "Supporting: did the battery go from supplying the house to charging?", "role": "SUPPORTING"},
+    {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
+     "why": "PV output was the same before and after, so it cannot show the load was the cause."}
+  ],
+  "debrief": "The array made {pvKw} kW normally, the dryer branch drew {branchW} W and the house load reached {loadW} W, so the battery supplied {dischargeW} W. Nothing was broken. In the virtual sample the cycle ended: the house load fell to {afterLoadW} W under the same {pvW} W of solar, leaving {afterSurplusW} W of spare power and the battery charged at {afterChargeW} W.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Loads are fictional model values. This game gives no real electrical, wiring or repair instructions."
+}

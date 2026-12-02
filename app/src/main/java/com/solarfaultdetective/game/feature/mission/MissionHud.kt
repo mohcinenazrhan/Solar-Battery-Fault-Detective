@@ -173,6 +173,53 @@ internal fun TelemetryStrip(t: Telemetry, onOpen: () -> Unit) {
     }
 }
 
+/** One readout item: a short label and its value. */
+internal data class ReadoutItem(val label: String, val value: String)
+
+/** Resolves the case's readout keys against current telemetry. Unknown keys and unmodelled values are skipped. */
+internal fun readoutItems(keys: List<String>, t: Telemetry): List<ReadoutItem> = keys.mapNotNull { key ->
+    when (key) {
+        "BATT_TEMP" -> t.batteryTempC?.let { ReadoutItem("Battery temp", "$it °C") }
+        "AMBIENT" -> t.ambientC?.let { ReadoutItem("Outdoor temp", "$it °C") }
+        "LOAD" -> ReadoutItem("House load", kw(t.loadW))
+        "PV" -> ReadoutItem("Solar", kw(t.pvPowerW))
+        "SOC" -> ReadoutItem("Battery level", pct(t.socPercent))
+        "SURPLUS" -> ReadoutItem("Spare solar", kw((t.pvPowerW - t.loadW).coerceAtLeast(0)))
+        "STAGE" -> t.chargeStage.takeIf { it.isNotBlank() }?.let { ReadoutItem("Charge stage", it) }
+        "BATTERY" -> when {
+            t.dischargeW > 0 -> ReadoutItem("Battery supplying", "${t.dischargeW} W")
+            t.batteryChargeW > 0 -> ReadoutItem("Battery charging", "${t.batteryChargeW} W")
+            else -> ReadoutItem("Battery flow", "0 W")
+        }
+        else -> null
+    }
+}
+
+/**
+ * Small passive status readout of the modelled inputs the case is about. Plain text columns: no card, no borders,
+ * not tappable. Values change with the shared simulation, including after the comparison sample.
+ */
+@Composable
+internal fun ContextReadout(items: List<ReadoutItem>) {
+    if (items.isEmpty()) return
+    val summary = "Context. " + items.joinToString(". ") { "${it.label} ${it.value}" }
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = summary }
+    if (LocalDensity.current.fontScale > 1.3f) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items.forEach { Text("${it.label}: ${it.value}", color = Palette.Text, fontSize = 13.sp, lineHeight = 17.sp) }
+        }
+        return
+    }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.forEach {
+            Column(Modifier.weight(1f)) {
+                Text(it.label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                Text(it.value, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
 @Composable
 private fun MetricLine(icon: IconKind, label: String, value: String, sub: String, iconColor: Color, valueColor: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

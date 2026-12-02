@@ -1,8 +1,11 @@
 # Solar & Battery Fault Detective for Android
 
-A native Kotlin and Jetpack Compose offline prototype with six playable cases (C01–C06; C07–C12 are previews). It needs no network and no Google Play. The full product specification and controls concept are in the parent folder.
+A native Kotlin and Jetpack Compose offline prototype with nine playable cases (C01–C09). C10 The Hidden Shade, C11 Conflicting Readings and C12 The Double Clue are **previews only** and have no gameplay. It needs no network and no Google Play. The full product specification and controls concept are in the parent folder.
 
 - C04 Sensor Gone Silent (stale gateway feed vs live local meter, virtual telemetry refresh), C05 The Inverter Warning (loaded vs commissioned virtual profile, symbolic profile restoration) and C06 Grid Not Available (utility interruption, observed virtual restoration) use the same case model and `Sim.kt`. All actions are virtual and symbolic.
+- C07 Cold Battery Morning (cold protective charge inhibit; the virtual sample warms the battery into the model's range and charge resumes), C08 Battery Nearly Full (normal taper near full, compared with a lower modelled charge level; SOC stays capped at 100%) and C09 Unexpected House Load (a scheduled dryer load drains the battery until the virtual sample ends it) are no-repair observation cases: evidence gate, diagnosis with feedback on wrong guesses, one confirmation, then player-chosen verification measured from the same simulator. Temperatures, charge limits and loads are fictional model values. A small native readout under the telemetry strip shows the case's modelled inputs (battery temperature, house load, spare solar, battery flow). C07 and C08 reuse the utility-bay art; C09 uses `scene_house_load.webp`. Wide art (2:1 utility bay) is drawn whole with markers on the same transform instead of cropped.
+
+Verified by JVM unit tests only (`BatteryLoadCasesTest`, plus the existing suites); not yet built, installed or reviewed on an emulator in this batch.
 
 ## Open or build
 

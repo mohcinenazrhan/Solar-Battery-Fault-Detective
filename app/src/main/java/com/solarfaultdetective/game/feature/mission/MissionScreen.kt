@@ -115,7 +115,9 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
                 verticalArrangement = Arrangement.spacedBy(SECTION_GAP),
             ) {
                 SceneCard(case, hotspot, inspecting, toolLabel, sceneMax, recommended = guideStep?.hotspot, scene = sceneArt, onSelect = ::onMarker)
-                TelemetryStrip(Engine.telemetry(case, state)) { overlay = Overlay.SystemInfo }
+                val telemetry = Engine.telemetry(case, state)
+                TelemetryStrip(telemetry) { overlay = Overlay.SystemInfo }
+                ContextReadout(readoutItems(case.readout, telemetry))
                 if (inspecting) {
                     if (guideOn) GuidePanel(case, state, guideStep, onHide = { setGuide(false) })
                     EvidencePanel(case, state, guided = guideOn) { overlay = Overlay.Notebook }
