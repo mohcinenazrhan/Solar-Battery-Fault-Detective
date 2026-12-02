@@ -23,7 +23,17 @@ class SimView(
     /** True for the comparison sample (daylight, or the shadow has passed). Only authored after-values change. */
     val after: Boolean = false,
 ) {
-    private val serviceFault: Boolean get() = faultActive && params.fault != FaultKind.NONE
+    /** Faults that raise the inverter warning. A stale gateway feed is a data problem, not an inverter one. */
+    private val serviceFault: Boolean get() = faultActive && params.fault != FaultKind.NONE && params.fault != FaultKind.STALE_FEED
+    val feedStale: Boolean get() = faultActive && params.fault == FaultKind.STALE_FEED
+    val profileMismatch: Boolean get() = faultActive && params.fault == FaultKind.PROFILE_MISMATCH
+    val loadW: Int get() = if (after && params.afterLoadW >= 0) params.afterLoadW else params.loadW
+    val gridConnected: Boolean get() = if (after) params.afterGridConnected ?: params.gridConnected else params.gridConnected
+    /** Age of the gateway's newest sample in virtual minutes; a refreshed feed is under a minute old. */
+    val feedAgeMin: Int get() = if (feedStale) params.staleAgeMin else 0
+    /** What the gateway dashboard shows for house load: the old snapshot while stale, otherwise the live value. */
+    val gatewayLoadW: Int get() = if (feedStale) params.staleLoadW else loadW
+    val profileText: String get() = if (profileMismatch) params.profileLoaded else params.profileCommissioned
     val pathClosed: Boolean get() = !(faultActive && params.fault == FaultKind.PATH_OPEN)
     val bmsPermits: Boolean get() = !(faultActive && params.fault == FaultKind.CONTROLLER_HOLD)
 
@@ -33,31 +43,38 @@ class SimView(
     val timeLabel: String get() = if (after && params.afterTimeLabel.isNotBlank()) params.afterTimeLabel else params.timeLabel
     val condition: SimCondition get() = if (after) SimCondition.DAY else params.condition
 
-    val surplusW: Int get() = (pvPowerW - params.loadW).coerceAtLeast(0)
-    val chargeW: Int get() = if (!lockout && pathClosed && bmsPermits) surplusW else 0
+    val surplusW: Int get() = (pvPowerW - loadW).coerceAtLeast(0)
+    /** A battery already at 100% accepts nothing. */
+    val chargeW: Int get() = if (!lockout && pathClosed && bmsPermits && params.socPercent < 100.0) surplusW else 0
     /** Battery output covering a shortfall. Only observation cases (non-DAY authored condition) model it. */
-    val dischargeW: Int get() = if (params.condition == SimCondition.DAY || lockout) 0 else (params.loadW - pvPowerW).coerceAtLeast(0)
+    val dischargeW: Int get() = if (params.condition == SimCondition.DAY || lockout) 0 else (loadW - pvPowerW).coerceAtLeast(0)
     /** Positive = charging, negative = battery supplying the house. */
     val netBatteryW: Int get() = chargeW - dischargeW
-    /** A disconnected grid exports nothing; surplus with nowhere to go is simply not produced in the model. */
-    val exportW: Int get() = if (lockout || !params.gridConnected) 0 else surplusW - chargeW
+    /** A disconnected grid exports nothing; a mismatched control profile also holds export back (curtailed). */
+    val exportW: Int get() = if (lockout || !gridConnected || profileMismatch) 0 else surplusW - chargeW
+    /** Surplus the inverter holds back because of the loaded profile. */
+    val curtailedW: Int get() = if (profileMismatch && !lockout) surplusW - chargeW else 0
 
     /** Synthetic event code the controller log currently shows, derived from the injected fault and operating state. */
     val eventCode: String get() = when {
         faultActive && params.fault == FaultKind.PATH_OPEN -> "VIRTUAL_BATT_PATH_OPEN"
         faultActive && params.fault == FaultKind.CONTROLLER_HOLD -> "CHG_HOLD_ACTIVE"
+        feedStale -> "GW_SAMPLE_STALE"
+        profileMismatch -> "PROFILE_MISMATCH"
         lockout -> "VIRTUAL_SAFE_LOCKOUT"
+        !gridConnected -> "GRID_UNAVAILABLE"
         else -> "NO_ACTIVE_EVENT"
     }
 
     private val exportNote: String get() = when {
         exportW > 0 -> " Surplus is leaving the house instead of charging."
-        !params.gridConnected -> " The grid is off, so nothing is exported."
+        !gridConnected -> " The grid is off, so nothing is exported."
         else -> ""
     }
     val inverterStatus: String get() = when {
         lockout -> "LOCKOUT"
         serviceFault -> "WARNING"
+        !gridConnected -> "GRID WAIT"
         condition == SimCondition.NIGHT -> "STANDBY"
         else -> "NORMAL"
     }
@@ -65,9 +82,12 @@ class SimView(
         get() = (params.socPercent + netBatteryW * (minutes / 60.0) / params.batteryCapacityWh * 100.0).coerceIn(0.0, 100.0)
 
     fun telemetry() = Telemetry(
-        pvVoltageV = pvVoltageV, pvPowerW = pvPowerW, loadW = params.loadW,
-        socPercent = socPercent, inverterStatus = inverterStatus, gridConnected = params.gridConnected,
-        bmsAllowsCharging = bmsPermits, batteryChargeW = chargeW,
+        pvVoltageV = pvVoltageV, pvPowerW = pvPowerW, loadW = loadW,
+        socPercent = socPercent, inverterStatus = inverterStatus, gridConnected = gridConnected,
+        bmsAllowsCharging = bmsPermits, batteryChargeW = chargeW, exportW = exportW,
+        feedAgeText = if (params.fault == FaultKind.STALE_FEED) age(feedAgeMin) else "",
+        gatewayLoadW = if (params.fault == FaultKind.STALE_FEED) gatewayLoadW else -1,
+        profileText = if (params.fault == FaultKind.PROFILE_MISMATCH) profileText else "",
     )
 
     /** Short controller status used by the optional verification check. */
@@ -82,7 +102,10 @@ class SimView(
         val afterLight = if (params.afterIrradianceWm2 >= 0) params.afterIrradianceWm2 else params.irradianceWm2
         val tokens = mapOf(
             "pvKw" to kw(pvPowerW), "pvW" to "$pvPowerW", "pvV" to "$pvVoltageV",
-            "pvA" to "%.1f".format(Locale.US, amps), "loadW" to "${params.loadW}",
+            "pvA" to "%.1f".format(Locale.US, amps), "loadW" to "$loadW",
+            "gwAge" to age(feedAgeMin), "gwLoadW" to "$gatewayLoadW", "profile" to profileText,
+            "loadedProfile" to params.profileLoaded, "commissionedProfile" to params.profileCommissioned,
+            "curtailW" to "$curtailedW",
             "surplusW" to "$surplusW", "surplusKw" to kw(surplusW), "chargeW" to "$chargeW", "exportW" to "$exportW",
             "dischargeW" to "$dischargeW", "irr" to "$lightWm2", "time" to timeLabel,
             "afterPvKw" to kw(afterPv), "afterPvW" to "$afterPv", "afterIrr" to "$afterLight",
@@ -90,13 +113,19 @@ class SimView(
             "soc" to pct(socPercent), "inverter" to inverterStatus,
             "path" to if (pathClosed) "CLOSED" else "OPEN",
             "bms" to if (bmsPermits) "permits" else "withholds",
-            "grid" to if (params.gridConnected) "connected" else "off",
+            "grid" to if (gridConnected) "connected" else "off",
             "event" to eventCode, "exportNote" to exportNote,
         )
         return tokens.entries.fold(template) { acc, (k, v) -> acc.replace("{$k}", v) }
     }
 
     companion object {
+        /** Snapshot age as shown to the player; a refreshed feed reads "under 1 min". */
+        fun age(min: Int) = when {
+            min < 1 -> "under 1 min"
+            min < 60 -> "$min min"
+            else -> "${min / 60} h ${"%02d".format(Locale.US, min % 60)} min"
+        }
         fun kw(w: Int) = "%.1f".format(Locale.US, w / 1000.0)
         fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%"
     }
@@ -171,9 +200,38 @@ object Sim {
                 signed(a.netBatteryW) + " over ${a.minutes} virtual min, ${SimView.pct(a.socPercent)}", a.netBatteryW > b.netBatteryW, role,
             )
             HOUSE_LOAD -> Reading("House load", "${b.params.loadW} W", "${a.params.loadW} W", true, role)
+            INVERTER_MODE -> Reading("Inverter status", b.inverterStatus, a.inverterStatus, b.inverterStatus != "NORMAL" && a.inverterStatus == "NORMAL", role)
+            GRID_STATUS -> Reading(
+                "Grid supply", if (b.gridConnected) "Connected" else "Not available", if (a.gridConnected) "Connected" else "Not available",
+                !b.gridConnected && a.gridConnected, role,
+            )
+            EXPORT_FLOW -> Reading("Grid export", "${b.exportW} W", "${a.exportW} W", a.exportW > b.exportW, role)
+            PROFILE_STATE -> Reading(
+                "Control profile", "${b.params.profileLoaded} (loaded)", "${a.profileText} (matches commissioned)",
+                a.profileText == a.params.profileCommissioned && b.profileText != b.params.profileCommissioned, role,
+            )
+            FEED_AGE -> Reading(
+                "Gateway sample age", SimView.age(b.feedAgeMin), SimView.age(a.feedAgeMin),
+                b.feedAgeMin > FRESH_MIN && a.feedAgeMin <= FRESH_MIN, role,
+            )
+            FEED_MATCH -> Reading(
+                "Gateway vs local load", "gateway ${b.gatewayLoadW} W · local ${b.loadW} W", "gateway ${a.gatewayLoadW} W · local ${a.loadW} W",
+                kotlin.math.abs(b.gatewayLoadW - b.loadW) > MATCH_W && kotlin.math.abs(a.gatewayLoadW - a.loadW) <= MATCH_W, role,
+            )
+            LOCAL_STEADY -> Reading("Local meter", "${b.loadW} W", "${a.loadW} W (still live)", a.loadW > 0 && b.loadW > 0, role)
             else -> Reading(check.label, "n/a", "n/a", false, role)
         }
     }
+
+    private const val FRESH_MIN = 1
+    private const val MATCH_W = 50
+    const val INVERTER_MODE = "INVERTER_MODE"
+    const val GRID_STATUS = "GRID_STATUS"
+    const val EXPORT_FLOW = "EXPORT_FLOW"
+    const val PROFILE_STATE = "PROFILE_STATE"
+    const val FEED_AGE = "FEED_AGE"
+    const val FEED_MATCH = "FEED_MATCH"
+    const val LOCAL_STEADY = "LOCAL_STEADY"
 
     const val CHARGE_POWER = "CHARGE_POWER"
     const val SOC_TREND = "SOC_TREND"

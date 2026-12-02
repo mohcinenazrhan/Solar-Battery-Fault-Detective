@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "id": "C06",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C06 · Grid Not Available",
+  "briefing": "It is a sunny afternoon, yet the homeowner says the solar system is delivering nothing and the inverter display looks odd. Inspect the virtual house, read the utility and the inverter mode, then decide what is going on. Everything here is a simulation.",
+  "symptom": "Sunny afternoon, but no solar power is being delivered.",
+  "question": "Why is a sunny array delivering nothing?",
+  "resolution": "CONTEXT",
+  "outcomeLabel": "UTILITY INTERRUPTION · NO REPAIR NEEDED",
+  "scene": "scene_grid_outlook",
+  "afterScene": "scene_grid_outlook",
+  "verifyHint": "Prove it was the utility: observe the virtual restoration and check the grid status, the inverter mode and the export.",
+  "sim": {
+    "pvVoltageV": 372, "pvPowerW": 0, "loadW": 700, "socPercent": 100.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 12, "gridConnected": false, "afterGridConnected": true,
+    "condition": "DAY", "irradianceWm2": 780, "afterPvPowerW": 2900, "afterPvVoltageV": 366,
+    "timeLabel": "15:40", "afterTimeLabel": "15:52"
+  },
+  "requiredClues": ["PV_AVAILABLE", "GRID_UNAVAILABLE", "INVERTER_GRID_WAIT"],
+  "clues": [
+    {"id": "PV_AVAILABLE", "label": "Sunlight and array voltage are present", "required": true},
+    {"id": "GRID_UNAVAILABLE", "label": "The utility supply is not available", "required": true},
+    {"id": "INVERTER_GRID_WAIT", "label": "Inverter is waiting for the grid, no warning", "required": true}
+  ],
+  "hotspots": [
+    {"id": "pv", "label": "PV array", "x": 0.28, "y": 0.24},
+    {"id": "inverter", "label": "Inverter", "x": 0.47, "y": 0.64},
+    {"id": "grid", "label": "Grid", "x": 0.875, "y": 0.25}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "pv", "tool": "multimeter", "question": "Is the sun doing its part?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
+     "meaning": "The array shows {pvV} V under {irr} W/m² of light, so sunshine is available. Delivered power is {pvKw} kW."},
+    {"hotspot": "grid", "tool": "multimeter", "question": "Is the utility supply there?", "cta": "Read the grid supply", "nextLabel": "Next: read the grid supply",
+     "meaning": "The grid supply reads {grid}. There is no utility supply at the connection."},
+    {"hotspot": "inverter", "tool": "log", "question": "What mode is the inverter in?", "cta": "Read inverter log", "nextLabel": "Next: read inverter log",
+     "meaning": "The inverter is in {inverter} mode, waiting for the grid, with no warning. Compare it with your other two readings."}
+  ],
+  "observations": [
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V under {irr} W/m² of light: sunshine is available. Delivered power is {pvKw} kW because the inverter is not exporting.", "clue": "PV_AVAILABLE"},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "Delivered current is about {pvA} A. The array is idle, not damaged."},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels look evenly warm. No hot spots."},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "PV feeds the inverter, and the inverter connects to the grid."},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged. Light {irr} W/m² at {time}.", "clue": "PV_AVAILABLE"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid supply", "text": "Utility supply reads {grid}. No supply is present at the grid connection.", "clue": "GRID_UNAVAILABLE"},
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Utility events", "text": "Event: {event} (synthetic code). The utility supply was interrupted and has not returned.", "clue": "GRID_UNAVAILABLE"},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Export {exportW} W. Nothing leaves the house while the grid is off."},
+    {"id": "grid_thermal", "hotspot": "grid", "tool": "thermal", "title": "Grid heat", "text": "Nothing unusual."},
+    {"id": "grid_diagram", "hotspot": "grid", "tool": "diagram", "title": "Grid in the diagram", "text": "The grid connects through the inverter. The utility side shows no supply."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Latest event: {event} (synthetic code). Mode {inverter}: waiting for the grid to return before exporting. No warning raised.", "clue": "INVERTER_GRID_WAIT"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V is present. No warning.", "clue": "INVERTER_GRID_WAIT"},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Cool and normal. Idle, not overheating."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Output is idle: {pvW} W delivered, {exportW} W exported."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter modes", "text": "With no utility on the grid side, the inverter holds in {inverter} mode and exports nothing."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "PV_FAILED", "label": "Failed solar panels", "correct": false, "feedback": "Not failed panels. The array shows {pvV} V under {irr} W/m² of light with no faults logged. It is idle because there is nowhere to send power."},
+    {"id": "INVERTER_FAULT", "label": "Inverter fault", "correct": false, "feedback": "Not an inverter fault. It reads {inverter} with no warning and runs cool. Waiting for the grid is the expected mode."},
+    {"id": "PROFILE_MISMATCH", "label": "Wrong control profile", "correct": false, "feedback": "Not a profile problem. No profile event is logged; the event is {event}, and the grid supply reads {grid}."},
+    {"id": "UTILITY_INTERRUPTION", "label": "Utility supply interrupted", "correct": true, "feedback": "Diagnosis confirmed: the grid supply reads {grid}, the inverter waits in {inverter} mode with no warning, and the array has {pvV} V and {irr} W/m² of light ready."}
+  ],
+  "confirm": {
+    "label": "Observe virtual utility restoration",
+    "detail": "Advance the simulation to the utility supply returning. Nothing at the house is touched.",
+    "resultText": "Recorded: a utility interruption explains the idle inverter. Nothing is broken and no repair is needed. Next, the virtual sample window observes the utility returning, then checks grid status, inverter mode and export."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "GRID_STATUS", "label": "Grid supply", "detail": "Is the utility supply back?", "role": "REQUIRED"},
+    {"id": "INVERTER_MODE", "label": "Inverter mode", "detail": "Has the inverter returned to normal operation?", "role": "REQUIRED"},
+    {"id": "EXPORT_FLOW", "label": "Grid export", "detail": "Supporting: does spare solar now flow to the grid?", "role": "SUPPORTING"},
+    {"id": "LIGHT_REF", "label": "Same light reference", "detail": "Is the comparison made in the same ambient light?", "role": "WEAK",
+     "why": "The light read the same before and after, so it cannot show the utility returned."}
+  ],
+  "debrief": "The array had {pvV} V under {irr} W/m² of light, the grid supply read off with the log showing {event}, and the inverter sat in {inverter} mode with no warning. Nothing was broken: with no utility present the inverter waits and exports nothing. In the virtual sample the supply returned, the inverter went back to NORMAL and 2200 W of spare solar was exported under the same 700 W load.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+}

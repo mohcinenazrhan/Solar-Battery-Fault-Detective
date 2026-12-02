@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -342,7 +343,7 @@ internal fun VerifySheet(
     val picked = state.selectedChecks.size
     SolarSheet(onDismiss = onClose) {
         SheetTitle(
-            if (case.isService) "Verify the repair" else "Compare with a real sample",
+            if (case.isService) "Verify the repair" else "Compare with a virtual sample",
             if (windowRan) "Window recorded: ${state.sampleMinutes} virtual min. More checks re-read it; time does not advance."
             else (if (case.verifyHint.isNotBlank()) case.verifyHint else "Prove it worked: pick checks that show power entering the battery and the charge level rising.") +
                 " One ${case.sim.sampleMinutes}-minute virtual window will run.",
@@ -421,7 +422,7 @@ private fun MeasuredPanel(readings: List<com.solarfaultdetective.game.core.engin
 
 @Composable
 internal fun SystemInfoSheet(t: Telemetry, showBms: Boolean, onClose: () -> Unit) {
-    val statusColor = when (t.inverterStatus) { "WARNING" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
+    val statusColor = when (t.inverterStatus) { "WARNING", "GRID WAIT" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
     SolarSheet(onDismiss = onClose) {
         SheetTitle("System info", "Synthetic readings from the simulated house") {
             Pill(t.inverterStatus, statusColor, filled = true)
@@ -432,7 +433,14 @@ internal fun SystemInfoSheet(t: Telemetry, showBms: Boolean, onClose: () -> Unit
             InfoRow("Battery charge", "${"%.1f".format(Locale.US, t.socPercent).removeSuffix(".0")}%")
             InfoRow("Charge flow", "${t.batteryChargeW} W", if (t.batteryChargeW == 0) Palette.Caution else Palette.Good)
             InfoRow("Inverter", t.inverterStatus, statusColor)
-            InfoRow("Grid", if (t.gridConnected) "Connected" else "Off")
+            InfoRow("Grid", if (t.gridConnected) "Connected" else "Not available", if (t.gridConnected) Palette.Text else Palette.Caution)
+            InfoRow("Grid export", "${t.exportW} W")
+            if (t.feedAgeText.isNotBlank()) {
+                val fresh = t.feedAgeText.startsWith("under")
+                InfoRow("Gateway sample age", t.feedAgeText, if (fresh) Palette.Good else Palette.Caution)
+                InfoRow("Gateway shows load", "${t.gatewayLoadW} W", if (t.gatewayLoadW == t.loadW) Palette.Good else Palette.Caution)
+            }
+            if (t.profileText.isNotBlank()) InfoRow("Control profile", t.profileText)
             // The permission reading is hidden until the player has read it, so the HUD never leaks the cause.
             if (showBms) InfoRow("Battery permission", if (t.bmsAllowsCharging) "Permits charging" else "Withholds charging", last = true)
             else InfoRow("Battery permission", "Not read yet", Palette.Muted, last = true)
@@ -453,9 +461,10 @@ private fun InfoRow(label: String, value: String, color: Color = Palette.Text, l
 internal fun PauseDialog(onResume: () -> Unit, onSaveExit: () -> Unit) {
     Dialog(onDismissRequest = onResume) {
         DarkSystemBars()
+        // Scrollable so 200% text in landscape never clips the buttons.
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.Large)).background(Palette.Sheet, RoundedCornerShape(Radius.Large))
-                .border(1.dp, Palette.Line, RoundedCornerShape(Radius.Large)).padding(22.dp),
+            Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(Radius.Large)).background(Palette.Sheet, RoundedCornerShape(Radius.Large))
+                .border(1.dp, Palette.Line, RoundedCornerShape(Radius.Large)).verticalScroll(rememberScrollState()).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.size(52.dp).background(Palette.CardHi, CircleShape).border(1.dp, Palette.Line, CircleShape), contentAlignment = Alignment.Center) {

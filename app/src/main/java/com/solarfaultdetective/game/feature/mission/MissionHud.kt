@@ -34,7 +34,7 @@ import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
 
 internal val STEPS = listOf("Inspect", "Diagnose", "Safe state", "Repair", "Verify")
-/** Observation cases have no safe state or repair: they confirm the finding, then compare against a real sample. */
+/** Observation cases have no safe state or repair: they confirm the finding, then compare against a virtual sample. */
 internal val OBSERVE_STEPS = listOf("Inspect", "Diagnose", "Confirm", "Compare")
 
 internal fun stepsFor(case: CaseDef) = if (case.isService) STEPS else OBSERVE_STEPS
@@ -62,7 +62,7 @@ internal fun goalText(case: CaseDef, s: MissionState): String = when (s.phase) {
     Phase.REPAIRED ->
         if (s.sampleMinutes > 0) "Goal: add the missing proof from the sample window"
         else if (case.isService) "Goal: pick checks and run the virtual sample window"
-        else "Goal: pick checks and compare with a real sample"
+        else "Goal: pick checks and compare with a virtual sample"
     Phase.DEBRIEF -> "Case complete"
 }
 
@@ -147,7 +147,7 @@ private fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%
 /** Three-metric strip: PV / SOC / System. Whole strip opens System Info. */
 @Composable
 internal fun TelemetryStrip(t: Telemetry, onOpen: () -> Unit) {
-    val sysColor = when (t.inverterStatus) { "WARNING" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
+    val sysColor = when (t.inverterStatus) { "WARNING", "GRID WAIT" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
     val sysText = t.inverterStatus.lowercase().replaceFirstChar { it.uppercase() }
     val frame = Modifier.fillMaxWidth().panel(Radius.Large, border = Palette.Line, fill = Palette.CardHi)
         .clickable(role = Role.Button, onClickLabel = "Open system info", onClick = onOpen)

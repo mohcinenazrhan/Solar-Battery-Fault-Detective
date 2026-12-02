@@ -13,11 +13,16 @@ data class Telemetry(
     val gridConnected: Boolean,
     val bmsAllowsCharging: Boolean,
     val batteryChargeW: Int = 0,
+    /** Case-specific state readouts; blank/negative means the case does not model them. */
+    val exportW: Int = 0,
+    val feedAgeText: String = "",
+    val gatewayLoadW: Int = -1,
+    val profileText: String = "",
 )
 
 /** The single injected fault of a callout. Resolved only by the matching symbolic repair. */
 @Serializable
-enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD, NONE }
+enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD, NONE, STALE_FEED, PROFILE_MISMATCH }
 
 /** Ambient condition of the inspected sample. Observation cases are DAY after the comparison sample. */
 @Serializable
@@ -48,6 +53,16 @@ data class SimParams(
     val afterPvVoltageV: Int = -1,
     val timeLabel: String = "",
     val afterTimeLabel: String = "",
+    /** Comparison-sample house load; negative means unchanged. */
+    val afterLoadW: Int = -1,
+    /** Comparison-sample grid state; null means unchanged. Models a virtual utility restoration. */
+    val afterGridConnected: Boolean? = null,
+    /** STALE_FEED: the older gateway snapshot (age in minutes, the load it still shows). */
+    val staleAgeMin: Int = 0,
+    val staleLoadW: Int = -1,
+    /** PROFILE_MISMATCH: the virtual control profile currently loaded versus the commissioned one. */
+    val profileLoaded: String = "",
+    val profileCommissioned: String = "",
 )
 
 /** The one case-specific action that closes an observation case's diagnosis (no safe state, no repair). */

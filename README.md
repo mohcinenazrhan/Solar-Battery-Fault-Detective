@@ -1,6 +1,8 @@
 # Solar & Battery Fault Detective for Android
 
-A native Kotlin and Jetpack Compose prototype of C03, Battery Not Charging. The full product specification and controls concept are in the parent folder.
+A native Kotlin and Jetpack Compose offline prototype with six playable cases (C01–C06; C07–C12 are previews). It needs no network and no Google Play. The full product specification and controls concept are in the parent folder.
+
+- C04 Sensor Gone Silent (stale gateway feed vs live local meter, virtual telemetry refresh), C05 The Inverter Warning (loaded vs commissioned virtual profile, symbolic profile restoration) and C06 Grid Not Available (utility interruption, observed virtual restoration) use the same case model and `Sim.kt`. All actions are virtual and symbolic.
 
 ## Open or build
 

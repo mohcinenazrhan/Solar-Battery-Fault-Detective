@@ -23,6 +23,7 @@ object ScenarioLoader {
     val FILES = listOf(
         "content/c01_no_sun_no_solar.json", "content/c02_the_shaded_roof.json",
         "content/c03_battery_not_charging.json", "content/c03b_battery_not_charging.json",
+        "content/c04_sensor_gone_silent.json", "content/c05_the_inverter_warning.json", "content/c06_grid_not_available.json",
     )
 
     fun loadAll(context: Context): List<CaseDef> = FILES.map { path ->

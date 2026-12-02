@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 2,
+  "id": "C04",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C04 · Sensor Gone Silent",
+  "briefing": "The homeowner's dashboard says the house is using only {gwLoadW} W, yet the lights, oven and heat pump are plainly running. Inspect the virtual utility bay, compare the gateway with the local meter, then decide why they disagree. Everything here is a simulation.",
+  "symptom": "The dashboard load looks old while the house is running.",
+  "question": "Why does the dashboard disagree with the house?",
+  "resolution": "CONTEXT",
+  "outcomeLabel": "STALE FEED CONFIRMED · REFRESHED",
+  "scene": "scene_utility_bay",
+  "afterScene": "scene_utility_bay",
+  "verifyHint": "Prove the feed is live again: the snapshot age must read fresh, and the gateway must agree with the local meter in another virtual sample.",
+  "sim": {
+    "pvVoltageV": 352, "pvPowerW": 2300, "loadW": 1800, "socPercent": 48.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 10, "fault": "STALE_FEED", "gridConnected": true,
+    "condition": "DAY", "irradianceWm2": 700, "afterLoadW": 1650,
+    "timeLabel": "14:20", "afterTimeLabel": "14:30",
+    "staleAgeMin": 195, "staleLoadW": 450
+  },
+  "requiredClues": ["SNAPSHOT_AGE", "GW_LOG_STALE", "LOCAL_STEADY"],
+  "clues": [
+    {"id": "SNAPSHOT_AGE", "label": "Dashboard snapshot is hours old", "required": true},
+    {"id": "GW_LOG_STALE", "label": "Gateway log: uploads have stopped", "required": true},
+    {"id": "LOCAL_STEADY", "label": "Local meter reads current, steady operation", "required": true}
+  ],
+  "hotspots": [
+    {"id": "inverter", "label": "Inverter", "x": 0.25, "y": 0.45},
+    {"id": "battery", "label": "Battery", "x": 0.47, "y": 0.58},
+    {"id": "gateway", "label": "Gateway", "x": 0.645, "y": 0.48},
+    {"id": "meter", "label": "Local meter", "x": 0.80, "y": 0.48}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"}
+  ],
+  "guide": [
+    {"hotspot": "gateway", "tool": "multimeter", "question": "How old is the dashboard's number?", "cta": "Read the snapshot", "nextLabel": "Next: read the snapshot",
+     "meaning": "The gateway shows {gwLoadW} W, stamped {gwAge} ago. That is an old sample, not a live reading."},
+    {"hotspot": "gateway", "tool": "log", "question": "Is the gateway still publishing?", "cta": "Read gateway log", "nextLabel": "Next: read gateway log",
+     "meaning": "The log shows the newest upload is {gwAge} old. The gateway has stopped publishing new samples."},
+    {"hotspot": "meter", "tool": "multimeter", "question": "What is the house really using right now?", "cta": "Read the local meter", "nextLabel": "Next: read the local meter",
+     "meaning": "The local meter reads {loadW} W right now and keeps updating. The house is running normally."}
+  ],
+  "observations": [
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Dashboard snapshot", "text": "Gateway dashboard shows house load {gwLoadW} W, stamped {gwAge} ago.", "clue": "SNAPSHOT_AGE"},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Gateway log", "text": "Newest upload is {gwAge} old. Event: {event} (synthetic code). The link is up, but new samples are not being published.", "clue": "GW_LOG_STALE"},
+    {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The inverter and the local meter both feed the gateway, which publishes the dashboard snapshot. Both local links read normal."},
+    {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
+    {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding, not overheating."},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local meter reads {loadW} W right now and updates every few seconds: steady operation.", "clue": "LOCAL_STEADY"},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "House load {loadW} W. Solar {pvW} W less battery charge {chargeW} W also gives {loadW} W, so the meter agrees with the rest of the house.", "clue": "LOCAL_STEADY"},
+    {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "Counting normally. No events."},
+    {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The meter sits between the house and the grid and reports to the gateway."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "Status {inverter}. DC input {pvV} V, producing {pvKw} kW."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter history", "text": "No inverter events today. It is running and reporting to the gateway."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W. House load {loadW} W."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. Working, not limiting."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Taking in {chargeW} W."},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "No battery events."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "LOCAL_METER_FAULT", "label": "Local meter is wrong", "correct": false, "feedback": "Not the local meter. Its {loadW} W matches solar {pvW} W less battery charge {chargeW} W. The gateway's {gwLoadW} W is the number that is out of step."},
+    {"id": "INVERTER_OFFLINE", "label": "Inverter stopped", "correct": false, "feedback": "Not a stopped inverter. It reads {inverter} and is producing {pvKw} kW with no events. Its data simply is not reaching the dashboard."},
+    {"id": "LOAD_DROPPED", "label": "House load really fell", "correct": false, "feedback": "Not a real drop. The local meter still reads {loadW} W live, while the dashboard's {gwLoadW} W is a {gwAge}-old snapshot."},
+    {"id": "STALE_FEED", "label": "Gateway feed is stale", "correct": true, "feedback": "Diagnosis confirmed: the gateway is showing a {gwAge}-old sample ({gwLoadW} W) while the local meter reads {loadW} W live. The feed is stale; the house itself is fine."}
+  ],
+  "confirm": {
+    "label": "Request virtual telemetry refresh",
+    "detail": "Ask the simulated gateway for a new sample. Nothing at the house is touched.",
+    "resultText": "Virtual refresh requested: the simulated gateway published a new sample and the snapshot age reset. Next, check it stays fresh and agrees with the local meter under another virtual sample."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "FEED_AGE", "label": "Snapshot age", "detail": "Does the gateway's newest sample now read fresh?", "role": "REQUIRED"},
+    {"id": "FEED_MATCH", "label": "Gateway vs local meter", "detail": "Do both show the same load in another virtual sample?", "role": "REQUIRED"},
+    {"id": "LOCAL_STEADY", "label": "Local meter", "detail": "Supporting: is the house still running steadily?", "role": "SUPPORTING"},
+    {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
+     "why": "PV output was the same before and after, so it cannot show the dashboard feed is live."}
+  ],
+  "debrief": "The gateway showed {gwLoadW} W stamped {gwAge} ago, its log showed uploads had stopped, and the local meter read {loadW} W live, backed up by the inverter and battery flows. The inverter, battery and local meter were all normal, so the fault was a stale feed. After the virtual refresh, another sample showed the snapshot under 1 min old and the gateway and local meter agreeing at 1650 W.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+}

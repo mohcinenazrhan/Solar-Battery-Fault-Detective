@@ -80,3 +80,7 @@ Create an original deluxe game-title WORDMARK ASSET ONLY for Solar & Battery Fau
 ## Home dashboard artwork
 
 Home reuses the solar emblem, house cutaway, and five mission tools. The casebook, chapter crests, case thumbnails and Home utility artwork come from the project’s `future-assets` pack. Their source images and prompts are recorded in that pack’s `asset-manifest.json` and `generation-prompts.txt`. Bundled copies are named `home_*.webp` in `app/src/main/res/drawable-nodpi/`.
+
+## Utility bay and grid outlook scenes
+
+`scene_utility_bay.webp` (1774x887) and `scene_grid_outlook.webp` (1536x1024) are original images generated with ChatGPT Images and staged with the future-assets pack. They are used by C04–C06. Marker anchors are normalised: utility bay inverter (0.25, 0.45), battery (0.47, 0.58), gateway (0.645, 0.48), meter (0.80, 0.48); grid outlook PV (0.28, 0.24), inverter (0.47, 0.64), grid pole (0.875, 0.25).

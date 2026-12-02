@@ -87,7 +87,7 @@
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_build">Build %1$s</string>
-    <string name="about_scope">This offline build includes three cases. No Sun, No Solar? and The Shaded Roof end with a finding and a comparison sample, with no repair needed. Battery Not Charging needs a symbolic repair and has two independent callouts.</string>
+    <string name="about_scope">This offline build includes six cases. No Sun, No Solar?, The Shaded Roof, Sensor Gone Silent and Grid Not Available end with a finding and a virtual sample, with no repair needed. Battery Not Charging (two independent callouts) and The Inverter Warning need a symbolic virtual repair.</string>
     <string name="about_notice_title">Virtual training only</string>
     <string name="about_notice_body">Every house, reading, safe state and repair in this game is simulated. It teaches how to reason about faults. It gives no electrical procedures and must not be used to work on real solar, battery or mains equipment. For a real fault, call a qualified professional.</string>
 

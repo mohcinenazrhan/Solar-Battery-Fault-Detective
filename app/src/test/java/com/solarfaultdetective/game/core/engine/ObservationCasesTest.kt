@@ -31,10 +31,8 @@ class ObservationCasesTest {
 
     @Test fun bundledFilesLoadInOrderWithC01FirstAndUniqueIds() {
         val cases = ScenarioLoader.FILES.map { loadCase(it.removePrefix("content/")) }
-        assertEquals(listOf("C01", "C02", "C03", "C03"), cases.map { it.id.take(3) })
-        assertEquals(cases.size, cases.map { it.id }.toSet().size)
-        assertEquals("C03", cases[2].id) // existing saved ids unchanged
-        assertEquals("c03b".uppercase(), cases[3].id.lowercase().uppercase().let { "c03b".uppercase().takeIf { _ -> it == "C03B" } ?: it })
+        assertEquals(listOf("C01", "C02", "C03", "C03B", "C04", "C05", "C06"), cases.map { it.id })
+        assertEquals(cases.size, cases.map { it.id }.toSet().size) // existing saved ids unchanged
     }
 
     @Test fun authoredContentIsComplete() {

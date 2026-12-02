@@ -162,11 +162,12 @@ internal fun StagePanel(case: CaseDef, state: MissionState) {
     val why = when (state.phase) {
         Phase.DIAGNOSED ->
             if (service) "Why: before any repair, the simulation is made safe so nothing changes while you work. Next: tap Set virtual safe state."
-            else "Why: nothing is broken, so there is nothing to repair. Next: confirm the finding, then compare with a real sample."
+            else "Why: nothing is broken, so there is nothing to repair. Next: confirm the finding, then compare with a virtual sample."
         Phase.SAFE -> "Why: the repair should match the cause your evidence showed. Next: tap Choose virtual repair and pick one."
         Phase.REPAIRED ->
-            if (service) "Why: a repair only counts once it is proven. Next: pick checks that show power entering the battery and the charge level rising."
-            else "Why: a finding only counts once a real sample agrees. Next: pick checks that compare the sample with what you saw."
+            if (service) "Why: a repair only counts once it is proven. Next: " +
+                (if (case.verifyHint.isNotBlank()) case.verifyHint else "pick checks that show power entering the battery and the charge level rising.")
+            else "Why: a finding only counts once a virtual sample agrees. Next: pick checks that compare the sample with what you saw."
         else -> ""
     }
     Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

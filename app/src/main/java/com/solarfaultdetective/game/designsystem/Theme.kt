@@ -61,7 +61,8 @@ object Palette {
         "pv" -> SolarBlue
         "inverter" -> InverterViolet
         "battery" -> BatteryGreen
-        "grid" -> GridCoral
+        "grid", "meter" -> GridCoral
+        "gateway" -> Gold
         else -> Steel
     }
 
