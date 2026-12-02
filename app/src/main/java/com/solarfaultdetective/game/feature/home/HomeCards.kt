@@ -180,7 +180,8 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
                         0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.30f to Color.Transparent,
-                        0.50f to Color.Transparent, 1f to HomePalette.Scrim.copy(alpha = 0.94f),
+                        0.40f to Color.Transparent, 0.76f to HomePalette.Scrim.copy(alpha = 0.86f),
+                        1f to HomePalette.Scrim.copy(alpha = 0.97f),
                     ),
                 ),
             )
@@ -205,30 +206,32 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                         case.shortTitle, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() },
                     )
+                    Spacer(Modifier.height(8.dp))
+                    val fontScale = LocalDensity.current.fontScale
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val stack = maxWidth < 300.dp || fontScale >= 1.3f
+                        val info: @Composable (Modifier) -> Unit = { m ->
+                            Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold) }
+                                Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 16.sp)
+                            }
+                        }
+                        if (stack) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                info(Modifier.fillMaxWidth())
+                                DispatchButton(action, state, Modifier.align(Alignment.End), onStart)
+                            }
+                        } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                info(Modifier.weight(1f))
+                                DispatchButton(action, state, Modifier, onStart)
+                            }
+                        }
+                    }
                 }
             }
         }
-        val fontScale = LocalDensity.current.fontScale
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)) {
-            val stack = maxWidth < 300.dp || fontScale >= 1.3f
-            val info: @Composable (Modifier) -> Unit = { m ->
-                Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold) }
-                    Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 16.sp)
-                }
-            }
-            if (stack) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    info(Modifier.fillMaxWidth())
-                    DispatchButton(action, state, Modifier.align(Alignment.End), onStart)
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    info(Modifier.weight(1f))
-                    DispatchButton(action, state, Modifier, onStart)
-                }
-            }
-        }
+
     }
 }
 
