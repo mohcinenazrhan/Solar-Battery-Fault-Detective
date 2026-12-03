@@ -1,0 +1,509 @@
+package com.solarfaultdetective.game.feature.home
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.solarfaultdetective.game.core.engine.Lab
+import com.solarfaultdetective.game.core.engine.LabLoad
+import com.solarfaultdetective.game.core.engine.LabSun
+import com.solarfaultdetective.game.core.engine.LabTemp
+import com.solarfaultdetective.game.core.engine.LabPro
+import com.solarfaultdetective.game.core.engine.ProBlock
+import com.solarfaultdetective.game.core.engine.ProIssue
+import com.solarfaultdetective.game.core.engine.ProLevel
+import com.solarfaultdetective.game.core.engine.ProLink
+import com.solarfaultdetective.game.core.engine.ProMode
+import com.solarfaultdetective.game.core.engine.ProPreset
+import com.solarfaultdetective.game.core.engine.ProReading
+import com.solarfaultdetective.game.core.engine.ProState
+import com.solarfaultdetective.game.core.engine.ProSupply
+import com.solarfaultdetective.game.core.engine.SimView
+import com.solarfaultdetective.game.designsystem.*
+import java.util.Locale
+
+private fun ProBlock.art() = when (this) {
+    ProBlock.SOLAR -> "kit_pv_array"
+    ProBlock.INVERTER -> "kit_inverter"
+    ProBlock.BATTERY -> "kit_battery"
+    ProBlock.GRID -> "kit_grid"
+    ProBlock.HOUSE -> "kit_meter"
+}
+
+private fun ProBlock.tint(): Color = when (this) {
+    ProBlock.SOLAR -> Palette.Gold
+    ProBlock.INVERTER -> Palette.InverterViolet
+    ProBlock.BATTERY -> Palette.BatteryGreen
+    ProBlock.GRID -> Palette.GridCoral
+    ProBlock.HOUSE -> Palette.SolarBlue
+}
+
+/** What a block's link to the inverter is carrying, in words. */
+private fun measure(b: ProBlock, r: ProReading, p: ProState): String {
+    if (b !in p.placed) return "Off board"
+    if (b == ProBlock.INVERTER) return r.lab.inverter.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
+    if (b !in r.linked) return "Not linked"
+    val l = r.lab
+    return when (b) {
+        ProBlock.SOLAR -> if (l.curtailedW > 0) "${w(l.pvW)} · ${w(l.curtailedW)} held" else w(l.pvW)
+        ProBlock.BATTERY -> when {
+            l.chargeW > 0 -> "+${w(l.chargeW)} in"
+            l.dischargeW > 0 -> "−${w(l.dischargeW)} out"
+            else -> "${SimView.pct(l.soc)} · ${l.stage.lowercase(Locale.US)}"
+        }
+        ProBlock.GRID -> when {
+            !p.run.gridOn -> "Interrupted"
+            l.importW > 0 -> "${w(l.importW)} in"
+            l.exportW > 0 -> "${w(l.exportW)} out"
+            else -> "Live · idle"
+        }
+        ProBlock.HOUSE -> if (l.unservedW > 0) "${w(l.servedW)} of ${w(l.loadW)}" else w(l.servedW)
+        ProBlock.INVERTER -> ""
+    }
+}
+
+/**
+ * Solar Lab Pro: a block-level schematic workshop. Build mode edits which blocks are on the board and how they are linked;
+ * Test mode locks the board and steps time. Readouts come from [LabPro], which shares the simple lab's pure model. The board
+ * lives in one saveable string and never reaches callout saves, score, XP, badges or the daily job.
+ */
+@Composable
+fun SolarLabProScreen(scroll: ScrollState, onBack: () -> Unit) {
+    var raw by rememberSaveable { mutableStateOf(LabPro.encode(ProState())) }
+    var selectedName by rememberSaveable { mutableStateOf(ProBlock.INVERTER.name) }
+    val p = LabPro.decode(raw)
+    val update: (ProState) -> Unit = { raw = LabPro.encode(it) }
+    val selected = ProBlock.entries.firstOrNull { it.name == selectedName } ?: ProBlock.INVERTER
+    val r = LabPro.read(p)
+    val issues = LabPro.check(p)
+
+    SolarScreen("Solar Lab Pro", onBack, scroll = scroll) {
+        Text(
+            "Build a virtual block schematic, link the blocks, then test it against sun, load and grid interruptions. " +
+                "In this model every path runs through the hybrid inverter. Unscored; nothing here changes your cases or progress.",
+            color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
+        )
+        OptionRow("Mode", ProMode.entries, p.mode, label = { if (it == ProMode.BUILD) "Build board" else "Test run" },
+            sub = { if (it == ProMode.BUILD) "Edit blocks and links" else "Board locked, step time" }) { update(LabPro.setMode(p, it)) }
+        LabSection("Example boards")
+        ProPresets(p, update)
+        LabSection("Schematic")
+        Schematic(p, r, selected, onSelect = { selectedName = it.name })
+        if (p.mode == ProMode.BUILD) {
+            Inspector(p, selected, update)
+            Checks(issues, onShow = { selectedName = it.name })
+            ActionRow(
+                secondary = { m -> GhostButton("Reset board", m) { update(LabPro.resetWorkshop()); selectedName = ProBlock.INVERTER.name } },
+                primary = { m ->
+                    CtaButton("Test this board", m, status = if (LabPro.ready(p)) "Board ready" else "Board has unsupported parts; they carry nothing") {
+                        update(LabPro.setMode(p, ProMode.TEST))
+                    }
+                },
+            )
+        } else {
+            Readout(p, r)
+            ProTime(p, update)
+            Checks(issues.filter { it.level != ProLevel.OK }, onShow = { selectedName = it.name; update(LabPro.setMode(p, ProMode.BUILD)) })
+        }
+        ProConditions(p, update)
+        GhostButton("Back", Modifier.fillMaxWidth(), icon = IconKind.Back, onClick = onBack)
+        SimulationNote(
+            "A block-level simulation of a fictional system. It is not a wiring diagram or an installation design and gives no sizing, " +
+                "wiring or equipment instructions.",
+            Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProPresets(p: ProState, update: (ProState) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProPreset.entries.forEach { pr ->
+            val shape = RoundedCornerShape(Radius.Medium)
+            Column(
+                Modifier.heightIn(min = 48.dp).clip(shape).background(HomePalette.Card, shape).border(1.dp, HomePalette.Line, shape)
+                    .clickable(role = Role.Button, onClickLabel = "Load example board ${pr.label}") { update(LabPro.preset(pr, p.run.stepMinutes)) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(pr.label, color = Palette.Text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(pr.detail, color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp)
+            }
+        }
+    }
+}
+
+/**
+ * The board: solar above, grid left, inverter centre, house right, battery below. Links are drawn behind the tiles: gold when
+ * carrying power (with a direction marker), cyan when linked and idle, dashed grey when inactive, dashed coral when unsupported.
+ * Tiles are the accessible part; the drawing is decorative and the same facts are in the tiles and lists.
+ */
+@Composable
+private fun Schematic(p: ProState, r: ProReading, selected: ProBlock, onSelect: (ProBlock) -> Unit) {
+    var centers by remember { mutableStateOf(emptyMap<ProBlock, Offset>()) }
+    val order = listOf(ProBlock.SOLAR, ProBlock.GRID, ProBlock.INVERTER, ProBlock.HOUSE, ProBlock.BATTERY)
+    val gapDp = 30.dp
+    Layout(
+        content = { order.forEach { b -> BlockTile(b, p, r, b == selected) { onSelect(b) } } },
+        modifier = Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, Palette.NavyDeep.copy(alpha = 0.6f)).padding(10.dp)
+            .drawBehind {
+                val stroke = 3.dp.toPx()
+                for (l in p.links) {
+                    val a = centers[l.a] ?: continue
+                    val b = centers[l.b] ?: continue
+                    val active = l.a in p.placed && l.b in p.placed
+                    if (!l.supported) {
+                        // Bow unsupported links away from the hub so they never hide a real path.
+                        val mid = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
+                        val hub = centers[ProBlock.INVERTER] ?: mid
+                        val away = (mid - hub).let { if (it.getDistance() < 1f) Offset(0f, -1f) else it / it.getDistance() }
+                        val ctrl = mid + away * (size.minDimension * 0.22f)
+                        val path = Path().apply { moveTo(a.x, a.y); quadraticBezierTo(ctrl.x, ctrl.y, b.x, b.y) }
+                        drawPath(path, Palette.Coral.copy(alpha = if (active) 0.9f else 0.4f), style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
+                        continue
+                    }
+                    val block = l.other(ProBlock.INVERTER)
+                    val lr = r.linkReading(block)
+                    val flowing = active && lr.watts > 0 && block in r.linked
+                    val color = when {
+                        !active -> Palette.Line
+                        flowing -> Palette.Gold
+                        else -> Palette.SolarBlue
+                    }
+                    drawLine(
+                        color, a, b, if (flowing) stroke * 1.5f else stroke, cap = StrokeCap.Round,
+                        pathEffect = if (active) null else PathEffect.dashPathEffect(floatArrayOf(10f, 10f)),
+                    )
+                    if (flowing) {
+                        val inv = centers[ProBlock.INVERTER] ?: continue
+                        val from = if (lr.intoInverter) centers[block]!! else inv
+                        val to = if (lr.intoInverter) inv else centers[block]!!
+                        val d = (to - from).let { it / it.getDistance() }
+                        // Direction marker at the middle of the link, between the tiles.
+                        val tip = from + (to - from) * 0.5f + d * 7.dp.toPx()
+                        val n = Offset(-d.y, d.x) * 6.dp.toPx()
+                        val base = tip - d * 11.dp.toPx()
+                        drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(base.x + n.x, base.y + n.y); lineTo(base.x - n.x, base.y - n.y); close() }, Palette.Gold)
+                    }
+                }
+            },
+    ) { measurables, constraints ->
+        val gap = gapDp.roundToPx()
+        val width = constraints.maxWidth
+        val tileW = ((width - 2 * gap) / 3).coerceAtMost(150.dp.roundToPx()).coerceAtLeast(0)
+        val ps = measurables.map { it.measure(Constraints(minWidth = tileW, maxWidth = tileW)) }
+        val (solar, grid, inv, house, battery) = ps
+        val midH = maxOf(grid.height, inv.height, house.height)
+        val height = solar.height + gap + midH + gap + battery.height
+        val cx = width / 2
+        val midY = solar.height + gap + midH / 2
+        val pos = mapOf(
+            ProBlock.SOLAR to Offset(cx.toFloat(), solar.height / 2f),
+            ProBlock.GRID to Offset(tileW / 2f, midY.toFloat()),
+            ProBlock.INVERTER to Offset(cx.toFloat(), midY.toFloat()),
+            ProBlock.HOUSE to Offset(width - tileW / 2f, midY.toFloat()),
+            ProBlock.BATTERY to Offset(cx.toFloat(), (height - battery.height / 2).toFloat()),
+        )
+        layout(width, height) {
+            // drawBehind sits inside the padding, so it shares these content coordinates.
+            if (centers != pos) centers = pos
+            order.zip(ps).forEach { (b, pl) ->
+                val c = pos.getValue(b)
+                pl.place((c.x - pl.width / 2f).toInt(), (c.y - pl.height / 2f).toInt())
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlockTile(b: ProBlock, p: ProState, r: ProReading, selected: Boolean, onClick: () -> Unit) {
+    val on = b in p.placed
+    val linked = b == ProBlock.INVERTER || b in r.linked
+    val value = measure(b, r, p)
+    val shape = RoundedCornerShape(Radius.Medium)
+    val big = LocalDensity.current.fontScale >= 1.5f
+    val linkText = when {
+        !on -> "off the board"
+        b == ProBlock.INVERTER -> "on the board"
+        linked -> "linked to the inverter"
+        else -> "on the board, not linked"
+    }
+    Column(
+        Modifier.clip(shape).alpha(if (on) 1f else 0.55f)
+            .background(if (selected) HomePalette.PanelBlue else HomePalette.Card, shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) HomePalette.BrassLight else if (on && linked) b.tint().copy(alpha = 0.7f) else Palette.Line, shape)
+            .clickable(role = Role.Button, onClickLabel = if (p.mode == ProMode.BUILD) "Edit ${b.label}" else "Select ${b.label}", onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = "${b.label}, $linkText. $value"
+            }
+            .heightIn(min = 48.dp).padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        ArtImage(b.art(), Modifier.background(HomePalette.Paper, RoundedCornerShape(8.dp)).padding(3.dp).size(if (big) 24.dp else 32.dp))
+        Text(b.short.uppercase(Locale.US), color = b.tint(), fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, maxLines = 1)
+        Text(value, color = Palette.Text, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, style = TextStyle(fontFeatureSettings = "tnum"))
+    }
+}
+
+/** Build-mode editor for the selected block: place or remove it, and link or unlink it to each other block by tap. */
+@Composable
+private fun Inspector(p: ProState, b: ProBlock, update: (ProState) -> Unit) {
+    val on = b in p.placed
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ArtImage(b.art(), Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(4.dp).size(36.dp))
+            Column(Modifier.weight(1f)) {
+                LabSection("Edit block")
+                Text(b.label, color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(blockRole(b), color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        GhostButton(if (on) "Take ${b.short} off the board" else "Place ${b.short} on the board", Modifier.fillMaxWidth()) { update(LabPro.togglePlaced(p, b)) }
+        Text("LINKS", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        ProBlock.entries.filter { it != b }.sortedBy { if (it == ProBlock.INVERTER) -1 else it.ordinal }.forEach { other ->
+            val l = ProLink.of(b, other)
+            val has = l in p.links
+            val canAdd = on && other in p.placed
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                    Text(l.label, color = Palette.Text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            !l.supported -> if (has) "Linked · not a supported path, carries nothing" else "Not a supported path in this model"
+                            has && !canAdd -> "Linked · inactive while a block is off the board"
+                            has -> "Linked"
+                            !canAdd -> "Place both blocks to link them"
+                            else -> "Not linked"
+                        },
+                        color = if (!l.supported && has) Palette.Coral else Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp,
+                    )
+                }
+                StepButton(
+                    if (has) "Unlink" else "Link",
+                    if (has) "Unlink ${l.label}" else "Link ${l.label}",
+                    enabled = has || canAdd,
+                ) { update(LabPro.toggleLink(p, b, other)) }
+            }
+        }
+        if (p.links.any { it.has(b) }) GhostButton("Clear all ${b.short} links", Modifier.fillMaxWidth()) { update(LabPro.unlinkAll(p, b)) }
+        Text("Editing the board restarts the run from 0 min.", color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp)
+    }
+}
+
+private fun blockRole(b: ProBlock) = when (b) {
+    ProBlock.SOLAR -> "Makes power from the light. Its output reaches the rest only through the inverter."
+    ProBlock.INVERTER -> "The hub of this model: it routes solar, battery, grid and house. With backup on and a linked battery it can run without the grid."
+    ProBlock.BATTERY -> "Stores spare solar and covers shortfalls. Charging tapers near full and holds when cold, as in the simple lab."
+    ProBlock.GRID -> "Takes exported surplus and covers what solar and battery cannot. Interrupt it under Conditions."
+    ProBlock.HOUSE -> "The demand. Set its size under Conditions."
+}
+
+/** Topology checks: level, what is wrong, the fix, and a jump to the block concerned. */
+@Composable
+private fun Checks(issues: List<ProIssue>, onShow: (ProBlock) -> Unit) {
+    if (issues.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        LabSection("Board checks")
+        issues.forEach { i ->
+            val (color, tag) = when (i.level) {
+                ProLevel.ERROR -> Palette.Coral to "Unsupported"
+                ProLevel.WARNING -> Palette.Caution to "Check"
+                ProLevel.INFO -> Palette.SolarBlue to "Note"
+                ProLevel.OK -> Palette.Good to "Ready"
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                    SolarIcon(if (i.level == ProLevel.OK) IconKind.Check else IconKind.Info, color, 18.dp, Modifier.padding(top = 1.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tag.uppercase(Locale.US), color = color, fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        Text(i.text, color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp)
+                        i.fix?.let { Text("Fix: $it", color = HomePalette.BrassLight, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+                val target = i.block ?: i.link?.let { if (it.a == ProBlock.INVERTER) it.b else it.a }
+                if (target != null) GhostButton("Edit ${target.short}", Modifier.padding(start = 26.dp), minHeight = 48.dp) { onShow(target) }
+            }
+        }
+    }
+}
+
+/** Test-mode telemetry for the board: status, per-link measurements, paths, balance and an explanation. */
+@Composable
+private fun Readout(p: ProState, r: ProReading) {
+    val l = r.lab
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "Virtual time ${clock(p.run.minutes)}. Battery ${SimView.pct(p.run.soc)}. Inverter ${l.inverter}, ${r.supply.label}."
+            },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("TEST · ${clock(p.run.minutes).uppercase(Locale.US)}", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(
+                    if (ProBlock.BATTERY in r.linked) "Battery ${SimView.pct(p.run.soc)}" else "No battery linked",
+                    color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"),
+                )
+                if (ProBlock.BATTERY in r.linked) XpBar((p.run.soc / 100.0).toFloat(), Palette.BatteryGreen, height = 9.dp)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Pill(l.inverter, when (r.supply) { ProSupply.GRID -> Palette.Good; ProSupply.BACKUP -> Palette.SolarBlue; else -> Palette.Caution })
+                Pill(r.supply.label.uppercase(Locale.US), Palette.Steel)
+            }
+        }
+        Text("LINK MEASUREMENTS", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        listOf(ProBlock.SOLAR, ProBlock.BATTERY, ProBlock.GRID, ProBlock.HOUSE).filter { it in p.placed }.forEach { b ->
+            val lr = r.linkReading(b)
+            val text = when {
+                !lr.active -> "not linked"
+                lr.watts == 0 -> "0 W"
+                lr.intoInverter -> "${w(lr.watts)} into the inverter"
+                else -> "${w(lr.watts)} out of the inverter"
+            }
+            Total("${b.short} – Inverter", text)
+        }
+        val flows = l.flows()
+        Text("PATHS (VIA THE INVERTER)", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        if (flows.isEmpty()) Text("Nothing is flowing.", color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp)
+        flows.forEach { FlowLine(it) }
+        if (l.curtailedW > 0) Total("Solar held back", w(l.curtailedW))
+        if (l.unservedW > 0) Text("House not supplied: ${w(l.unservedW)} of ${w(l.loadW)}", color = Palette.Caution, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Balance: solar ${w(l.pvW)} + battery ${w(l.dischargeW)} + grid ${w(l.importW)} = house ${w(l.servedW)} + charge ${w(l.chargeW)} + export ${w(l.exportW)}",
+            color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 16.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+            SolarIcon(IconKind.Info, Palette.Gold, 16.dp, Modifier.padding(top = 2.dp))
+            Text(LabPro.explain(p, r), color = Palette.Text, fontSize = 13.5.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+        }
+        Text("Event: ${l.event} (synthetic code)", color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun ProTime(p: ProState, update: (ProState) -> Unit) {
+    val s = p.run
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        LabSection("Time")
+        OptionRow("Step size", Lab.STEP_CHOICES, s.stepMinutes, label = { stepLabel(it) }) { update(LabPro.withRun(p, s.copy(stepMinutes = it))) }
+        ActionRow(
+            secondary = { m -> GhostButton("Reset run", m) { update(LabPro.resetRun(p)) } },
+            primary = { m -> CtaButton("Step +${stepLabel(s.stepMinutes)}", m, status = "Advance virtual time by ${stepLabel(s.stepMinutes)}") { update(LabPro.step(p)) } },
+        )
+        if (s.lastStepFromSoc >= 0) Text(
+            "Last step (${stepLabel(s.lastStepMinutes)}): battery ${SimView.pct(s.lastStepFromSoc)} → ${SimView.pct(s.soc)}.",
+            color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (s.minutes > 0) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("SINCE 0 MIN", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Total("Solar used", wh(s.solarWh))
+            Total("House supplied", wh(s.loadWh))
+            Total("Into battery", wh(s.chargeWh))
+            Total("From battery", wh(s.dischargeWh))
+            Total("From grid", wh(s.importWh))
+            Total("To grid", wh(s.exportWh))
+            if (s.curtailedWh > 0) Total("Solar held back", wh(s.curtailedWh))
+            if (s.unservedWh > 0) Total("Not supplied", wh(s.unservedWh))
+        }
+        GhostButton("Back to Build", Modifier.fillMaxWidth()) { update(LabPro.setMode(p, ProMode.BUILD)) }
+    }
+}
+
+/** The simple lab's condition controls, applied to the board's run, plus the inverter's virtual backup setting. */
+@Composable
+private fun ProConditions(p: ProState, update: (ProState) -> Unit) {
+    val s = p.run
+    val run: (com.solarfaultdetective.game.core.engine.LabState) -> Unit = { update(LabPro.withRun(p, it)) }
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        LabSection("Conditions")
+        OptionRow("Sunlight", LabSun.entries, s.sun, art = "kit_pv_array", label = { it.label }, sub = { "${it.lightWm2} W/m²" }) { run(s.copy(sun = it)) }
+        OptionRow("House load", LabLoad.entries, s.load, art = "kit_meter", label = { it.label }, sub = { w(it.watts) }) { run(s.copy(load = it)) }
+        OptionRow("Grid supply", listOf(true, false), s.gridOn, art = "kit_grid", label = { if (it) "Live" else "Interrupted" }) { run(s.copy(gridOn = it)) }
+        OptionRow("Inverter backup", listOf(false, true), p.backup, art = "kit_inverter", label = { if (it) "On" else "Off" },
+            sub = { if (it) "Battery carries the house" else "Waits for the grid" }) { update(LabPro.setBackup(p, it)) }
+        SocStepper(s, run)
+        OptionRow("Battery temperature", LabTemp.entries, s.temp, label = { it.label }, sub = { "${it.batteryC} °C" }) { run(s.copy(temp = it)) }
+        Text(
+            "Conditions apply from now on; the charge carries over. Backup is a virtual setting of this model's inverter, not a product feature.",
+            color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp,
+        )
+    }
+}
+
+/** Entry to the Pro workshop, on Home and at the top of the simple lab. */
+@Composable
+internal fun SolarLabProCard(onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).panel(Radius.Large, HomePalette.Line, HomePalette.Card)
+            .clickable(role = Role.Button, onClickLabel = "Open Solar Lab Pro", onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ArtImage("kit_inverter", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
+            ArtImage("kit_grid", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Solar Lab Pro", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                HomeChip("Workshop")
+            }
+            Text("Build a block schematic, link it, then test sun, load and outages.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+    }
+}

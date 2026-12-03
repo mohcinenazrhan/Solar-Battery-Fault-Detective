@@ -45,19 +45,19 @@ import com.solarfaultdetective.game.core.engine.SimView
 import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
 
-private fun w(watts: Int) = String.format(Locale.US, "%,d W", watts)
-private fun wh(value: Double) = if (value >= 1000) String.format(Locale.US, "%.1f kWh", value / 1000) else String.format(Locale.US, "%,d Wh", value.toInt())
-private fun clock(min: Int) = if (min < 60) "$min min" else "${min / 60} h" + if (min % 60 == 0) "" else " ${min % 60} min"
-private fun stepLabel(min: Int) = if (min % 60 == 0) "${min / 60} h" else "$min min"
+internal fun w(watts: Int) = String.format(Locale.US, "%,d W", watts)
+internal fun wh(value: Double) = if (value >= 1000) String.format(Locale.US, "%.1f kWh", value / 1000) else String.format(Locale.US, "%,d Wh", value.toInt())
+internal fun clock(min: Int) = if (min < 60) "$min min" else "${min / 60} h" + if (min % 60 == 0) "" else " ${min % 60} min"
+internal fun stepLabel(min: Int) = if (min % 60 == 0) "${min / 60} h" else "$min min"
 
-private fun LabNode.art() = when (this) {
+internal fun LabNode.art() = when (this) {
     LabNode.SOLAR -> "kit_pv_array"
     LabNode.BATTERY -> "kit_battery"
     LabNode.GRID -> "kit_grid"
     LabNode.HOUSE -> "kit_meter"
 }
 
-private fun LabNode.tint(): Color = when (this) {
+internal fun LabNode.tint(): Color = when (this) {
     LabNode.SOLAR -> Palette.Gold
     LabNode.BATTERY -> Palette.BatteryGreen
     LabNode.GRID -> Palette.GridCoral
@@ -70,7 +70,7 @@ private fun LabNode.tint(): Color = when (this) {
  * callouts' pure simulation model.
  */
 @Composable
-fun SolarLabScreen(scroll: ScrollState, onBack: () -> Unit) {
+fun SolarLabScreen(scroll: ScrollState, onOpenPro: () -> Unit, onBack: () -> Unit) {
     var raw by rememberSaveable { mutableStateOf(Lab.encode(LabState())) }
     val s = Lab.decode(raw)
     val update: (LabState) -> Unit = { raw = Lab.encode(it) }
@@ -82,6 +82,7 @@ fun SolarLabScreen(scroll: ScrollState, onBack: () -> Unit) {
                 "Nothing here changes your cases, score, XP or daily run.",
             color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
         )
+        SolarLabProCard(onOpenPro)
         LabSection("Presets")
         Presets(s, update)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -99,7 +100,7 @@ fun SolarLabScreen(scroll: ScrollState, onBack: () -> Unit) {
 }
 
 @Composable
-private fun LabSection(text: String) {
+internal fun LabSection(text: String) {
     Text(
         text.uppercase(Locale.US), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold,
         letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 2.dp).semantics { heading() },
@@ -215,7 +216,7 @@ private fun NodeTile(node: LabNode, s: LabState, r: LabReading, modifier: Modifi
 }
 
 @Composable
-private fun FlowLine(f: LabFlow) {
+internal fun FlowLine(f: LabFlow) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 28.dp).clearAndSetSemantics { contentDescription = "${f.from.label} to ${f.to.label}, ${w(f.watts)}" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -275,7 +276,7 @@ private fun TimeControls(s: LabState, r: LabReading, update: (LabState) -> Unit)
 }
 
 @Composable
-private fun Total(label: String, value: String) {
+internal fun Total(label: String, value: String) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         Text(label, color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
         Text(value, color = Palette.Text, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"))
@@ -304,7 +305,7 @@ private fun Conditions(s: LabState, update: (LabState) -> Unit) {
 /** Accessible single-choice chips: a radio group with 48dp targets that wraps at large text. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> OptionRow(
+internal fun <T> OptionRow(
     title: String, options: List<T>, selected: T, art: String? = null,
     label: (T) -> String, sub: ((T) -> String)? = null, onSelect: (T) -> Unit,
 ) {
@@ -338,7 +339,7 @@ private fun <T> OptionRow(
 
 /** Starting charge in 5% steps; changing it starts a fresh run from that charge. */
 @Composable
-private fun SocStepper(s: LabState, update: (LabState) -> Unit) {
+internal fun SocStepper(s: LabState, update: (LabState) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ArtImage("kit_battery", Modifier.background(HomePalette.Paper, RoundedCornerShape(7.dp)).padding(2.dp).size(20.dp))
@@ -365,7 +366,7 @@ private fun SocStepper(s: LabState, update: (LabState) -> Unit) {
 }
 
 @Composable
-private fun StepButton(text: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun StepButton(text: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.Medium)
     Box(
         Modifier.heightIn(min = 48.dp).widthIn(min = 72.dp).clip(shape).alpha(if (enabled) 1f else 0.4f)

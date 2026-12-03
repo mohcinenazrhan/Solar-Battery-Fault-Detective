@@ -139,6 +139,8 @@ internal fun BrandHeader(onOpenSettings: () -> Unit) {
 @Composable
 internal fun FieldRecordCard(
     cases: List<CaseDef>, states: Map<String, MissionState>, drill: DrillRecord, onOpenProfile: (() -> Unit)? = null,
+    /** Profile passes the persona cutout as its avatar; Home keeps the statistics art. Falls back if the art is absent. */
+    avatar: String? = null,
 ) {
     val k = career(cases, states, drill)
     val rep = k.reputation
@@ -153,7 +155,16 @@ internal fun FieldRecordCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(contentAlignment = Alignment.BottomEnd) {
-            ArtImage("home_field_record", Modifier.size(44.dp))
+            if (avatar != null && drawableId(avatar) != 0) {
+                val well = RoundedCornerShape(Radius.Medium)
+                ArtImage(
+                    avatar,
+                    Modifier.size(60.dp).clip(well)
+                        .background(Brush.verticalGradient(listOf(HomePalette.EnamelHigh, HomePalette.EnamelDeep)), well)
+                        .border(1.dp, HomePalette.BrassMid, well),
+                    ContentScale.Crop, Alignment.TopCenter,
+                )
+            } else ArtImage("home_field_record", Modifier.size(44.dp))
             Text(
                 "${k.level}", color = Palette.NavyDeep, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.background(Palette.Gold, RoundedCornerShape(50)).padding(horizontal = 5.dp, vertical = 1.dp),

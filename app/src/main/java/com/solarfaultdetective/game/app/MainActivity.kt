@@ -34,6 +34,7 @@ import com.solarfaultdetective.game.feature.home.ProfileScreen
 import com.solarfaultdetective.game.feature.home.HowToPlayScreen
 import com.solarfaultdetective.game.feature.home.DrillScreen
 import com.solarfaultdetective.game.feature.home.SolarLabScreen
+import com.solarfaultdetective.game.feature.home.SolarLabProScreen
 import com.solarfaultdetective.game.core.engine.Drill
 import com.solarfaultdetective.game.core.data.DrillStore
 import com.solarfaultdetective.game.feature.mission.MissionScreen
@@ -180,6 +181,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onOpenCasebook = { navigate(Route.Casebook) },
                                         onOpenLab = { navigate(Route.Lab) },
+                                        onOpenLabPro = { navigate(Route.LabPro) },
                                         onOpenProfile = { navigate(Route.Profile) },
                                         onOpenGuide = { navigate(Route.Guide) },
                                         onOpenSettings = { navigate(Route.Settings) },
@@ -245,7 +247,9 @@ class MainActivity : ComponentActivity() {
                                     Route.Terms -> LegalDocumentScreen("Terms of use", "Terms", rememberScrollState(), onBack = ::back)
                                     Route.Acknowledgements -> AcknowledgementsScreen(rememberScrollState(), onBack = ::back)
                                     // Unscored sandbox: its state stays inside the screen and never reaches host, saves or the drill.
-                                    Route.Lab -> SolarLabScreen(rememberScrollState(), onBack = ::back)
+                                    Route.Lab -> SolarLabScreen(rememberScrollState(), onOpenPro = { navigate(Route.LabPro) }, onBack = ::back)
+                                    // Pro workshop: same separation as the lab; its board lives in one saveable string.
+                                    Route.LabPro -> SolarLabProScreen(rememberScrollState(), onBack = ::back)
                                 }
                             }
                         }

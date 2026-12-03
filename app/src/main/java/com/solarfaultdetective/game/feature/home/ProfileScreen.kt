@@ -11,8 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -39,18 +37,18 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
     val k = career(cases, states, drill)
 
     SolarScreen("Profile", onBack, scroll = scroll) {
-        ProfileIdentity(k)
-        FieldRecordCard(cases, states, drill)
-        ProfileHeading("Career")
+        // The Field Record is the Profile header: persona avatar, level, rank, XP, reputation and solved callouts.
+        FieldRecordCard(cases, states, drill, avatar = "profile_field_detective")
+        // Career keeps only what the header does not already show; the statistics art moves here from the record.
+        ProfileHeading("Career", art = "home_field_record")
         Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatRow("Rank", "${k.rank} · level ${k.level}")
-            StatRow("Experience", "${k.xp} XP · ${k.toNext} to level ${k.level + 1}")
-            StatRow("Reputation", k.reputation?.let { "$it · ${Progression.reputationLabel(it)}" } ?: "Solve a callout to start")
             StatRow("Chapters complete", "${k.chaptersDone} of ${roadmap(cases).size}")
             StatRow("Daily job", "Run ${Drill.currentStreak(drill, today)} · best ${drill.bestStreak} · ${drill.daysPlayed} days")
+            StatRow("Career medals", "${medalsEarned(cases, states).size} of ${CareerMedal.entries.size} earned")
             Text(
                 "XP: best score per callout, +${Progression.FIRST_SOLVE_XP} first solve, +${Progression.BADGE_XP} per badge, " +
-                    "+${Progression.CHAPTER_XP} per chapter, plus daily job XP. Reputation is your average best score.",
+                    "+${Progression.CHAPTER_XP} per chapter, plus daily job XP. Reputation is your average best score" +
+                    (if (k.reputation == null) "; solve a callout to start it." else "."),
                 color = Palette.Muted, fontSize = 12.sp, lineHeight = 17.sp,
             )
         }
@@ -75,34 +73,6 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
                     }
                 }
             }
-        }
-    }
-}
-
-/** Portrait beside the player's identity and current rank. The portrait is decorative; the text carries the meaning. */
-@Composable
-private fun ProfileIdentity(k: Career) {
-    val shape = RoundedCornerShape(Radius.Large)
-    val big = LocalDensity.current.fontScale >= 1.5f
-    Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.verticalGradient(listOf(HomePalette.EnamelHigh, HomePalette.PanelBlue, HomePalette.EnamelDeep)), shape)
-            .border(1.dp, HomePalette.BrassMid, shape)
-            .semantics(mergeDescendants = true) { contentDescription = "Field detective. Level ${k.level}, ${k.rank}. ${k.solved} of ${k.total} callouts solved." },
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        if (drawableId("profile_field_detective") != 0) ArtImage(
-            "profile_field_detective",
-            Modifier.padding(start = 4.dp, top = 8.dp).size(if (big) 88.dp else 112.dp).clearAndSetSemantics { },
-            ContentScale.Crop, Alignment.TopCenter,
-        )
-        Column(
-            Modifier.weight(1f).padding(start = 10.dp, end = 14.dp, top = 14.dp, bottom = 14.dp).align(Alignment.CenterVertically),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("FIELD DETECTIVE", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-            Text(k.rank, color = Color.White, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
-            Text("Level ${k.level} · ${k.solved} of ${k.total} callouts solved", color = HomePalette.Highlight, fontSize = 12.5.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -158,8 +128,12 @@ internal fun badgeGlyph(b: RunBadge): String = when (b) {
 }
 
 @Composable
-private fun ProfileHeading(text: String) {
-    Text(text, color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+private fun ProfileHeading(text: String, art: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Decorative; the heading text carries the meaning.
+        if (art != null) ArtImage(art, Modifier.size(36.dp).clearAndSetSemantics { })
+        Text(text, color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+    }
 }
 
 @Composable

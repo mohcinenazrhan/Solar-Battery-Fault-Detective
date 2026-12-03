@@ -65,6 +65,8 @@ data class LabState(
     val importWh: Double = 0.0,
     val exportWh: Double = 0.0,
     val unservedWh: Double = 0.0,
+    /** Solar held back with nowhere to go (Solar Lab Pro only). */
+    val curtailedWh: Double = 0.0,
     /** Charge at the start of the most recent step; negative before the first step. */
     val lastStepFromSoc: Double = -1.0,
     val lastStepMinutes: Int = 0,
@@ -88,6 +90,10 @@ data class LabReading(
     val event: String,
     val chargeAllowed: Boolean,
     val soc: Double,
+    /** Solar the inverter holds back because nothing can take it (Solar Lab Pro islands only; the simple lab never curtails). */
+    val curtailedW: Int = 0,
+    /** Whether a live grid is behind this reading; with none, a clipped step is curtailed or unserved instead of traded. */
+    val gridLive: Boolean = true,
 ) {
     val unservedW: Int get() = loadW - servedW
     /** Positive charging, negative supplying the house. */
@@ -153,7 +159,7 @@ object Lab {
             // C06 behaviour: the inverter waits for the grid. Nothing flows; the house has no supply.
             return LabReading(
                 s.sun.lightWm2, available, 0, v.pvVoltageV, s.load.watts, 0, 0, 0, 0, 0,
-                v.inverterStatus, "Standby", v.eventCode, v.tempOk, soc,
+                v.inverterStatus, "Standby", v.eventCode, v.tempOk, soc, gridLive = false,
             )
         }
         val charge = v.chargeW
@@ -161,30 +167,42 @@ object Lab {
         val discharge = if (soc <= 0.0) 0 else v.dischargeW
         val served = s.load.watts
         val import = (served - v.pvPowerW - discharge).coerceAtLeast(0)
-        val stage = when {
-            charge > 0 -> v.chargeStage
-            discharge > 0 -> "Discharging"
-            !v.tempOk && v.surplusW > 0 -> v.chargeStage
-            soc >= 100.0 && v.surplusW > 0 -> "Full"
-            soc <= 0.0 -> "Empty"
-            else -> "Idle"
-        }
+        val stage = stage(v, charge, discharge, soc)
         return LabReading(
             s.sun.lightWm2, available, v.pvPowerW, v.pvVoltageV, s.load.watts, served, charge, discharge, import, v.exportW,
             v.inverterStatus, stage, v.eventCode, v.tempOk, soc,
         )
     }
 
+    /** Solar the virtual array could make in this light, before anything decides where it goes. */
+    fun pvAvailableW(sun: LabSun): Int = (sun.lightWm2 * W_PER_LIGHT).roundToInt()
+
+    /** Battery stage label shared by the simple lab and Pro. */
+    internal fun stage(v: SimView, charge: Int, discharge: Int, soc: Double): String = when {
+        charge > 0 -> v.chargeStage
+        discharge > 0 -> "Discharging"
+        !v.tempOk && v.surplusW > 0 -> v.chargeStage
+        soc >= 100.0 && v.surplusW > 0 -> "Full"
+        soc <= 0.0 -> "Empty"
+        else -> "Idle"
+    }
+
     /** Advances the virtual clock by [minutes], accruing charge or discharge minute by minute within 0..100%. */
-    fun step(s: LabState, minutes: Int = s.stepMinutes): LabState {
+    fun step(s: LabState, minutes: Int = s.stepMinutes): LabState = integrate(s, minutes) { read(s, it) }
+
+    /**
+     * The shared time stepper: [readAt] gives the instant for a charge level (simple lab or a Pro topology). When the 0..100%
+     * bound clips a minute, the clipped share is traded with a live grid, or curtailed / left unserved without one.
+     */
+    internal fun integrate(s: LabState, minutes: Int, readAt: (Double) -> LabReading): LabState {
         if (minutes <= 0) return s
         var soc = s.soc
         var solar = s.solarWh; var load = s.loadWh; var charge = s.chargeWh; var discharge = s.dischargeWh
-        var imp = s.importWh; var exp = s.exportWh; var unserved = s.unservedWh
+        var imp = s.importWh; var exp = s.exportWh; var unserved = s.unservedWh; var curtailed = s.curtailedWh
         var t = 0
         while (t < minutes) {
             val dt = minOf(DT_MIN, minutes - t)
-            val r = read(s, soc)
+            val r = readAt(soc)
             val h = dt / 60.0
             val netWh = r.batteryW * h
             // Bound the energy actually stored or drawn by the room left in the battery.
@@ -194,17 +212,25 @@ object Lab {
             // When the bound clips a step, the clipped share is exported (charging) or imported (discharging) instead.
             val cWh = r.chargeW * h * (if (netWh > 0) scale else 1.0)
             val dWh = r.dischargeW * h * (if (netWh < 0) scale else 1.0)
-            solar += r.pvW * h; load += r.servedW * h
+            val clipC = r.chargeW * h - cWh
+            val clipD = r.dischargeW * h - dWh
             charge += cWh; discharge += dWh
-            exp += r.exportW * h + (r.chargeW * h - cWh)
-            imp += r.importW * h + (r.dischargeW * h - dWh)
-            unserved += r.unservedW * h
+            unserved += r.unservedW * h; curtailed += r.curtailedW * h
+            if (r.gridLive) {
+                solar += r.pvW * h; load += r.servedW * h
+                exp += r.exportW * h + clipC
+                imp += r.importW * h + clipD
+            } else {
+                solar += r.pvW * h - clipC; curtailed += clipC
+                load += r.servedW * h - clipD; unserved += clipD
+                exp += r.exportW * h; imp += r.importW * h
+            }
             t += dt
         }
         return s.copy(
             soc = soc, minutes = s.minutes + minutes,
             solarWh = solar, loadWh = load, chargeWh = charge, dischargeWh = discharge,
-            importWh = imp, exportWh = exp, unservedWh = unserved,
+            importWh = imp, exportWh = exp, unservedWh = unserved, curtailedWh = curtailed,
             lastStepFromSoc = s.soc, lastStepMinutes = minutes,
         )
     }
