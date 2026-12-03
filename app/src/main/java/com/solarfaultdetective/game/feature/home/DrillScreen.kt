@@ -167,7 +167,7 @@ fun DrillScreen(
             EvidenceChartCard(visual.chart)
         } else {
             DailyHeader(daily, practiceOnly, stage, progress.solved, slot)
-            if (!progress.started) ModeChooser(progress.timed, target, Drill.completedBefore(record, today)) { on ->
+            if (!progress.started) ModeChooser(progress.timed, target, Drill.completedBefore(record, today), practiceOnly) { on ->
                 val next = Drill.setTimed(progress, on)
                 liveMs = 0
                 update(next)
@@ -193,7 +193,7 @@ fun DrillScreen(
                 }
                 DailyStage.PRINCIPLE -> {
                     QuestionCard("WHAT IT SHOWS", question, progress.tried, progress.solved, ::pick)
-                    EvidenceChartCard(visual.chart)
+                    EvidenceChartCard(visual.chart, showTakeaway = progress.solved)
                 }
             }
             if (evidenceIn) PowerFlowCard(visual.flow, revealed = true)
@@ -203,21 +203,28 @@ fun DrillScreen(
 
 /** Standard (no clock) stays the default; the timed run is the same job against a transparent target. */
 @Composable
-private fun ModeChooser(timed: Boolean, target: Int, completed: Int, onChange: (Boolean) -> Unit) {
+private fun ModeChooser(timed: Boolean, target: Int, completed: Int, practice: Boolean, onChange: (Boolean) -> Unit) {
+    val xp = if (practice) "0 XP" else "Up to ${Drill.xpFor(Drill.ROUNDS)} XP"
+    val xpNote = if (practice) "Practice earns 0 XP: today's job is already scored."
+    else "${Drill.COMPLETION_XP} XP to finish + ${Drill.XP_PER_FIRST_TRY} per first-try round. The clock adds no XP."
     if (target <= 0) {
         val left = DailyChallenge.TIMER_UNLOCK - completed
-        Text(
-            "Timed runs unlock after ${DailyChallenge.TIMER_UNLOCK} completed daily jobs ($left to go). No clock today: take your time.",
-            color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ModeChip("Standard", "No clock · $xp", true, Modifier.fillMaxWidth()) { onChange(false) }
+            Text(xpNote, color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(
+                "Timed runs unlock after ${DailyChallenge.TIMER_UNLOCK} completed daily jobs ($left to go). No clock today: take your time.",
+                color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
+            )
+        }
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModeChip("Standard", "No clock", !timed, Modifier.weight(1f).fillMaxHeight()) { onChange(false) }
-            ModeChip("Timed", "Target ${DailyTimer.clock(target * 1000L)}", timed, Modifier.weight(1f).fillMaxHeight()) { onChange(true) }
+            ModeChip("Standard", "No clock · $xp", !timed, Modifier.weight(1f).fillMaxHeight()) { onChange(false) }
+            ModeChip("Timed", "Target ${DailyTimer.clock(target * 1000L)} · $xp", timed, Modifier.weight(1f).fillMaxHeight()) { onChange(true) }
         }
-        Text("Same job and the same XP either way. The clock pauses when you leave and you can still finish after it runs out.",
+        Text("$xpNote The clock pauses when you leave and you can still finish after it runs out.",
             color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }

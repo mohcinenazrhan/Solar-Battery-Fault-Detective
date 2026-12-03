@@ -19,7 +19,8 @@ data class DailyFlow(
 /** One bar of a comparison chart. [fraction] is the bar length (0..1); [highlight] marks the value the evidence is about. */
 data class DailyBar(val label: String, val value: String, val fraction: Float, val highlight: Boolean = false)
 
-data class DailyChart(val title: String, val caption: String, val bars: List<DailyBar>)
+/** [takeaway] is the one-line comparison to read off the bars; the screen shows it only once the evidence is unlocked. */
+data class DailyChart(val title: String, val caption: String, val bars: List<DailyBar>, val takeaway: String = "")
 
 /** Everything the daily screen draws for a job, from the case's modelled values. */
 data class DailyVisual(
@@ -52,6 +53,9 @@ object DailyVisuals {
                     "Output at steady light",
                     "Earlier samples from the model. Highlighted rows give less than that light normally gives.",
                     rows.map { DailyBar(it.label, "${it.pvPowerW} W · ${it.lightWm2} W/m²", it.pvPowerW / max.toFloat(), it.low) },
+                    rows.count { it.low }.let { n ->
+                        if (n > 0) "$n of ${rows.size} samples give less than that light normally gives." else "Output matches the light in every sample."
+                    },
                 )
             }
             part in setOf("gateway", "meter") && (p.fault == FaultKind.STALE_FEED || p.fault == FaultKind.SENSOR_BIAS) -> {
@@ -63,19 +67,37 @@ object DailyVisuals {
                         DailyBar("Dashboard shows", "${v.gatewayLoadW} W", v.gatewayLoadW / max.toFloat(), part == "gateway"),
                         DailyBar("Local meter", "${v.loadW} W", v.loadW / max.toFloat(), part == "meter"),
                     ),
+                    (v.gatewayLoadW - v.loadW).let { d ->
+                        if (d == 0) "Dashboard and local meter agree." else "Dashboard reads ${abs(d)} W ${if (d > 0) "higher" else "lower"} than the local meter."
+                    },
                 )
             }
             part in setOf("battery", "gateway") && tool != "clamp" && v.batteryTempC != null && (v.ambientC != null || p.chargeMinTempC != null) -> {
-                fun f(t: Int) = ((t + 20) / 60f).coerceIn(0.02f, 1f)
                 val min = p.chargeMinTempC
+                val temps = listOfNotNull(v.batteryTempC, v.ambientC, min)
+                // Temperatures can be negative, so the bars use a stated range instead of a zero baseline.
+                val lo = minOf(temps.min(), 0) - 5
+                val hi = maxOf(temps.max(), 30) + 5
+                fun f(t: Int) = ((t - lo) / (hi - lo).toFloat()).coerceIn(0.02f, 1f)
                 DailyChart(
                     "Temperatures in the model",
-                    if (min != null) "The model only allows charging from $min °C upward." else "Modelled battery and outdoor temperatures right now.",
+                    (if (min != null) "The model only allows charging from $min °C upward." else "Modelled battery and outdoor temperatures right now.") +
+                        " Bars span $lo to $hi °C.",
                     listOfNotNull(
                         DailyBar("Battery", "${v.batteryTempC} °C", f(v.batteryTempC!!), part == "battery"),
                         v.ambientC?.let { DailyBar("Outdoor air", "$it °C", f(it), part == "gateway") },
                         min?.let { DailyBar("Charging allowed from", "$it °C", f(it)) },
                     ),
+                    when {
+                        min != null -> v.batteryTempC!!.let { t ->
+                            if (t < min) "Battery is ${min - t} °C below the charging minimum." else "Battery is at or above the charging minimum."
+                        }
+                        v.ambientC != null -> v.batteryTempC!!.let { t ->
+                            val d = t - v.ambientC!!
+                            if (d == 0) "Battery matches the outdoor air." else "Battery is ${abs(d)} °C ${if (d > 0) "warmer" else "colder"} than the outdoor air."
+                        }
+                        else -> ""
+                    },
                 )
             }
             part == "battery" && p.taperStartPercent >= 0 && tool != "clamp" -> DailyChart(
@@ -85,6 +107,8 @@ object DailyVisuals {
                     DailyBar("Battery now", SimView.pct(v.socPercent), (v.socPercent / 100.0).toFloat(), true),
                     DailyBar("Taper starts", SimView.pct(p.taperStartPercent), (p.taperStartPercent / 100.0).toFloat()),
                 ),
+                if (v.socPercent >= p.taperStartPercent) "Above the taper start, so charging is limited to ${p.taperChargeW} W."
+                else "Below the taper start, so charging is not limited yet.",
             )
             part in setOf("weather", "pv") && v.lightWm2 > 0 && v.expectedPvW(v.lightWm2) > 0 -> {
                 val expected = v.expectedPvW(v.lightWm2)
@@ -96,6 +120,7 @@ object DailyVisuals {
                         DailyBar("Normal for this light", "$expected W", expected / max.toFloat()),
                         DailyBar("Array output now", "${v.pvPowerW} W", v.pvPowerW / max.toFloat(), true),
                     ),
+                    "Array gives ${Math.round(v.pvPowerW * 100f / expected)}% of what this light normally gives.",
                 )
             }
             else -> flowChart(v, part)
@@ -124,7 +149,14 @@ object DailyVisuals {
         val values = listOf(v.pvPowerW, v.loadW, abs(battery), v.exportW, held)
         val max = values.max().coerceAtLeast(1)
         val scaled = bars.mapIndexed { i, b -> b.copy(fraction = values.getOrElse(i) { 0 } / max.toFloat()) }
-        return DailyChart("Where the power goes", "Modelled flows at the inspected moment.", scaled)
+        val takeaway = when {
+            held > 0 -> "${w(held)} of spare solar is not being used."
+            battery < 0 -> "The battery is covering ${w(-battery)} of the house load."
+            v.exportW > 0 -> "${w(v.exportW)} of spare solar is going to the grid."
+            battery > 0 -> "Spare solar is charging the battery at ${w(battery)}."
+            else -> "No spare solar and no battery flow."
+        }
+        return DailyChart("Where the power goes", "Modelled flows at the inspected moment, all in watts.", scaled, takeaway)
     }
 
     private fun w(watts: Int) = if (watts >= 1000) "%.1f kW".format(Locale.US, watts / 1000.0) else "$watts W"
