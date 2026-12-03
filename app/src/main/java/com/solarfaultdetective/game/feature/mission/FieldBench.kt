@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,19 +22,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +54,7 @@ import com.solarfaultdetective.game.core.engine.Engine
 import com.solarfaultdetective.game.core.engine.Field
 import com.solarfaultdetective.game.core.engine.FieldDef
 import com.solarfaultdetective.game.core.engine.FieldKind
+import com.solarfaultdetective.game.core.engine.FieldZone
 import com.solarfaultdetective.game.core.engine.Intent
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.designsystem.SolarFonts
@@ -91,7 +100,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     // Engine feedback is shared with the rest of the mission; show it only after an action taken in this sheet.
     var acted by remember { mutableStateOf(false) }
     var tone by remember { mutableStateOf(Tone.Neutral) }
-    fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; dispatch(i) }
+    var last by remember { mutableStateOf<Intent?>(null) }
+    fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; dispatch(i) }
     SolarSheet(onDismiss = onClose) {
         SheetTitle(f.title, f.intro) { Pill(if (done) "RECORDED" else "VIRTUAL", if (done) Palette.Good else Palette.Steel) }
         when (f.kind) {
@@ -101,6 +111,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.CLIP_CURVE -> CurveBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.FLOW_COMPARE -> FlowBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.SHADE_FRAME -> FrameBench(case, f, state) { act(Intent.FieldAdjust(it)) }
         }
         Spacer(Modifier.height(10.dp))
         val current = Field.current(case, state)
@@ -111,15 +122,22 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
                 if (done && Engine.missingRequired(case, state).isEmpty()) CtaButton("Choose diagnosis", m, minHeight = MissionCtaHeight, onClick = onDiagnose)
                 else if (done) CtaButton("Back to inspecting", m, minHeight = MissionCtaHeight, onClick = onClose)
                 else CtaButton(
-                    "Record comparison", m, status = "${state.fieldSamples.size} readings logged", locked = state.fieldSamples.size < 2,
-                    minHeight = MissionCtaHeight,
+                    if (state.fieldAsk) "Comparison ready" else "Record comparison", m, status = "${state.fieldSamples.size} readings logged",
+                    locked = state.fieldSamples.size < 2 || state.fieldAsk, minHeight = MissionCtaHeight,
                 ) { act(Intent.FieldRecord, Tone.Caution) }
             },
         )
-        if (acted && state.feedback.isNotBlank()) {
+        // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.
+        if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
+        if (acted && state.feedback.isNotBlank() && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord
             FeedbackPanel(
-                if (recorded) "New clue recorded" else if (tone == Tone.Caution) "Not conclusive yet" else "Bench",
+                when {
+                    recorded -> "New clue recorded"
+                    last is Intent.FieldInterpret -> "Not quite"
+                    tone == Tone.Caution -> "Not conclusive yet"
+                    else -> "Bench"
+                },
                 Modifier.padding(top = 10.dp),
                 tone = if (recorded) Tone.Success else tone,
                 body = state.feedback,
@@ -395,9 +413,11 @@ private fun MeterFace(title: String, art: String, watts: Int, color: Color, modi
 private fun CurveBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
     val cur = Field.current(case, state) ?: return
     val slots = f.slots
-    val samples = slots.mapNotNull { Field.sampleAt(case, it.id) }
     val idx = slots.indexOfFirst { it.id == cur.key }.coerceAtLeast(0)
-    CurveChart(samples, idx, cur.ratingW)
+    // Only what the player has looked at: the logged readings and the time on screen, at their place on the day axis.
+    val shown = slots.withIndex().filter { (_, sl) -> sl.id == cur.key || sl.id in state.fieldSamples }
+        .mapNotNull { (i, sl) -> Field.sampleAt(case, sl.id)?.let { ChartPoint(i, it, sl.id in state.fieldSamples) } }
+    CurveChart(shown, slots.size, idx, cur.ratingW)
     Spacer(Modifier.height(6.dp))
     var drag by rememberSaveable { mutableStateOf<Float?>(null) }
     Slider(
@@ -421,44 +441,56 @@ private fun CurveBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
         Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp)
             .clearAndSetSemantics {
                 contentDescription = "${cur.label}: light ${cur.lightWm2} watts per square metre, the light could give about ${cur.expectedPvW} watts, " +
-                    "output ${cur.pvW} watts. ${if (cur.atRating) "Held at the ${cur.ratingW} watt rating" else "Below the rating, following the light"}"
+                    "output ${cur.pvW} watts. Inverter rating ${cur.ratingW} watts."
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier.weight(1f))
         BigValue("COULD GIVE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier.weight(1f))
-        BigValue("OUTPUT", kw(cur.pvW), if (cur.atRating) Palette.Caution else Palette.Gold, Modifier.weight(1f))
+        BigValue("OUTPUT", kw(cur.pvW), Palette.Gold, Modifier.weight(1f))
     }
-    Spacer(Modifier.height(6.dp))
-    Pill(if (cur.atRating) "HELD AT ${kw(cur.ratingW).uppercase(Locale.US)} RATING" else "BELOW RATING · FOLLOWS LIGHT", if (cur.atRating) Palette.Caution else Palette.Good)
 }
 
-/** Output (solid gold) against what the light could give (dashed), with the inverter rating line and the selected time. */
+private data class ChartPoint(val slot: Int, val s: Field.Sample, val logged: Boolean)
+
+/**
+ * Output (solid gold) and what the light could give (hollow) at the logged times and the time on screen only, placed on a
+ * fixed day axis, with the inverter's nameplate rating line. Nothing is drawn for times the player has not looked at, and
+ * no point is marked as meaning anything: reading the chart is the player's job.
+ */
 @Composable
-private fun CurveChart(samples: List<Field.Sample>, selected: Int, ratingW: Int) {
-    if (samples.isEmpty()) return
-    val top = (samples.maxOf { maxOf(it.expectedPvW, it.pvW) }.coerceAtLeast(ratingW) * 1.1f).coerceAtLeast(1f)
+private fun CurveChart(points: List<ChartPoint>, slotCount: Int, selected: Int, ratingW: Int) {
+    if (points.isEmpty()) return
+    val top = (points.maxOf { maxOf(it.s.expectedPvW, it.s.pvW) }.coerceAtLeast(ratingW) * 1.15f).coerceAtLeast(1f)
+    val logged = points.filter { it.logged }
+    val spoken = if (logged.isEmpty()) "No readings logged yet." else
+        "${logged.size} logged: " + logged.joinToString("; ") { "${it.s.time}, light ${it.s.lightWm2}, could give about ${it.s.expectedPvW} watts, output ${it.s.pvW} watts" } + "."
     Box(
         Modifier.fillMaxWidth().height(150.dp).panel(Radius.Medium, fill = Palette.NavyDeep).padding(10.dp)
-            .clearAndSetSemantics { contentDescription = "Output curve chart. Output flattens at the ${ratingW} watt rating around midday while the light could give more." },
+            .clearAndSetSemantics { contentDescription = "Output chart. Inverter rating line at $ratingW watts. $spoken" },
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
-            fun x(i: Int) = if (samples.size < 2) w / 2 else w * i / (samples.size - 1)
+            val pad = 8.dp.toPx()
+            fun x(i: Int) = if (slotCount < 2) w / 2 else pad + (w - 2 * pad) * i / (slotCount - 1)
             fun y(v: Int) = h - h * v / top
             val ry = y(ratingW)
-            drawLine(Palette.Caution.copy(alpha = 0.8f), Offset(0f, ry), Offset(w, ry), strokeWidth = 1.5.dp.toPx(),
+            drawLine(Palette.Steel.copy(alpha = 0.8f), Offset(0f, ry), Offset(w, ry), strokeWidth = 1.5.dp.toPx(),
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-            val avail = Path().apply { samples.forEachIndexed { i, s -> if (i == 0) moveTo(x(i), y(s.expectedPvW)) else lineTo(x(i), y(s.expectedPvW)) } }
-            drawPath(avail, Palette.Muted, style = Stroke(width = 2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f))))
-            val out = Path().apply { samples.forEachIndexed { i, s -> if (i == 0) moveTo(x(i), y(s.pvW)) else lineTo(x(i), y(s.pvW)) } }
-            drawPath(out, Palette.Gold, style = Stroke(width = 3.dp.toPx()))
-            samples.forEachIndexed { i, s -> drawCircle(if (s.atRating) Palette.Caution else Palette.Gold, radius = 4.dp.toPx(), center = Offset(x(i), y(s.pvW))) }
-            val sx = x(selected.coerceIn(0, samples.lastIndex))
-            drawLine(Palette.Text.copy(alpha = 0.6f), Offset(sx, 0f), Offset(sx, h), strokeWidth = 1.dp.toPx())
+            val sx = x(selected.coerceIn(0, (slotCount - 1).coerceAtLeast(0)))
+            drawLine(Palette.Text.copy(alpha = 0.5f), Offset(sx, 0f), Offset(sx, h), strokeWidth = 1.dp.toPx())
+            if (logged.size >= 2) {
+                val out = Path().apply { logged.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.slot), y(p.s.pvW)) else lineTo(x(p.slot), y(p.s.pvW)) } }
+                drawPath(out, Palette.Gold.copy(alpha = 0.7f), style = Stroke(width = 2.dp.toPx()))
+            }
+            points.forEach { p ->
+                drawCircle(Palette.Muted, radius = 4.dp.toPx(), center = Offset(x(p.slot), y(p.s.expectedPvW)), style = Stroke(width = 1.5.dp.toPx()))
+                drawCircle(Palette.Gold, radius = if (p.logged) 5.dp.toPx() else 4.dp.toPx(), center = Offset(x(p.slot), y(p.s.pvW)),
+                    style = if (p.logged) androidx.compose.ui.graphics.drawscope.Fill else Stroke(width = 2.dp.toPx()))
+            }
         }
-        Text("Rating ${kw(ratingW)}", color = Palette.Caution, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopEnd))
-        Text("— output   - - light could give", color = Palette.Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart))
+        Text("Rating ${kw(ratingW)}", color = Palette.Steel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopEnd))
+        Text("● output   ○ light could give", color = Palette.Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -540,6 +572,202 @@ private fun FlowBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect:
     }
 }
 
+// ---- Inspection frame (C02) ------------------------------------------------------------------------
+
+/** Roof array outline in the partial-shade artwork, normalised: top-left, top-right, bottom-right, bottom-left. */
+private val ROOF_TL = Offset(0.23f, 0.17f)
+private val ROOF_TR = Offset(0.53f, 0.08f)
+private val ROOF_BR = Offset(0.43f, 0.275f)
+private val ROOF_BL = Offset(0.08f, 0.35f)
+private val FrameCyan = Color(0xFF5FD8EE)
+
+/** Point at (u along the array, v down it) inside the roof outline, in normalised art coordinates. */
+private fun roofAt(u: Float, v: Float): Offset {
+    val top = ROOF_TL + (ROOF_TR - ROOF_TL) * u
+    val bottom = ROOF_BL + (ROOF_BR - ROOF_BL) * u
+    return top + (bottom - top) * v
+}
+
+/** Inverse of [roofAt] by a few Newton steps; returns (u, v), which lie in 0..1 when the point is on the array. */
+internal fun roofUv(p: Offset): Offset {
+    var u = 0.5f; var v = 0.5f
+    repeat(8) {
+        val f = roofAt(u, v) - p
+        val du = (ROOF_TR - ROOF_TL) * (1 - v) + (ROOF_BR - ROOF_BL) * v
+        val dv = (ROOF_BL - ROOF_TL) * (1 - u) + (ROOF_BR - ROOF_TR) * u
+        val det = du.x * dv.y - du.y * dv.x
+        if (kotlin.math.abs(det) < 1e-6f) return Offset(u, v)
+        u -= (f.x * dv.y - f.y * dv.x) / det
+        v -= (du.x * f.y - du.y * f.x) / det
+    }
+    return Offset(u, v)
+}
+
+/** The panel group under a normalised art point, or null when the point is off the array. */
+internal fun zoneAt(zones: List<FieldZone>, p: Offset): FieldZone? {
+    val uv = roofUv(p)
+    if (uv.x !in 0f..1f || uv.y !in 0f..1f) return null
+    return zones.firstOrNull { uv.x >= it.u0 && uv.x <= it.u1 && uv.y >= it.v0 && uv.y <= it.v1 }
+}
+
+private fun zoneCenter(z: FieldZone) = roofAt((z.u0 + z.u1) / 2f, (z.v0 + z.v1) / 2f)
+
+/**
+ * The roof art with a genuinely draggable inspection frame. Dragging (or tapping the roof) reads the panel group under the
+ * frame at once; the 48 dp group buttons below select the same groups without a gesture. Only the selected group is
+ * dispatched (and saved); the frame's in-between drag position is visual and snaps to the group's centre on release.
+ */
+@Composable
+private fun FrameBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
+    val cur = Field.current(case, state) ?: return
+    val zone = f.zones.firstOrNull { it.id == cur.key } ?: return
+    val artId = sceneDrawableId(case.scene)
+    var drag by remember { mutableStateOf<Offset?>(null) }
+    // The gesture keeps running across zone changes, so it reads the latest selection and callback instead of restarting.
+    val selected by rememberUpdatedState(zone)
+    val select by rememberUpdatedState(onSelect)
+    val offArray = drag?.let { zoneAt(f.zones, it) == null } == true
+    if (artId != 0) {
+        val painter = painterResource(artId)
+        val aspect = painter.intrinsicSize.let { if (it.width > 0 && it.height > 0) it.width / it.height else 1.5f }
+        val pos = drag ?: zoneCenter(zone)
+        val shape = RoundedCornerShape(Radius.Medium)
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).border(1.dp, Palette.Line, shape)
+                .pointerInput(f.zones) {
+                    detectTapGestures { t ->
+                        val p = Offset(t.x / size.width, t.y / size.height)
+                        zoneAt(f.zones, p)?.let { select(it.id) }
+                    }
+                }
+                .pointerInput(f.zones) {
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            val c = zoneCenter(selected)
+                            val near = kotlin.math.abs(start.x - c.x * size.width) < 64.dp.toPx() && kotlin.math.abs(start.y - c.y * size.height) < 64.dp.toPx()
+                            drag = if (near) c else Offset(start.x / size.width, start.y / size.height)
+                        },
+                        onDrag = { change, amount ->
+                            change.consume()
+                            val d = (drag ?: zoneCenter(selected)) + Offset(amount.x / size.width, amount.y / size.height)
+                            val next = Offset(d.x.coerceIn(0f, 1f), d.y.coerceIn(0f, 1f))
+                            drag = next
+                            zoneAt(f.zones, next)?.let { z -> if (z.id != selected.id) select(z.id) }
+                        },
+                        onDragEnd = { drag = null },
+                        onDragCancel = { drag = null },
+                    )
+                }
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "Roof with inspection frame on the ${zone.label.lowercase(Locale.US)} panel group. " +
+                        "Drag the frame or tap a panel group to read it. Group buttons below do the same."
+                    customActions = f.zones.filter { it.id != zone.id }.map { z ->
+                        CustomAccessibilityAction("Move frame to ${z.label.lowercase(Locale.US)}") { onSelect(z.id); true }
+                    }
+                },
+        ) {
+            Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height
+                fun px(o: Offset) = Offset(o.x * w, o.y * h)
+                // Group outlines inside the array, and the tree's shadow where the model shades the panels.
+                f.zones.forEach { z ->
+                    val a = px(roofAt(z.u0, z.v0)); val b = px(roofAt(z.u1, z.v0)); val c = px(roofAt(z.u1, z.v1)); val d = px(roofAt(z.u0, z.v1))
+                    val path = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close() }
+                    if (z.shaded) drawPath(path, Color(0xFF0B1220).copy(alpha = 0.28f))
+                    drawPath(path, Palette.Gold.copy(alpha = if (z.id == zone.id) 0.95f else 0.45f), style = Stroke(width = (if (z.id == zone.id) 2.5f else 1.2f).dp.toPx()))
+                }
+                // The frame: a cyan viewfinder with corner ticks, centred on the finger or the selected group.
+                val c = px(pos)
+                val fw = 64.dp.toPx(); val fh = 46.dp.toPx()
+                val tl = Offset(c.x - fw / 2, c.y - fh / 2)
+                drawRect(Color(0xFF0B1220).copy(alpha = 0.25f), topLeft = tl, size = Size(fw, fh))
+                drawRect(if (offArray) Palette.Coral else FrameCyan, topLeft = tl, size = Size(fw, fh), style = Stroke(width = 3.dp.toPx()))
+                val t = 10.dp.toPx()
+                listOf(tl, Offset(tl.x + fw, tl.y), Offset(tl.x, tl.y + fh), Offset(tl.x + fw, tl.y + fh)).forEach { k ->
+                    val sx = if (k.x > c.x) -t else t; val sy = if (k.y > c.y) -t else t
+                    drawLine(Palette.Text, k, Offset(k.x + sx, k.y), strokeWidth = 3.dp.toPx())
+                    drawLine(Palette.Text, k, Offset(k.x, k.y + sy), strokeWidth = 3.dp.toPx())
+                }
+                drawCircle(Palette.Text, radius = 2.dp.toPx(), center = c)
+            }
+            Text(
+                if (offArray) "Off the array" else zone.label, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                    .background(Palette.NavyDeep.copy(alpha = 0.85f), RoundedCornerShape(Radius.Small)).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+        Text(
+            "Drag the frame across the roof, or tap a group below.", color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp,
+            modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { },
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Text("PANEL GROUPS", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
+    val big = LocalDensity.current.fontScale > 1.3f
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Two per row on a phone at normal text; one per row at large text so labels never truncate.
+        f.zones.chunked(if (big) 1 else 2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { z -> Chip(z.label, z.id == zone.id, Modifier.weight(1f), "${z.label} panel group") { onSelect(z.id) } }
+                if (row.size == 1 && !big) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    val desc = "${zone.label}, ${cur.panels} panels: ambient light ${cur.lightWm2} watts per square metre, the same for every reading. " +
+        "Group output ${cur.pvW} watts, ${cur.perPanelW} watts per panel."
+    ReadoutRow(
+        desc, big,
+        Triple("AMBIENT LIGHT", "${cur.lightWm2} W/m²", Palette.Text),
+        Triple("GROUP OUTPUT", "${cur.pvW} W", Palette.Gold),
+        Triple("PER PANEL", "${cur.perPanelW} W", Palette.Gold),
+    )
+    Text(
+        "Ambient light is held at the same value for every group, so only the group changes between readings.",
+        color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+/** Three big values side by side; stacked at large text so nothing truncates. One spoken summary for TalkBack. */
+@Composable
+private fun ReadoutRow(desc: String, big: Boolean, vararg cells: Triple<String, String, Color>) {
+    val m = Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp).clearAndSetSemantics { contentDescription = desc }
+    if (big) Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) { cells.forEach { (l, v, c) -> BigValue(l, v, c, Modifier) } }
+    else Row(m, verticalAlignment = Alignment.CenterVertically) { cells.forEach { (l, v, c) -> BigValue(l, v, c, Modifier.weight(1f)) } }
+}
+
+// ---- Interpretation --------------------------------------------------------------------------------
+
+/** Asked once the logged readings make a valid comparison. Each option is a 48 dp radio row; wrong picks stay marked. */
+@Composable
+private fun InterpretPanel(f: FieldDef, state: MissionState, onPick: (String) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 10.dp).panel(Radius.Large, border = Palette.Accent.copy(alpha = 0.8f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("YOUR READING", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
+        Text(f.question.ifBlank { "What do your readings show?" }, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            f.interpretations.forEach { c ->
+                val ruled = c.id in state.fieldWrong
+                val shape = RoundedCornerShape(Radius.Medium)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
+                        .background(Palette.Card, shape).border(1.dp, if (ruled) Palette.Coral.copy(alpha = 0.6f) else Palette.Line, shape)
+                        .selectable(selected = false, role = Role.RadioButton, onClick = { onPick(c.id) })
+                        .semantics { stateDescription = if (ruled) "Ruled out" else "Not chosen" }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(c.label, color = if (ruled) Palette.Muted else Palette.Text, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                    if (ruled) Text("Ruled out", color = Palette.Coral, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics { })
+                }
+            }
+        }
+    }
+}
+
 // ---- Logged readings -------------------------------------------------------------------------------
 
 @Composable
@@ -558,7 +786,8 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                 FieldKind.LOAD_TOGGLE -> Quad(r.label, "House ${r.houseW} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() }, if (r.batteryW < 0) Palette.Coral else Palette.Good)
                 FieldKind.TIME_SCRUB -> Quad(r.label, "${r.lightWm2} W/m²", "${r.pvW} W${if (r.low) " · low" else ""}", if (r.low) Palette.Coral else Palette.Gold)
                 FieldKind.METER_COMPARE -> Quad("${r.label} · meter ${r.houseW} W", "Dashboard ${r.dashboardW} W", "Gap ${signed(r.offsetW)}", if (r.offsetW != 0) Palette.Caution else Palette.Good)
-                FieldKind.CLIP_CURVE -> Quad(r.label, "${r.lightWm2} W/m² · could ${r.expectedPvW} W", "${r.pvW} W${if (r.atRating) " · at rating" else ""}", if (r.atRating) Palette.Caution else Palette.Gold)
+                FieldKind.CLIP_CURVE -> Quad(r.label, "${r.lightWm2} W/m² · could ${r.expectedPvW} W", "${r.pvW} W", Palette.Gold)
+                FieldKind.SHADE_FRAME -> Quad("${r.label} · ${r.panels} panels", "${r.lightWm2} W/m² · ${r.pvW} W", "${r.perPanelW} W/panel", Palette.Gold)
                 FieldKind.RECOVERY_TIMELINE -> Quad(
                     r.label, "House grid ${if (r.localGrid) "on" else "off"}",
                     "Dash ${r.feedTime}: ${if (r.feedGrid) "online" else "offline"}", if (r.localGrid != r.feedGrid) Palette.Caution else Palette.Good,

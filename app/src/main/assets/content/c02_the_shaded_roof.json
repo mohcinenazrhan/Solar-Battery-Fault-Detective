@@ -19,6 +19,31 @@
     "afterPvPowerW": 3200, "afterPvVoltageV": 365,
     "timeLabel": "12:15", "afterTimeLabel": "12:35"
   },
+  "field": {
+    "kind": "SHADE_FRAME",
+    "clue": "LOCAL_SHADE",
+    "title": "Inspection frame",
+    "intro": "Drag the frame over a group of panels on the roof, or tap a group below, to read that group's output. The model holds the ambient light at the same value for every reading. Nothing at the real house is touched.",
+    "cta": "Open inspection frame",
+    "instruction": "Open the inspection frame. Log readings from two different panel groups in the same light, record the comparison, then say what it shows.",
+    "question": "Same ambient light, different panel groups. What does your comparison show?",
+    "zones": [
+      {"id": "upper_west", "label": "Upper row, west", "panels": 4, "shaded": true, "u0": 0.0, "u1": 0.67, "v0": 0.0, "v1": 0.5},
+      {"id": "upper_east", "label": "Upper row, east", "panels": 2, "shaded": false, "u0": 0.67, "u1": 1.0, "v0": 0.0, "v1": 0.5},
+      {"id": "lower_west", "label": "Lower row, west", "panels": 3, "shaded": true, "u0": 0.0, "u1": 0.5, "v0": 0.5, "v1": 1.0},
+      {"id": "lower_east", "label": "Lower row, east", "panels": 3, "shaded": true, "u0": 0.5, "u1": 1.0, "v0": 0.5, "v1": 1.0}
+    ],
+    "interpretations": [
+      {"id": "SKY_DIM", "label": "The whole sky is too dim for full output", "correct": false,
+       "feedback": "Not a dim sky. Both readings were taken in the same {irr} W/m² ambient light, and dim light would lower every group alike."},
+      {"id": "INVERTER_CAP", "label": "The inverter is holding the whole array back", "correct": false,
+       "feedback": "Not the inverter. It takes power from every group the same way, so it can't make one group give far less per panel than another."},
+      {"id": "PART_LESS_LIGHT", "label": "Part of the array gets less light than the rest", "correct": true,
+       "feedback": "Right."},
+      {"id": "NO_DIFFERENCE", "label": "The groups perform about the same", "correct": false,
+       "feedback": "Look at the per-panel values in your log: in the same light one group gave several times more than the other."}
+    ]
+  },
   "proofClue": "PV_LOW_FOR_LIGHT",
   "requiredClues": ["LIGHT_BRIGHT", "PV_LOW_FOR_LIGHT", "LOCAL_SHADE"],
   "clues": [

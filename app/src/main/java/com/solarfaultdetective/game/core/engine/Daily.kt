@@ -144,7 +144,7 @@ object Drill {
      * by playing the bench in the callout, so it is never offered as a single tool press here.
      */
     fun toolSteps(c: CaseDef): List<GuideStep> = Guide.steps(c).filter { s ->
-        s.clue != c.field?.clue && c.observations.any { it.hotspot == s.hotspot && it.tool == s.tool && "{" !in Engine.render(c, it.text) }
+        (c.id in BENCH_AFTER_DAILY || s.clue != c.field?.clue) && c.observations.any { it.hotspot == s.hotspot && it.tool == s.tool && "{" !in Engine.render(c, it.text) }
     }
 
     /**
@@ -152,6 +152,12 @@ object Drill {
      * decoys, so the rotation, every same-day saved job id and the original builder's picks are exactly as before.
      */
     val NOT_IN_DAILY = setOf("C16", "C17", "C18")
+
+    /**
+     * Callouts that gained a field bench after the Daily rotation was fixed. The Daily tool round keeps their original
+     * one-tap evidence targets (the observations still exist), so the catalog, rotation and every saved pick stay identical.
+     */
+    val BENCH_AFTER_DAILY = setOf("C02")
 
     /** The callouts the Daily job draws on (jobs and decoys alike). */
     fun pool(cases: List<CaseDef>): List<CaseDef> = cases.filterNot { it.id in NOT_IN_DAILY }

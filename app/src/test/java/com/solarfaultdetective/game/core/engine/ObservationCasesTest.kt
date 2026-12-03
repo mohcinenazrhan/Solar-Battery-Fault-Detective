@@ -15,7 +15,8 @@ class ObservationCasesTest {
 
     private val facts = mapOf(
         "C01" to arrayOf(Intent.Inspect("weather", "multimeter"), Intent.Inspect("inverter", "log")),
-        "C02" to arrayOf(Intent.Inspect("weather", "multimeter"), Intent.Inspect("pv", "multimeter"), Intent.Inspect("pv", "thermal")),
+        // C02's shade clue comes from the inspection frame on fresh runs (see ShadeFrameTest).
+        "C02" to arrayOf(Intent.Inspect("weather", "multimeter"), Intent.Inspect("pv", "multimeter"), *Field.demo(c02).toTypedArray()),
     )
     private fun withFacts(c: CaseDef) = run(c, started(c), *facts.getValue(c.id))
     private fun correct(c: CaseDef) = c.hypotheses.first { it.correct }.id

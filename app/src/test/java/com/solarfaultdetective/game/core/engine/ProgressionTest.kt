@@ -83,7 +83,7 @@ class ProgressionTest {
             assertTrue(d.tool.options.all { it.art != null && it.finding.isNotBlank() && "{" !in it.finding })
             val used = d.tool.options.single { it.correct }
             assertTrue(c.observations.any {
-                it.tool == used.id && it.hotspot == d.partId && it.clue != null && it.clue != c.field?.clue
+                it.tool == used.id && it.hotspot == d.partId && it.clue != null && (c.id in Drill.BENCH_AFTER_DAILY || it.clue != c.field?.clue)
             })
             assertFalse(d.job.options.any { "{" in it.reason })
         }

@@ -29,7 +29,7 @@ object Engine {
     fun scoreBreakdown(case: CaseDef, s: MissionState): Score {
         val found = case.requiredClues.count { it in cluesFound(case, s) }
         val passed = s.verification?.passed == true
-        val slips = s.wrongGuesses.size + s.duplicateTaps + s.wrongRepairs.size + s.incompleteAttempts.size + s.hintsUsed
+        val slips = s.wrongGuesses.size + s.duplicateTaps + s.wrongRepairs.size + s.incompleteAttempts.size + s.hintsUsed + s.fieldWrong.size
         return Score(
             diagnosis = if (s.phase >= Phase.DIAGNOSED) 35 else 0,
             evidence = when {
@@ -87,7 +87,7 @@ object Engine {
                 else ok(s.copy(observations = s.observations + obs.id, feedback = text, hintText = if (clueOf(case, s, obs) == s.hintTarget) "" else s.hintText))
             }
 
-            is Intent.FieldAdjust, Intent.FieldLog, Intent.FieldRecord, Intent.FieldClear -> Field.reduce(case, s, intent)
+            is Intent.FieldAdjust, Intent.FieldLog, Intent.FieldRecord, Intent.FieldClear, is Intent.FieldInterpret -> Field.reduce(case, s, intent)
 
             is Intent.SubmitHypothesis -> {
                 if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Diagnosis is already made or not yet open.")

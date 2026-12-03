@@ -23,7 +23,18 @@
     "title": "Output curve",
     "intro": "Scrub today's clear-sky curve and log the light beside the output. The model shows what the light could give and the inverter's rating line. Nothing at the real house is switched.",
     "cta": "Open output curve",
-    "instruction": "Open the output curve. Log two times at the flat top with clearly different light, and one time below it, then record whether output follows the light.",
+    "instruction": "Open the output curve. Log times across the day with clearly different light, record the comparison, then say what your readings show.",
+    "question": "Compare output with the light in your readings. What do they show?",
+    "interpretations": [
+      {"id": "FOLLOWS_LIGHT", "label": "Output follows the light at every time logged", "correct": false,
+       "feedback": "Check your log: at two times with clearly different light, output read exactly the same."},
+      {"id": "FIXED_CEILING", "label": "Output stops at a fixed ceiling while the light keeps changing", "correct": true,
+       "feedback": "Right."},
+      {"id": "MIDDAY_SHADE", "label": "Something blocks part of the light at midday", "correct": false,
+       "feedback": "Shade would lower output unevenly as it moves. Your readings show the same exact value at different light, and output still follows the light at weaker times."},
+      {"id": "HEAT_FADE", "label": "Output fades as the panels warm through the day", "correct": false,
+       "feedback": "A heat loss would rise and fall gradually. Your readings hold one exact value across different light, then follow the light again."}
+    ],
     "slots": [
       {"id": "t0900", "day": "Today", "time": "09:00", "lightWm2": 480, "pvPowerW": 2700},
       {"id": "t1030", "day": "Today", "time": "10:30", "lightWm2": 720, "pvPowerW": 4050},

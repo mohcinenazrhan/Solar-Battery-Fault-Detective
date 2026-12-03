@@ -271,6 +271,10 @@ data class MissionState(
     val fieldClues: List<String> = emptyList(),
     /** The comparison text recorded with the bench clue, kept for the notebook and evidence recap. */
     val fieldRecord: String = "",
+    /** True once the logged readings made a valid comparison on a bench that asks for an interpretation; cleared when readings change. */
+    val fieldAsk: Boolean = false,
+    /** Wrong interpretations chosen on the bench, deduplicated; each costs one efficiency point like a wrong diagnosis. */
+    val fieldWrong: List<String> = emptyList(),
 )
 
 sealed interface Intent {
@@ -291,6 +295,8 @@ sealed interface Intent {
     data object FieldLog : Intent
     /** Field bench: record the clue, accepted only when the logged readings make a meaningful comparison. */
     data object FieldRecord : Intent
+    /** Field bench: choose what a valid comparison shows. The clue is recorded only for the reading the samples support. */
+    data class FieldInterpret(val id: String) : Intent
     /** Field bench: clear logged readings (recorded clues stay). */
     data object FieldClear : Intent
     data object Replay : Intent
@@ -300,6 +306,8 @@ sealed interface Intent {
 enum class Reject {
     WRONG_PHASE, EVIDENCE_REQUIRED, SAFETY_GATE, UNKNOWN_ID, VERIFICATION_FAILED,
     REPAIR_MISMATCH, VERIFICATION_INCOMPLETE, NOT_APPLICABLE, INCONCLUSIVE,
+    /** A bench comparison was read the wrong way. */
+    MISREAD,
 }
 
 sealed interface Outcome {

@@ -36,8 +36,9 @@ class DailyJobsTest {
             // Within a callout, jobs ask different questions about different evidence.
             assertEquals(c.id, mine.size, mine.map { it.step.question }.toSet().size)
             assertEquals(c.id, mine.size, mine.map { it.step.hotspot to it.step.tool }.toSet().size)
-            // A field-bench clue is never a one-tap daily target.
-            assertTrue(c.id, mine.none { it.step.clue == c.field?.clue })
+            // A field-bench clue is never a one-tap daily target, except on callouts whose bench came after the rotation was
+            // fixed (C02): they keep their original one-tap targets so the rotation and saved picks are unchanged.
+            if (c.id !in Drill.BENCH_AFTER_DAILY) assertTrue(c.id, mine.none { it.step.clue == c.field?.clue })
         }
     }
 

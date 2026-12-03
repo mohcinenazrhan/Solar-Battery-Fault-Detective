@@ -18,6 +18,8 @@ enum class FieldKind {
     RECOVERY_TIMELINE,
     /** Compare the dashboard's grid direction with the local meter at modelled operating points (C18). */
     FLOW_COMPARE,
+    /** Drag an inspection frame over panel groups on the roof art and compare their output at the same ambient light (C02). */
+    SHADE_FRAME,
 }
 
 /**
@@ -40,6 +42,20 @@ data class FieldMoment(
 /** A modelled house-load level for the meter comparison. */
 @Serializable data class FieldLevel(val id: String, val label: String, val loadW: Int)
 
+/**
+ * A panel group on the roof (C02). [u0]..[u1] and [v0]..[v1] place it inside the array outline of the scene art (0..1
+ * along and down the array). [shaded] groups share what the shaded part of the array makes; clear groups give their
+ * full share for the light. Group outputs always add up to the case's inspected PV output.
+ */
+@Serializable
+data class FieldZone(
+    val id: String, val label: String, val panels: Int, val shaded: Boolean,
+    val u0: Float, val u1: Float, val v0: Float = 0f, val v1: Float = 1f,
+)
+
+/** One way to read a bench comparison; the clue is recorded only when the correct reading is chosen for a valid comparison. */
+@Serializable data class FieldChoice(val id: String, val label: String, val correct: Boolean, val feedback: String)
+
 @Serializable
 data class FieldDef(
     val kind: FieldKind,
@@ -59,6 +75,11 @@ data class FieldDef(
     val slots: List<FieldSlot> = emptyList(),
     val levels: List<FieldLevel> = emptyList(),
     val moments: List<FieldMoment> = emptyList(),
+    val zones: List<FieldZone> = emptyList(),
+    /** When non-empty, a valid comparison must also be interpreted: the player picks one reading before the clue is recorded. */
+    val interpretations: List<FieldChoice> = emptyList(),
+    /** The neutral question asked with [interpretations]. */
+    val question: String = "",
 )
 
 /**
@@ -103,6 +124,9 @@ object Field {
         /** C18: signed grid flow (+ export, − import) at the local meter and on the dashboard. */
         val gridW: Int = 0,
         val dashGridW: Int = 0,
+        /** C02: panels in the framed group and output per panel; the ambient light is the same for every group. */
+        val panels: Int = 0,
+        val perPanelW: Int = -1,
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -122,6 +146,7 @@ object Field {
             FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
             FieldKind.METER_COMPARE, FieldKind.FLOW_COMPARE -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: f.levels.first().id)
             FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
+            FieldKind.SHADE_FRAME -> listOf(s.fieldSetting.firstOrNull { id -> f.zones.any { it.id == id } } ?: f.zones.first().id)
         }
     }
 
@@ -191,7 +216,26 @@ object Field {
                 val v = SimView(sim.copy(loadW = level.loadW), faultActive = true, lockout = false, minutes = 0)
                 Sample(key, level.label, houseW = v.loadW, pvW = v.pvPowerW, batteryW = v.netBatteryW, gridW = v.netGridW, dashGridW = v.dashboardGridW)
             }
+            FieldKind.SHADE_FRAME -> {
+                val z = f.zones.firstOrNull { it.id == key } ?: return null
+                val w = zoneW(case, z)
+                Sample(key, z.label, pvW = w, lightWm2 = sim.irradianceWm2, panels = z.panels, perPanelW = Math.round(w.toFloat() / z.panels.coerceAtLeast(1)))
+            }
         }
+    }
+
+    /**
+     * C02 model: clear groups give their full share of what this light normally gives; the shaded groups share the rest
+     * of the inspected output by panel count. The ambient light is the inspected sample's for every group.
+     */
+    fun zoneW(case: CaseDef, z: FieldZone): Int {
+        val zones = case.field?.zones.orEmpty()
+        val total = zones.sumOf { it.panels }.coerceAtLeast(1)
+        val full = Sim.faulted(case).expectedPvW(case.sim.irradianceWm2).toDouble() / total
+        if (!z.shaded) return Math.round(full * z.panels).toInt()
+        val clearW = zones.filter { !it.shaded }.sumOf { Math.round(full * it.panels).toInt() }
+        val shadedPanels = zones.filter { it.shaded }.sumOf { it.panels }.coerceAtLeast(1)
+        return Math.round((case.sim.pvPowerW - clearW).coerceAtLeast(0).toDouble() * z.panels / shadedPanels).toInt()
     }
 
     private fun no(text: String) = Verdict(false, text)
@@ -207,7 +251,24 @@ object Field {
             FieldKind.CLIP_CURVE -> clipVerdict(xs)
             FieldKind.RECOVERY_TIMELINE -> timelineVerdict(xs)
             FieldKind.FLOW_COMPARE -> flowVerdict(xs)
+            FieldKind.SHADE_FRAME -> frameVerdict(xs)
         }
+    }
+
+    /** C02: per-panel outputs this far apart in the same ambient light are a real difference, not noise. */
+    private const val FRAME_GAP = 0.5
+
+    private fun frameVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log a second panel group. One reading has nothing to compare with.")
+        val hi = xs.maxBy { it.perPanelW }; val lo = xs.minBy { it.perPanelW }
+        if (lo.perPanelW >= hi.perPanelW * FRAME_GAP)
+            return no("These groups give about the same output per panel in the same light. Frame another part of the array and compare again.")
+        return Verdict(
+            true,
+            "Recorded: in the same ${hi.lightWm2} W/m² ambient light, the ${hi.label.lowercase()} gave ${hi.perPanelW} W per panel but the " +
+                "${lo.label.lowercase()} gave only ${lo.perPanelW} W per panel. The light at the sensor is the same, so part of the array " +
+                "is getting less light than the rest: shade on part of the array.",
+        )
     }
 
     /** "08:05" as minutes since midnight. */
@@ -217,10 +278,10 @@ object Field {
         if (xs.size < 2) return no("Log at least two times on the curve. One sample can't show whether output follows the light.")
         val capped = xs.filter { it.atRating }.sortedBy { it.lightWm2 }
         val below = xs.filter { !it.atRating && !it.low && it.ratingW > 0 && it.pvW < it.ratingW }
-        if (capped.isEmpty()) return no("None of your samples reach the inverter's limit; each follows the light. Scrub toward midday, when the light is strongest.")
+        if (capped.isEmpty()) return no("Your readings don't include the strongest light of the day yet. Log times across the middle of the day too.")
         if (capped.size < 2 || capped.last().lightWm2 - capped.first().lightWm2 < CLIP_LIGHT_STEP)
-            return no("Log two times at the limit with clearly different light (at least $CLIP_LIGHT_STEP W/m² apart). Only then can you tell a flat top from steady light.")
-        if (below.isEmpty()) return no("Every sample sits at the limit. Log a time below it, to show the array still follows the light when it can.")
+            return no("Your strong-light readings have nearly the same light. Log strong-light times at least $CLIP_LIGHT_STEP W/m² apart, so a change in light could show in the output.")
+        if (below.isEmpty()) return no("All your readings come from the strongest part of the day. Log a time with weaker light too, to compare against.")
         val lo = capped.first(); val hi = capped.last(); val t = below.maxBy { it.pvW }
         return Verdict(
             true,
@@ -372,23 +433,51 @@ object Field {
                     val m = f.moments.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown moment.")
                     ok(s.copy(fieldSetting = listOf(m.id), feedback = ""))
                 }
+                FieldKind.SHADE_FRAME -> {
+                    val z = f.zones.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown panel group.")
+                    ok(s.copy(fieldSetting = listOf(z.id), feedback = ""))
+                }
             }
             Intent.FieldLog -> {
                 val k = key(case, setting(case, s))
                 val v = sampleAt(case, k)!!
                 if (k in s.fieldSamples) ok(s.copy(feedback = "Already logged: ${v.label}. Change the setting to log a new reading."))
-                else ok(s.copy(fieldSamples = (s.fieldSamples + k).takeLast(MAX_SAMPLES), feedback = "Logged: ${v.label}."))
+                // A changed set of readings needs a fresh check before it can be interpreted.
+                else ok(s.copy(fieldSamples = (s.fieldSamples + k).takeLast(MAX_SAMPLES), fieldAsk = false, feedback = "Logged: ${v.label}."))
             }
-            Intent.FieldClear -> ok(s.copy(fieldSamples = emptyList(), feedback = "Readings cleared. Recorded clues stay in your notebook."))
+            Intent.FieldClear -> ok(s.copy(fieldSamples = emptyList(), fieldAsk = false, feedback = "Readings cleared. Recorded clues stay in your notebook."))
             Intent.FieldRecord -> {
                 if (f.clue in Engine.cluesFound(case, s)) return ok(s.copy(feedback = "Already in your notebook."))
                 val v = verdict(case, s)
                 if (!v.ok) return reject(Reject.INCONCLUSIVE, v.text)
-                ok(s.copy(fieldClues = s.fieldClues + f.clue, fieldRecord = v.text, feedback = v.text, hintText = if (f.clue == s.hintTarget) "" else s.hintText))
+                // The comparison is valid; benches with interpretations ask what it shows before anything is recorded.
+                if (f.interpretations.isNotEmpty()) return ok(s.copy(fieldAsk = true, feedback = f.question.ifBlank { "What do your readings show?" }))
+                record(case, f, s, v)
+            }
+            is Intent.FieldInterpret -> {
+                if (f.interpretations.isEmpty()) return reject(Reject.NOT_APPLICABLE, "This bench records without a reading choice.")
+                if (f.clue in Engine.cluesFound(case, s)) return ok(s.copy(fieldAsk = false, feedback = "Already in your notebook."))
+                val choice = f.interpretations.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown reading.")
+                // Interpreting needs a valid comparison first, re-checked against the readings now logged.
+                val v = verdict(case, s)
+                if (!s.fieldAsk || !v.ok) return reject(Reject.INCONCLUSIVE, if (v.ok) "Tap Record comparison first." else v.text)
+                if (!choice.correct) {
+                    val tried = if (choice.id in s.fieldWrong) s.fieldWrong else s.fieldWrong + choice.id
+                    return Step(s.copy(fieldWrong = tried, feedback = "${Engine.render(case, choice.feedback)} Look at your readings again and choose another answer."), Outcome.Rejected(Reject.MISREAD))
+                }
+                record(case, f, s.copy(fieldAsk = false), v)
             }
             else -> reject(Reject.NOT_APPLICABLE, "Not a field bench action.")
         }
     }
+
+    private fun record(case: CaseDef, f: FieldDef, s: MissionState, v: Verdict): Step = Step(
+        s.copy(fieldClues = s.fieldClues + f.clue, fieldRecord = v.text, feedback = v.text, hintText = if (f.clue == s.hintTarget) "" else s.hintText),
+        Outcome.Accepted,
+    )
+
+    /** The interpretation the bench accepts, or null when the bench records without one. */
+    fun answer(case: CaseDef): FieldChoice? = case.field?.interpretations?.firstOrNull { it.correct }
 
     fun flow(w: Int): String = when {
         w > 0 -> "charging $w W"
@@ -402,6 +491,10 @@ object Field {
      */
     fun demo(case: CaseDef): List<Intent> {
         val f = case.field ?: return emptyList()
+        return compare(case, f) + listOfNotNull(answer(case)?.let { Intent.FieldInterpret(it.id) })
+    }
+
+    private fun compare(case: CaseDef, f: FieldDef): List<Intent> {
         return when (f.kind) {
             FieldKind.LOAD_TOGGLE -> {
                 val base = sampleAt(case, "off:")!!
@@ -434,6 +527,10 @@ object Field {
                 val all = f.levels.mapNotNull { sampleAt(case, it.id) }
                 val pick = listOf(all.maxBy { it.gridW }, all.minBy { it.gridW })
                 pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.SHADE_FRAME -> {
+                val all = f.zones.mapNotNull { sampleAt(case, it.id) }
+                listOf(all.maxBy { it.perPanelW }, all.minBy { it.perPanelW }).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
             }
         }
     }
