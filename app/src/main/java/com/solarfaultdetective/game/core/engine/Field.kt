@@ -12,7 +12,24 @@ enum class FieldKind {
     TIME_SCRUB,
     /** Compare the dashboard feed with the local meter at different modelled house loads (C11). */
     METER_COMPARE,
+    /** Scrub a clear day's output curve and compare output with the light at and below the inverter rating (C16). */
+    CLIP_CURVE,
+    /** Step through an outage and its recovery, comparing the house's local state with what the dashboard showed (C17). */
+    RECOVERY_TIMELINE,
+    /** Compare the dashboard's grid direction with the local meter at modelled operating points (C18). */
+    FLOW_COMPARE,
 }
+
+/**
+ * One moment of a recovery timeline (C17): the house's local state then, and the newest dashboard sample at that moment
+ * ([feedTime] is when that sample was taken; [feedGrid] is the grid state it recorded).
+ */
+@Serializable
+data class FieldMoment(
+    val id: String, val time: String, val label: String,
+    val localGrid: Boolean, val inverter: String, val pvW: Int,
+    val feedTime: String, val feedGrid: Boolean,
+)
 
 /** A modelled appliance that can be paused in the model. Loads not listed are the always-on remainder. */
 @Serializable data class FieldLoad(val id: String, val label: String, val watts: Int)
@@ -41,6 +58,7 @@ data class FieldDef(
     val baseLabel: String = "",
     val slots: List<FieldSlot> = emptyList(),
     val levels: List<FieldLevel> = emptyList(),
+    val moments: List<FieldMoment> = emptyList(),
 )
 
 /**
@@ -52,6 +70,10 @@ object Field {
     private const val LIGHT_MATCH = 0.10
     private const val MATCH_W = 50
     private const val LEVEL_STEP_W = 500
+    /** C16: two at-rating samples must differ in light by at least this much to show output ignores the light. */
+    const val CLIP_LIGHT_STEP = 60
+    /** C17: a dashboard sample older than this while the house has changed state counts as stale. */
+    private const val STALE_MIN = 15
 
     /** One reading as the bench shows it. Unused values are -1 / blank for the bench kind. */
     data class Sample(
@@ -69,6 +91,18 @@ object Field {
         val dashboardW: Int = -1,
         /** Loads paused in the model for this reading (load bench). */
         val paused: List<String> = emptyList(),
+        /** C16: array power the light could give, and whether output sits at the inverter rating. */
+        val ratingW: Int = -1,
+        val atRating: Boolean = false,
+        /** C17: local grid state, inverter state and the dashboard sample shown at this moment. */
+        val localGrid: Boolean = false,
+        val inverter: String = "",
+        val feedTime: String = "",
+        val feedGrid: Boolean = false,
+        val feedAgeMin: Int = 0,
+        /** C18: signed grid flow (+ export, − import) at the local meter and on the dashboard. */
+        val gridW: Int = 0,
+        val dashGridW: Int = 0,
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -85,8 +119,9 @@ object Field {
         val f = case.field ?: return emptyList()
         return when (f.kind) {
             FieldKind.LOAD_TOGGLE -> s.fieldSetting.filter { id -> f.loads.any { it.id == id } }.sorted()
-            FieldKind.TIME_SCRUB -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
-            FieldKind.METER_COMPARE -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: f.levels.first().id)
+            FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
+            FieldKind.METER_COMPARE, FieldKind.FLOW_COMPARE -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: f.levels.first().id)
+            FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
         }
     }
 
@@ -133,6 +168,29 @@ object Field {
                 val v = SimView(sim.copy(loadW = level.loadW), faultActive = true, lockout = false, minutes = 0)
                 Sample(key, level.label, houseW = v.loadW, pvW = v.pvPowerW, batteryW = v.netBatteryW, dashboardW = v.gatewayLoadW)
             }
+            FieldKind.CLIP_CURVE -> {
+                val slot = f.slots.firstOrNull { it.id == key } ?: return null
+                val v = Sim.faulted(case)
+                val avail = v.expectedPvW(slot.lightWm2)
+                val r = sim.inverterRatingW
+                Sample(
+                    key, "${slot.day} ${slot.time}", pvW = slot.pvPowerW, lightWm2 = slot.lightWm2, expectedPvW = avail,
+                    low = v.isLow(slot.lightWm2, slot.pvPowerW), day = slot.day, time = slot.time,
+                    ratingW = r, atRating = r > 0 && slot.pvPowerW >= r && avail > r,
+                )
+            }
+            FieldKind.RECOVERY_TIMELINE -> {
+                val m = f.moments.firstOrNull { it.id == key } ?: return null
+                Sample(
+                    key, "${m.time} · ${m.label}", pvW = m.pvW, time = m.time, localGrid = m.localGrid, inverter = m.inverter,
+                    feedTime = m.feedTime, feedGrid = m.feedGrid, feedAgeMin = (minutes(m.time) - minutes(m.feedTime)).coerceAtLeast(0),
+                )
+            }
+            FieldKind.FLOW_COMPARE -> {
+                val level = f.levels.firstOrNull { it.id == key } ?: return null
+                val v = SimView(sim.copy(loadW = level.loadW), faultActive = true, lockout = false, minutes = 0)
+                Sample(key, level.label, houseW = v.loadW, pvW = v.pvPowerW, batteryW = v.netBatteryW, gridW = v.netGridW, dashGridW = v.dashboardGridW)
+            }
         }
     }
 
@@ -146,7 +204,68 @@ object Field {
             FieldKind.LOAD_TOGGLE -> loadVerdict(f, xs)
             FieldKind.TIME_SCRUB -> timeVerdict(xs)
             FieldKind.METER_COMPARE -> meterVerdict(xs)
+            FieldKind.CLIP_CURVE -> clipVerdict(xs)
+            FieldKind.RECOVERY_TIMELINE -> timelineVerdict(xs)
+            FieldKind.FLOW_COMPARE -> flowVerdict(xs)
         }
+    }
+
+    /** "08:05" as minutes since midnight. */
+    fun minutes(hhmm: String): Int = hhmm.split(':').let { (it.getOrNull(0)?.toIntOrNull() ?: 0) * 60 + (it.getOrNull(1)?.toIntOrNull() ?: 0) }
+
+    private fun clipVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log at least two times on the curve. One sample can't show whether output follows the light.")
+        val capped = xs.filter { it.atRating }.sortedBy { it.lightWm2 }
+        val below = xs.filter { !it.atRating && !it.low && it.ratingW > 0 && it.pvW < it.ratingW }
+        if (capped.isEmpty()) return no("None of your samples reach the inverter's limit; each follows the light. Scrub toward midday, when the light is strongest.")
+        if (capped.size < 2 || capped.last().lightWm2 - capped.first().lightWm2 < CLIP_LIGHT_STEP)
+            return no("Log two times at the limit with clearly different light (at least $CLIP_LIGHT_STEP W/m² apart). Only then can you tell a flat top from steady light.")
+        if (below.isEmpty()) return no("Every sample sits at the limit. Log a time below it, to show the array still follows the light when it can.")
+        val lo = capped.first(); val hi = capped.last(); val t = below.maxBy { it.pvW }
+        return Verdict(
+            true,
+            "Recorded: at ${lo.time} (${lo.lightWm2} W/m²) and ${hi.time} (${hi.lightWm2} W/m²) output held at exactly ${lo.pvW} W, while the light " +
+                "could give about ${lo.expectedPvW} W and ${hi.expectedPvW} W. At ${t.time}, below the limit, output followed the light: ${t.pvW} W at ${t.lightWm2} W/m². " +
+                "A flat top at the inverter rating while the light changes is clipping, not a loss.",
+        )
+    }
+
+    private fun timelineVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log at least two moments. One moment can't show when the dashboard stopped following the house.")
+        val during = xs.filter { !it.localGrid && !it.feedGrid }
+        val after = xs.filter { it.localGrid && !it.feedGrid && it.feedAgeMin > STALE_MIN }
+        if (after.isEmpty()) return no(
+            if (during.isNotEmpty()) "During the outage the house and the dashboard agree: both say the grid is off. Log a moment after the utility returned."
+            else "At these moments the dashboard matches the house. Log a moment during the outage and one after the utility returned.",
+        )
+        if (during.isEmpty()) return no("After the restore the dashboard still says offline. Log a moment during the outage too, to see when its last sample was taken.")
+        val d = during.first(); val a = after.maxBy { it.feedAgeMin }
+        return Verdict(
+            true,
+            "Recorded: at ${d.time} the grid was off and the dashboard agreed. At ${a.time} the local grid was back and the inverter read ${a.inverter}, " +
+                "yet the dashboard still showed its ${a.feedTime} sample, ${SimView.age(a.feedAgeMin)} old, saying offline. Power came back; the data stopped at ${a.feedTime}.",
+        )
+    }
+
+    private fun flowVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log a second operating point. One pair can't tell a swapped sign from a fixed offset or an old sample.")
+        val exp = xs.filter { it.gridW > MATCH_W }
+        val imp = xs.filter { it.gridW < -MATCH_W }
+        if (exp.isEmpty() || imp.isEmpty()) return no(
+            "At every point you logged the house flows the same way (${if (imp.isEmpty()) "exporting" else "importing"}). " +
+                "Log one point where it exports and one where it imports: a swapped sign only shows when the direction changes.",
+        )
+        if (xs.all { abs(it.dashGridW - it.gridW) <= MATCH_W }) return no("Dashboard and meter agree on direction at these points. There is nothing to record.")
+        val e = exp.maxBy { it.gridW }; val i = imp.minBy { it.gridW }
+        if (abs(e.dashGridW + e.gridW) > MATCH_W || abs(i.dashGridW + i.gridW) > MATCH_W)
+            return no("The dashboard doesn't simply mirror the meter at these points. Compare an export point and an import point again.")
+        val gapE = e.dashGridW - e.gridW; val gapI = i.dashGridW - i.gridW
+        return Verdict(
+            true,
+            "Recorded: the local meter was ${SimView.flowText(e.gridW)} and the dashboard said ${SimView.flowText(e.dashGridW)}; then the meter was " +
+                "${SimView.flowText(i.gridW)} and the dashboard said ${SimView.flowText(i.dashGridW)}. Same size, opposite direction at both points. " +
+                "The gap moved from ${if (gapE > 0) "+" else ""}$gapE W to ${if (gapI > 0) "+" else ""}$gapI W, so it is not a fixed offset, and the dashboard followed the house, so it is not an old sample.",
+        )
     }
 
     private fun <T> pairs(xs: List<T>): List<Pair<T, T>> = xs.indices.flatMap { i -> (i + 1 until xs.size).map { j -> xs[i] to xs[j] } }
@@ -241,9 +360,17 @@ object Field {
                     val slot = f.slots.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown time.")
                     ok(s.copy(fieldSetting = listOf(slot.id), feedback = ""))
                 }
-                FieldKind.METER_COMPARE -> {
+                FieldKind.METER_COMPARE, FieldKind.FLOW_COMPARE -> {
                     val level = f.levels.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown load level.")
                     ok(s.copy(fieldSetting = listOf(level.id), feedback = ""))
+                }
+                FieldKind.CLIP_CURVE -> {
+                    val slot = f.slots.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown time.")
+                    ok(s.copy(fieldSetting = listOf(slot.id), feedback = ""))
+                }
+                FieldKind.RECOVERY_TIMELINE -> {
+                    val m = f.moments.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown moment.")
+                    ok(s.copy(fieldSetting = listOf(m.id), feedback = ""))
                 }
             }
             Intent.FieldLog -> {
@@ -291,6 +418,22 @@ object Field {
                 val lo = f.levels.minBy { it.loadW }
                 val hi = f.levels.maxBy { it.loadW }
                 listOf(Intent.FieldAdjust(lo.id), Intent.FieldLog, Intent.FieldAdjust(hi.id), Intent.FieldLog, Intent.FieldRecord)
+            }
+            FieldKind.CLIP_CURVE -> {
+                val all = f.slots.mapNotNull { sampleAt(case, it.id) }
+                val capped = all.filter { it.atRating }
+                val pick = listOf(capped.minBy { it.lightWm2 }, capped.maxBy { it.lightWm2 }, all.first { !it.atRating && !it.low })
+                pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.RECOVERY_TIMELINE -> {
+                val all = f.moments.mapNotNull { sampleAt(case, it.id) }
+                val pick = listOf(all.first { !it.localGrid && !it.feedGrid }, all.last { it.localGrid && !it.feedGrid })
+                pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.FLOW_COMPARE -> {
+                val all = f.levels.mapNotNull { sampleAt(case, it.id) }
+                val pick = listOf(all.maxBy { it.gridW }, all.minBy { it.gridW })
+                pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
             }
         }
     }

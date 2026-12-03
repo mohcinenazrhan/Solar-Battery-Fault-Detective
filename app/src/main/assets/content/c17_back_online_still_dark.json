@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 2,
+  "id": "C17",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C17 · Back Online, Still Dark",
+  "briefing": "A utility outage hit the street at 06:12 and the power came back at 08:05. It is now {time}, the lights are on, yet the homeowner's monitoring still says {feedStatus}. Inspect the virtual utility bay, work out what the house is really doing and what the dashboard is showing, then trace when the two parted ways. Everything here is a simulation.",
+  "symptom": "Power is back, but monitoring still says the system is offline.",
+  "question": "Why does monitoring still say offline after the power came back?",
+  "resolution": "CONTEXT",
+  "outcomeLabel": "POWER RESTORED · REPORTING RECOVERED",
+  "scene": "scene_utility_bay",
+  "afterScene": "scene_utility_bay",
+  "verifyHint": "Prove reporting has recovered: the dashboard must show a fresh sample, and its grid status must now match the house in another virtual sample.",
+  "readout": ["FEED_STATUS", "GRID", "FEED_AGE"],
+  "sim": {
+    "pvVoltageV": 360, "pvPowerW": 2400, "loadW": 700, "socPercent": 58.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 10, "fault": "STALE_FEED", "gridConnected": true,
+    "condition": "DAY", "irradianceWm2": 520, "afterLoadW": 750,
+    "timeLabel": "08:30", "afterTimeLabel": "08:40",
+    "staleAgeMin": 138, "staleLoadW": 300, "staleGridConnected": false
+  },
+  "field": {
+    "kind": "RECOVERY_TIMELINE",
+    "clue": "FEED_FROZEN",
+    "title": "Recovery timeline",
+    "intro": "Step through this morning's outage and recovery. At each moment, compare what the house was doing locally with the newest sample the dashboard held. Nothing at the real house is switched.",
+    "cta": "Open recovery timeline",
+    "instruction": "Open the recovery timeline. Log a moment during the outage and a moment after the utility returned, then record when the dashboard stopped following the house.",
+    "moments": [
+      {"id": "m0605", "time": "06:05", "label": "Before the outage", "localGrid": true, "inverter": "STANDBY", "pvW": 0, "feedTime": "06:05", "feedGrid": true},
+      {"id": "m0612", "time": "06:12", "label": "Utility lost", "localGrid": false, "inverter": "GRID WAIT", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
+      {"id": "m0730", "time": "07:30", "label": "Outage continues", "localGrid": false, "inverter": "GRID WAIT", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
+      {"id": "m0805", "time": "08:05", "label": "Utility returns", "localGrid": true, "inverter": "GRID WAIT · reconnect countdown", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
+      {"id": "m0810", "time": "08:10", "label": "Inverter reconnects", "localGrid": true, "inverter": "NORMAL", "pvW": 1600, "feedTime": "06:12", "feedGrid": false},
+      {"id": "m0830", "time": "08:30", "label": "Now", "localGrid": true, "inverter": "NORMAL", "pvW": 2400, "feedTime": "06:12", "feedGrid": false}
+    ]
+  },
+  "proofClue": "FEED_FROZEN",
+  "requiredClues": ["GRID_RESTORED", "INVERTER_RUNNING", "UPLOAD_STALLED", "FEED_FROZEN"],
+  "clues": [
+    {"id": "GRID_RESTORED", "label": "Utility supply back at the house since 08:05", "required": true},
+    {"id": "INVERTER_RUNNING", "label": "Inverter reconnected and producing", "required": true},
+    {"id": "UPLOAD_STALLED", "label": "Gateway powered, but no upload since the outage", "required": true},
+    {"id": "FEED_FROZEN", "label": "Dashboard frozen on its outage-time sample", "required": true},
+    {"id": "BATTERY_RECHARGING", "label": "Battery recharging after the outage", "required": false}
+  ],
+  "hotspots": [
+    {"id": "inverter", "label": "Inverter", "x": 0.25, "y": 0.45},
+    {"id": "battery", "label": "Battery", "x": 0.47, "y": 0.58},
+    {"id": "gateway", "label": "Gateway", "x": 0.645, "y": 0.48},
+    {"id": "meter", "label": "Local meter", "x": 0.80, "y": 0.48}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
+  ],
+  "guide": [
+    {"hotspot": "meter", "tool": "multimeter", "question": "Is the utility supply really back?", "cta": "Read the local meter", "nextLabel": "Next: read the local meter",
+     "meaning": "The local meter shows the grid {grid} and the house drawing {loadW} W. The utility is back at the house."},
+    {"hotspot": "inverter", "tool": "log", "question": "Did the inverter come back with it?", "cta": "Read inverter log", "nextLabel": "Next: read inverter log",
+     "meaning": "The inverter logged the grid return at 08:05, reconnected at 08:10 and now runs {inverter} at {pvKw} kW."},
+    {"hotspot": "gateway", "tool": "log", "question": "Is the gateway still sending samples?", "cta": "Read gateway log", "nextLabel": "Next: read gateway log",
+     "meaning": "The gateway is powered, but its last upload was at 06:12, during the outage. Nothing has been sent since."},
+    {"hotspot": "gateway", "tool": "multimeter", "question": "When did the dashboard stop following the house?", "cta": "Read the dashboard", "nextLabel": "Next: read the dashboard",
+     "meaning": "The dashboard shows {feedStatus}, from a sample stamped 06:12, {gwAge} ago, while the house has been back since 08:05."}
+  ],
+  "observations": [
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Grid {grid}. House drawing {loadW} W, updating every few seconds. Supply returned at 08:05.", "clue": "GRID_RESTORED"},
+    {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "06:12 supply lost. 08:05 supply restored. Counting normally since.", "clue": "GRID_RESTORED"},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "House {loadW} W, fed by solar. Export {exportW} W: spare solar is going into the battery."},
+    {"id": "meter_visual", "hotspot": "meter", "tool": "visual", "title": "Local meter at a glance", "text": "Display lit and updating. The supply indicator is on."},
+    {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter sits between the house and the grid and reports to the gateway."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "06:12 grid lost, waiting. 08:05 grid back, reconnect countdown. 08:10 reconnected. Now {inverter}, no warning.", "clue": "INVERTER_RUNNING"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Status {inverter}. DC input {pvV} V, producing {pvKw} kW.", "clue": "INVERTER_RUNNING"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W: house {loadW} W, battery {chargeW} W."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal warmth. Working, not limiting."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "The inverter waits for a steady grid after an outage before reconnecting, then reports to the gateway."},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Gateway log", "text": "06:12 sample sent: grid lost. 06:13 upload link dropped. 08:05 local power back, gateway restarted. Upload session still waiting since 06:13. Event: {event} (synthetic code).", "clue": "UPLOAD_STALLED"},
+    {"id": "gateway_visual", "hotspot": "gateway", "tool": "visual", "title": "Gateway at a glance", "text": "Power light on. The upload light has not blinked since it came back on."},
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Dashboard sample", "text": "Dashboard shows {feedStatus}, house {gwLoadW} W, stamped 06:12, {gwAge} ago.", "clue": "FEED_FROZEN"},
+    {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The inverter and local meter report to the gateway on the house side; the gateway uploads samples to the dashboard."},
+    {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth: it is powered."},
+    {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}, taking in {chargeW} W after covering essentials through the outage.", "clue": "BATTERY_RECHARGING"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charging at {chargeW} W.", "clue": "BATTERY_RECHARGING"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "06:12 backup supply to essentials. 08:10 charging resumed."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green, charging animation."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "UTILITY_STILL_OUT", "label": "The utility is still out", "correct": false, "feedback": "Not an ongoing outage. The local meter shows the grid {grid} since 08:05 and the inverter runs {inverter}. Only the dashboard says offline."},
+    {"id": "INVERTER_NO_RESTART", "label": "The inverter didn't restart", "correct": false, "feedback": "Not a stuck inverter. It reconnected at 08:10 and produces {pvKw} kW while the battery takes {chargeW} W."},
+    {"id": "GATEWAY_DEAD", "label": "The gateway has no power", "correct": false, "feedback": "Not a dead gateway. Its power light is on and it restarted at 08:05. It is powered but has not uploaded since 06:12."},
+    {"id": "SENSOR_OFFSET", "label": "The dashboard's sensor reads wrong", "correct": false, "feedback": "Not a sensor offset. A biased sensor gives fresh but wrong numbers; this sample is {gwAge} old and stamped 06:12, from the outage."},
+    {"id": "FEED_STUCK", "label": "Monitoring is stuck on its outage sample", "correct": true, "feedback": "Diagnosis confirmed: the house came back at 08:05 and the inverter at 08:10, but the gateway's upload stalled after the outage. The dashboard still shows its 06:12 sample, {gwAge} old, saying offline. Power recovered; reporting did not."}
+  ],
+  "confirm": {
+    "label": "Restart virtual upload session",
+    "detail": "Ask the simulated gateway to reopen its upload session. Nothing at the house is touched.",
+    "resultText": "Virtual upload session restarted: the simulated gateway sent a new sample. Next, check the dashboard is fresh and now matches the house in another virtual sample."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "FEED_STATUS", "label": "Dashboard status vs house", "detail": "Does the dashboard's grid status now match the house?", "role": "REQUIRED"},
+    {"id": "FEED_AGE", "label": "Snapshot age", "detail": "Is the dashboard's newest sample fresh?", "role": "REQUIRED"},
+    {"id": "FEED_MATCH", "label": "Dashboard vs local load", "detail": "Supporting: does the dashboard's house load match the local meter?", "role": "SUPPORTING"},
+    {"id": "GRID_STATUS", "label": "Grid supply", "detail": "Is the utility supply connected?", "role": "WEAK",
+     "why": "The grid was already back before the restart, so its status can't show that reporting recovered."}
+  ],
+  "debrief": "The utility was lost at 06:12 and the dashboard's last sample, sent that minute, recorded it correctly. Power came back at 08:05 and the inverter reconnected at 08:10, but the gateway's upload session stayed stalled, so at {time} the dashboard still showed {feedStatus} from a {gwAge}-old sample while the local meter read the grid {grid}. Power state and data freshness are separate: after the virtual upload restart, a fresh sample showed {afterFeedStatus} and the dashboard matched the house at {afterLoadW} W.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions."
+}

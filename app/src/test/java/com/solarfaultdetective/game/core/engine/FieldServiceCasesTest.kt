@@ -24,7 +24,7 @@ class FieldServiceCasesTest {
 
     @Test fun bundledLastAndAuthoredToSpec() {
         assertEquals(listOf("c13_the_evening_drain.json", "c14_after_the_service_visit.json", "c15_the_hold_that_stayed.json"),
-            ScenarioLoader.FILES.takeLast(3).map { it.substringAfterLast('/') })
+            ScenarioLoader.FILES.dropLast(3).takeLast(3).map { it.substringAfterLast('/') })
         for (c in all) {
             assertTrue(c.id, c.hypotheses.size >= 4 && c.hypotheses.count { it.correct } == 1)
             assertTrue(c.id, c.requiredClues.size >= 2 && c.checks.any { it.role == CheckRole.WEAK })

@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 2,
+  "id": "C16",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C16 · Flat at Noon",
+  "briefing": "Clear sky, and the homeowner's app shows solar flat at {pvKw} kW for most of the middle of the day, even as the light shifts. They expected a rounded peak. Inspect the virtual house, compare output with the light across the day, then decide what is shaping the curve. Everything here is a simulation.",
+  "symptom": "Clear-sky output sits flat through the middle of the day.",
+  "question": "Why does clear-sky output sit flat at midday?",
+  "resolution": "EXPECTED",
+  "outcomeLabel": "CLIPPING CONFIRMED · EXPECTED BEHAVIOUR",
+  "verifyHint": "Prove the flat top is the inverter's rating: in a later sample with less light, output must drop below the rating and follow the light, with no event raised.",
+  "readout": ["LIGHT", "PV", "RATING", "LOAD"],
+  "sim": {
+    "pvVoltageV": 395, "pvPowerW": 5000, "loadW": 900, "socPercent": 100.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 10, "gridConnected": true,
+    "condition": "DAY", "irradianceWm2": 960, "afterIrradianceWm2": 760, "afterPvPowerW": 4275, "afterPvVoltageV": 372,
+    "timeLabel": "12:40", "afterTimeLabel": "15:10", "inverterRatingW": 5000, "ambientC": 24
+  },
+  "field": {
+    "kind": "CLIP_CURVE",
+    "clue": "CEILING_FLAT",
+    "title": "Output curve",
+    "intro": "Scrub today's clear-sky curve and log the light beside the output. The model shows what the light could give and the inverter's rating line. Nothing at the real house is switched.",
+    "cta": "Open output curve",
+    "instruction": "Open the output curve. Log two times at the flat top with clearly different light, and one time below it, then record whether output follows the light.",
+    "slots": [
+      {"id": "t0900", "day": "Today", "time": "09:00", "lightWm2": 480, "pvPowerW": 2700},
+      {"id": "t1030", "day": "Today", "time": "10:30", "lightWm2": 720, "pvPowerW": 4050},
+      {"id": "t1130", "day": "Today", "time": "11:30", "lightWm2": 900, "pvPowerW": 5000},
+      {"id": "t1240", "day": "Today", "time": "12:40", "lightWm2": 960, "pvPowerW": 5000},
+      {"id": "t1310", "day": "Today", "time": "13:10", "lightWm2": 1040, "pvPowerW": 5000},
+      {"id": "t1400", "day": "Today", "time": "14:00", "lightWm2": 870, "pvPowerW": 4894},
+      {"id": "t1510", "day": "Today", "time": "15:10", "lightWm2": 760, "pvPowerW": 4275}
+    ]
+  },
+  "proofClue": "CEILING_FLAT",
+  "requiredClues": ["AT_RATING", "NO_THERMAL", "CEILING_FLAT"],
+  "clues": [
+    {"id": "AT_RATING", "label": "Output equals the inverter's AC rating", "required": true},
+    {"id": "NO_THERMAL", "label": "Inverter runs at normal temperature, no derate or shutdown", "required": true},
+    {"id": "CEILING_FLAT", "label": "Output stays flat at the rating while the light changes", "required": true},
+    {"id": "NO_SHADE", "label": "Panels are clear and evenly lit", "required": false},
+    {"id": "LOAD_INDEPENDENT", "label": "Solar stays flat while export follows the house load", "required": false}
+  ],
+  "hotspots": [
+    {"id": "pv", "label": "PV array", "x": 0.3, "y": 0.23},
+    {"id": "inverter", "label": "Inverter", "x": 0.72, "y": 0.595},
+    {"id": "battery", "label": "Battery", "x": 0.72, "y": 0.805},
+    {"id": "grid", "label": "Grid", "x": 0.94, "y": 0.218}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
+  ],
+  "guide": [
+    {"hotspot": "inverter", "tool": "multimeter", "question": "How does the output compare with what the inverter can deliver?", "cta": "Read the inverter", "nextLabel": "Next: read the inverter",
+     "meaning": "The inverter delivers {pvW} W and its AC rating is {ratingW} W. Output sits exactly at the rating."},
+    {"hotspot": "inverter", "tool": "thermal", "question": "Is the inverter cutting back because it is hot?", "cta": "Check inverter heat", "nextLabel": "Next: check inverter heat",
+     "meaning": "The inverter case is warm but in its normal range, and no derate or shutdown is logged. Heat is not holding it back."},
+    {"hotspot": "pv", "tool": "log", "question": "Does output follow the light across the day?", "cta": "Read output history", "nextLabel": "Next: read output history",
+     "meaning": "Through the middle of the day output holds at {ratingW} W while the light moves; earlier and later it follows the light."}
+  ],
+  "observations": [
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter output", "text": "Delivering {pvW} W AC. Nameplate AC rating {ratingW} W ({ratingKw} kW). DC input {pvV} V. Status {inverter}.", "clue": "AT_RATING"},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter sizing", "text": "The array is sized larger than the inverter: at {irr} W/m² it could give about {availW} W, but the inverter's AC output is rated {ratingW} W.", "clue": "AT_RATING"},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Case about 41 °C with {ambC} °C outside: warm, inside its normal range. No hot spot and no derate flag.", "clue": "NO_THERMAL"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code). Info: output at rated limit 11:20–13:50. No temperature derate, no shutdown, no restart today.", "clue": "NO_THERMAL"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "AC out {pvW} W: house {loadW} W, battery {chargeW} W (full), export {exportW} W."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. Fan running gently. No warning light."},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Today's output: rising with the light all morning, then flat at {ratingW} W from late morning while the light still moved, then following the light again after 14:00.", "clue": "CEILING_FLAT"},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array {pvV} V at {irr} W/m², {time}. The DC voltage sits a little above its usual working point: the inverter is drawing less than the array could give."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Clean panels, clear sky, no shadow across any row."},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels evenly warm. No cool patches from shade and no hot spots.", "clue": "NO_SHADE"},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A from the array, steady."},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "The array feeds one inverter. Everything the house sees passes through that inverter's AC output."},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Exporting {exportW} W with the house at {loadW} W. At 12:20 the kettle took the house to 2.9 kW and export fell to 2.1 kW, yet solar stayed at {pvW} W. Solar does not follow the load.", "clue": "LOAD_INDEPENDENT"},
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "Grid {grid} all day. No export limit is set in the virtual system profile."},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid supply", "text": "Utility supply {grid}, steady."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Meter display shows power leaving the house."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Full, so it takes nothing; spare solar goes to the grid."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "{chargeW} W. A full battery is not what holds solar back."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green. Gauge full."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "SHADE", "label": "Shade on the panels", "correct": false, "feedback": "Not shade. Shade pushes output below what the light gives. The panels are clear, and at {irr} W/m² they could give about {availW} W, more than the {pvW} W delivered."},
+    {"id": "THERMAL", "label": "Inverter overheating and shutting down", "correct": false, "feedback": "Not a thermal shutdown. The inverter is in its normal range with no derate or shutdown logged, and a shutdown would drop output, not hold it at exactly {ratingW} W."},
+    {"id": "EXPORT_LIMIT", "label": "An export limit is holding output", "correct": false, "feedback": "Not an export limit. Export rose and fell with the house load while solar stayed at {pvW} W, and no limit is set. A limit on export would make solar follow the load."},
+    {"id": "PANEL_FAULT", "label": "Failing panels", "correct": false, "feedback": "Not failing panels. Below the limit the array follows the light exactly, and right now the light could give about {availW} W."},
+    {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": true, "feedback": "Diagnosis confirmed: the array could give about {availW} W but the inverter delivers its {ratingW} W rating and no more. Output stays flat while the light changes, the inverter runs cool with no events, and the panels are clear. This is clipping, normal for this design."}
+  ],
+  "confirm": {
+    "label": "Mark as expected clipping",
+    "detail": "Record that the inverter's rating caps output by design. Nothing at the house is changed.",
+    "resultText": "Recorded: clipping at the {ratingW} W rating explains the flat top. Nothing is broken and no repair is needed. Next, the virtual window samples the afternoon, when the light falls below the ceiling."
+  },
+  "safeStateText": "",
+  "repairs": [],
+  "checks": [
+    {"id": "CLIP_CEILING", "label": "Output vs rating", "detail": "Held at the rating in strong light, then below it and following the light?", "role": "REQUIRED"},
+    {"id": "EVENT_STATUS", "label": "Event status", "detail": "No derate, shutdown or warning in either sample?", "role": "REQUIRED"},
+    {"id": "HOUSE_LOAD", "label": "House load", "detail": "Supporting: was the house load the same in both samples?", "role": "SUPPORTING"},
+    {"id": "PV_COMPARE", "label": "Solar output", "detail": "Did the output change between samples?", "role": "WEAK",
+     "why": "Output falling in the afternoon only shows the light dropped. On its own it can't show where the ceiling is."}
+  ],
+  "debrief": "At {time} the light could give about {availW} W but output sat at exactly {ratingW} W, the inverter's AC rating. It stayed flat while the light moved between 900 and 1040 W/m², the inverter ran in its normal range with no derate or shutdown, the panels were clear and export followed the house load. In the afternoon sample at {afterTime}, with {afterIrr} W/m², output dropped below the rating to {afterPvW} W and followed the light again. That flat top is clipping: designed behaviour, no fault.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions."
+}

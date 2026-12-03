@@ -28,11 +28,17 @@ class SimView(
 ) {
     /** Faults that raise the inverter warning. A stale gateway feed is a data problem, not an inverter one. */
     private val serviceFault: Boolean get() =
-        faultActive && params.fault != FaultKind.NONE && params.fault != FaultKind.STALE_FEED && params.fault != FaultKind.SENSOR_BIAS
+        faultActive && params.fault != FaultKind.NONE && !feedFault
     val feedStale: Boolean get() = faultActive && params.fault == FaultKind.STALE_FEED
     /** A fresh gateway feed whose source sensor reads high: the data is current but wrong. */
     val sensorBiased: Boolean get() = faultActive && params.fault == FaultKind.SENSOR_BIAS
-    private val feedFault: Boolean get() = params.fault == FaultKind.STALE_FEED || params.fault == FaultKind.SENSOR_BIAS
+    private val feedFault: Boolean get() =
+        params.fault == FaultKind.STALE_FEED || params.fault == FaultKind.SENSOR_BIAS || params.fault == FaultKind.SIGN_INVERTED
+    /** A fresh gateway feed whose grid channel reports export and import with the sign swapped (C18). */
+    val signInverted: Boolean get() = faultActive && params.fault == FaultKind.SIGN_INVERTED
+    /** C17: the grid state the dashboard shows. A frozen sample keeps the state it recorded; otherwise it follows the house. */
+    val feedGridConnected: Boolean get() = if (feedStale && params.staleGridConnected != null) params.staleGridConnected else gridConnected
+    val feedStatus: String get() = if (feedGridConnected) "Online · grid connected" else "Offline · grid lost"
     val profileMismatch: Boolean get() = faultActive && params.fault == FaultKind.PROFILE_MISMATCH
     val loadW: Int get() = if (after && params.afterLoadW >= 0) params.afterLoadW else params.loadW
     val gridConnected: Boolean get() = if (after) params.afterGridConnected ?: params.gridConnected else params.gridConnected
@@ -84,6 +90,15 @@ class SimView(
     val netBatteryW: Int get() = chargeW - dischargeW
     /** A disconnected grid exports nothing; a mismatched control profile also holds export back (curtailed). */
     val exportW: Int get() = if (lockout || !gridConnected || profileMismatch) 0 else surplusW - chargeW
+    /** Power drawn from the grid when solar (and any battery output) falls short of the house and charge. */
+    val importW: Int get() = if (lockout || !gridConnected) 0 else (loadW + chargeW - pvPowerW - dischargeW).coerceAtLeast(0)
+    /** Signed grid flow at the local meter: + export, − import. */
+    val netGridW: Int get() = exportW - importW
+    /** The dashboard's grid figure: the local flow, sign-swapped while the C18 fault is active. */
+    val dashboardGridW: Int get() = if (signInverted) -netGridW else netGridW
+    /** Array power the light could give before the inverter's rating caps it (C16). */
+    val availablePvW: Int get() = expectedPvW(lightWm2)
+    val atRating: Boolean get() = params.inverterRatingW > 0 && pvPowerW >= params.inverterRatingW && availablePvW > params.inverterRatingW
     /** Surplus the inverter holds back because of the loaded profile. */
     val curtailedW: Int get() = if (profileMismatch && !lockout) surplusW - chargeW else 0
 
@@ -93,6 +108,7 @@ class SimView(
         faultActive && params.fault == FaultKind.CONTROLLER_HOLD -> "CHG_HOLD_ACTIVE"
         !tempOk -> "CHG_INHIBIT_COLD"
         sensorBiased -> "GW_SOURCE_OFFSET"
+        signInverted -> "GW_GRID_DIR_MISMATCH"
         taperActive -> "CHG_TAPER_ACTIVE"
         feedStale -> "GW_SAMPLE_STALE"
         profileMismatch -> "PROFILE_MISMATCH"
@@ -126,6 +142,10 @@ class SimView(
         profileText = if (params.fault == FaultKind.PROFILE_MISMATCH) profileText else "",
         batteryTempC = batteryTempC, ambientC = ambientC, dischargeW = dischargeW,
         chargeStage = if (modelsStage) chargeStage else "",
+        ratingW = params.inverterRatingW,
+        feedStatusText = if (params.staleGridConnected != null) feedStatus else "",
+        gridFlowW = if (params.fault == FaultKind.SIGN_INVERTED) netGridW else null,
+        dashGridW = if (params.fault == FaultKind.SIGN_INVERTED) dashboardGridW else null,
     )
 
     /** What this array normally gives per W/m², taken from the clear comparison sample. */
@@ -166,6 +186,9 @@ class SimView(
     /** The comparison sample as a fresh view (start of its window), used by forecast tokens in authored text. */
     private fun comparison() = SimView(params, faultActive = false, lockout = false, minutes = 0, after = true)
 
+    /** The comparison operating point with the fault still present (C18's second direction), at the start of its window. */
+    private fun loaded() = SimView(params, faultActive = faultActive, lockout = false, minutes = 0, after = true)
+
     /** Short controller status used by the optional verification check. */
     fun controllerStatus(): String =
         "path ${if (pathClosed) "closed" else "open"} · BMS ${if (bmsPermits) "permits" else "holds"}"
@@ -203,6 +226,11 @@ class SimView(
             "biasW" to "${params.sensorBiasW}", "afterGwLoadW" to "${cmp.gatewayLoadW}",
             "pathFixChargeW" to "${SimView(params, faultActive = false, lockout = false, minutes = 0).chargeW}",
             "clearOnlyChargeW" to "${SimView(params, faultActive = true, lockout = false, minutes = 0, after = true).chargeW}",
+            "ratingKw" to kw(params.inverterRatingW), "ratingW" to "${params.inverterRatingW}", "availW" to "$availablePvW",
+            "afterAvailW" to "${cmp.availablePvW}",
+            "feedStatus" to feedStatus, "afterFeedStatus" to cmp.feedStatus,
+            "localFlow" to flowText(netGridW), "dashFlow" to flowText(dashboardGridW), "importW" to "$importW",
+            "loadedLocalFlow" to flowText(loaded().netGridW), "loadedDashFlow" to flowText(loaded().dashboardGridW),
             "dipTime" to (recurringDip()?.time ?: ""), "dipDays" to "${recurringDip()?.days ?: 0}",
             "lightMin" to "${recurringDip()?.lightMin ?: 0}", "lightMax" to "${recurringDip()?.lightMax ?: 0}",
         )
@@ -217,6 +245,12 @@ class SimView(
             else -> "${min / 60} h ${"%02d".format(Locale.US, min % 60)} min"
         }
         private const val LOW_RATIO = 0.75
+        /** Signed grid flow as words: "exporting 2700 W", "importing 1500 W" or "0 W". */
+        fun flowText(w: Int) = when {
+            w > 0 -> "exporting $w W"
+            w < 0 -> "importing ${-w} W"
+            else -> "0 W"
+        }
         fun kw(w: Int) = "%.1f".format(Locale.US, w / 1000.0)
         fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%"
     }
@@ -393,6 +427,37 @@ object Sim {
                         pathOnly.chargeW > b.chargeW && clearOnly.pvPowerW == a.pvPowerW && clearOnly.chargeW < a.chargeW, role,
                 )
             }
+            CLIP_CEILING -> {
+                val r = case.sim.inverterRatingW
+                fun line(v: SimView) = "${v.pvPowerW} W at ${v.lightWm2} W/m² · light could give ≈${v.availablePvW} W"
+                Reading(
+                    "Output vs ${SimView.kw(r)} kW rating", line(b) + if (b.atRating) " (held at rating)" else "",
+                    line(a) + if (a.pvPowerW < r && !a.isLow(a.lightWm2, a.pvPowerW)) " (below rating, follows the light)" else "",
+                    r > 0 && b.atRating && a.pvPowerW < r && !a.isLow(a.lightWm2, a.pvPowerW) && a.lightWm2 < b.lightWm2, role,
+                )
+            }
+            FEED_STATUS -> {
+                fun line(v: SimView) = "dashboard ${v.feedStatus} · house grid ${if (v.gridConnected) "connected" else "off"}"
+                Reading(
+                    "Dashboard status vs house", line(b), line(a),
+                    b.feedGridConnected != b.gridConnected && a.feedGridConnected == a.gridConnected && a.gridConnected, role,
+                )
+            }
+            FLOW_DIRECTION -> {
+                val bLoaded = SimView(case.sim, faultActive = true, lockout = false, minutes = 0, after = true)
+                val aLight = SimView(case.sim, faultActive = false, lockout = false, minutes = 0)
+                fun pt(v: SimView) = "local ${SimView.flowText(v.netGridW)} → dashboard ${SimView.flowText(v.dashboardGridW)}"
+                Reading(
+                    "Grid direction at two operating points", "${pt(b)} · ${pt(bLoaded)}", "${pt(aLight)} · ${pt(a)}",
+                    b.netGridW.toLong() * bLoaded.netGridW < 0 && b.dashboardGridW == -b.netGridW && bLoaded.dashboardGridW == -bLoaded.netGridW &&
+                        aLight.dashboardGridW == aLight.netGridW && a.dashboardGridW == a.netGridW, role,
+                )
+            }
+            DASH_BALANCE -> {
+                fun net(v: SimView) = v.pvPowerW + v.dischargeW - v.loadW - v.chargeW
+                fun line(v: SimView) = "solar ${v.pvPowerW} W − house ${v.loadW} W = ${signed(net(v))}; dashboard grid ${signed(v.dashboardGridW)}"
+                Reading("Dashboard adds up", line(b), line(a), net(b) != b.dashboardGridW && net(a) == a.dashboardGridW, role)
+            }
             else -> Reading(check.label, "n/a", "n/a", false, role)
         }
     }
@@ -400,6 +465,10 @@ object Sim {
     private const val FRESH_MIN = 1
     private const val MATCH_W = 50
     private const val LEVEL_STEP_W = 500
+    const val CLIP_CEILING = "CLIP_CEILING"
+    const val FEED_STATUS = "FEED_STATUS"
+    const val FLOW_DIRECTION = "FLOW_DIRECTION"
+    const val DASH_BALANCE = "DASH_BALANCE"
     const val TRACE_PATTERN = "TRACE_PATTERN"
     const val SOURCE_OFFSET = "SOURCE_OFFSET"
     const val LEVELS_AGREE = "LEVELS_AGREE"

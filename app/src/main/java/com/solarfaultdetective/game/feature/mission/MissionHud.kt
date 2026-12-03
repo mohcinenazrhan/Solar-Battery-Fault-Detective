@@ -182,6 +182,13 @@ internal fun TelemetryStrip(t: Telemetry, onOpen: () -> Unit) {
 /** One readout item: a short label and its value. */
 internal data class ReadoutItem(val label: String, val value: String)
 
+/** Signed grid flow as a short readout: "Export 2.7 kW", "Import 1.5 kW" or "0.0 kW". */
+private fun gridFlow(w: Int) = when {
+    w > 0 -> "Export ${kw(w)}"
+    w < 0 -> "Import ${kw(-w)}"
+    else -> kw(0)
+}
+
 /** Resolves the case's readout keys against current telemetry. Unknown keys and unmodelled values are skipped. */
 internal fun readoutItems(keys: List<String>, t: Telemetry): List<ReadoutItem> = keys.mapNotNull { key ->
     when (key) {
@@ -195,6 +202,11 @@ internal fun readoutItems(keys: List<String>, t: Telemetry): List<ReadoutItem> =
         "LIGHT" -> t.lightWm2.takeIf { it >= 0 }?.let { ReadoutItem("Light", "$it W/m²") }
         "DASHBOARD" -> t.gatewayLoadW.takeIf { it >= 0 }?.let { ReadoutItem("Dashboard feed", kw(it)) }
         "LOCAL" -> if (t.gatewayLoadW >= 0) ReadoutItem("Local meter", kw(t.loadW)) else null
+        "RATING" -> t.ratingW.takeIf { it > 0 }?.let { ReadoutItem("Inverter rating", kw(it)) }
+        "FEED_STATUS" -> t.feedStatusText.takeIf { it.isNotBlank() }?.let { ReadoutItem("Dashboard says", it.substringBefore(" ·")) }
+        "GRID" -> ReadoutItem("Local grid", if (t.gridConnected) "Connected" else "Off")
+        "GRID_LOCAL" -> t.gridFlowW?.let { ReadoutItem("Local meter", gridFlow(it)) }
+        "GRID_DASH" -> t.dashGridW?.let { ReadoutItem("Dashboard grid", gridFlow(it)) }
         "FEED_AGE" -> t.feedAgeText.takeIf { it.isNotBlank() }?.let { ReadoutItem("Feed age", it) }
         "BATTERY" -> when {
             t.dischargeW > 0 -> ReadoutItem("Battery supplying", "${t.dischargeW} W")

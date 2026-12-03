@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 2,
+  "id": "C18",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C18 · The Reversed Reading",
+  "briefing": "Bright midday, battery full, and the homeowner's dashboard says the house is {dashFlow} from the grid. When the oven and heat pump run it says the opposite. Inspect the virtual utility bay, find which way power really flows, then work out what the dashboard is doing with it. Everything here is a simulation.",
+  "symptom": "The dashboard shows grid import and export the wrong way round.",
+  "question": "Why does the dashboard show the grid flowing the wrong way?",
+  "verifyHint": "Prove the direction is right at two operating points, one exporting and one importing, and that the dashboard's numbers add up with solar and the house.",
+  "scene": "scene_utility_bay",
+  "afterScene": "scene_utility_bay",
+  "readout": ["GRID_LOCAL", "GRID_DASH", "LOAD"],
+  "sim": {
+    "pvVoltageV": 370, "pvPowerW": 3600, "loadW": 900, "socPercent": 100.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 10, "fault": "SIGN_INVERTED", "gridConnected": true,
+    "condition": "DAY", "irradianceWm2": 760, "afterLoadW": 5100,
+    "timeLabel": "12:30", "afterTimeLabel": "12:40", "clearAfterRepair": true
+  },
+  "field": {
+    "kind": "FLOW_COMPARE",
+    "clue": "DASH_REVERSED",
+    "title": "Flow compare",
+    "intro": "Set the virtual house to a modelled operating point and read the dashboard's grid figure beside the local meter's. Log each point and compare direction and size. Nothing at the real house is switched.",
+    "cta": "Open flow compare",
+    "instruction": "Open flow compare. Log one point where the house exports and one where it imports, then record how the dashboard's direction compares with the local meter.",
+    "levels": [
+      {"id": "light", "label": "Light use", "loadW": 900},
+      {"id": "oven", "label": "Oven on", "loadW": 3100},
+      {"id": "heavy", "label": "Oven + heat pump", "loadW": 5100}
+    ]
+  },
+  "proofClue": "DASH_REVERSED",
+  "requiredClues": ["LOCAL_EXPORT", "FLOWS_ADD_UP", "DASH_REVERSED"],
+  "clues": [
+    {"id": "LOCAL_EXPORT", "label": "The local meter shows power leaving the house", "required": true},
+    {"id": "FLOWS_ADD_UP", "label": "Solar less the house load equals the local meter's flow", "required": true},
+    {"id": "DASH_REVERSED", "label": "Dashboard shows the same size, opposite direction, both ways", "required": true},
+    {"id": "FEED_LIVE", "label": "The dashboard feed is fresh and moving", "required": false},
+    {"id": "BATTERY_IDLE", "label": "Battery is full and idle", "required": false}
+  ],
+  "hotspots": [
+    {"id": "inverter", "label": "Inverter", "x": 0.25, "y": 0.45},
+    {"id": "battery", "label": "Battery", "x": 0.47, "y": 0.58},
+    {"id": "gateway", "label": "Gateway", "x": 0.645, "y": 0.48},
+    {"id": "meter", "label": "Local meter", "x": 0.80, "y": 0.48}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
+  ],
+  "guide": [
+    {"hotspot": "meter", "tool": "multimeter", "question": "Which way is power really flowing at the grid?", "cta": "Read the local meter", "nextLabel": "Next: read the local meter",
+     "meaning": "The local meter shows the house {localFlow}, with its direction arrow pointing out to the grid."},
+    {"hotspot": "inverter", "tool": "clamp", "question": "Does the rest of the house back up the meter?", "cta": "Check the flows", "nextLabel": "Next: check the flows",
+     "meaning": "Solar {pvW} W less the house {loadW} W, with the battery idle, leaves {exportW} W that must leave the house. That matches the local meter."},
+    {"hotspot": "gateway", "tool": "multimeter", "question": "How does the dashboard compare in both directions?", "cta": "Read the dashboard", "nextLabel": "Next: read the dashboard",
+     "meaning": "The dashboard says {dashFlow} while the meter reads {localFlow}: the same size, the opposite way."}
+  ],
+  "observations": [
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Grid flow: {localFlow}. The direction arrow points out to the grid and the export register is counting up.", "clue": "LOCAL_EXPORT"},
+    {"id": "meter_visual", "hotspot": "meter", "tool": "visual", "title": "Local meter at a glance", "text": "Display shows the export arrow lit and the export register ticking."},
+    {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "Export since 09:40 as solar rose. Imports this morning before sunrise. No meter events."},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "{exportW} W leaving the house, {importW} W coming in."},
+    {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter sits between the house and the grid. It reports to the gateway, which also has its own grid channel for the dashboard."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Flow cross-check", "text": "Solar {pvW} W out. House {loadW} W, battery {chargeW} W. The other {exportW} W must leave the house: {localFlow}, as the local meter says.", "clue": "FLOWS_ADD_UP"},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Energy paths", "text": "Solar feeds the house first, then the battery, then the grid. With the battery full, solar above the house load can only go out to the grid.", "clue": "FLOWS_ADD_UP"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "Status {inverter}. Producing {pvKw} kW at {pvV} V."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "No inverter events. Exporting surplus since mid-morning."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal warmth."},
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Dashboard grid figure", "text": "Dashboard: house {dashFlow}. Local meter: {localFlow}. With the oven and heat pump on, the dashboard says {loadedDashFlow} while the meter reads {loadedLocalFlow}.", "clue": "DASH_REVERSED"},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Gateway log", "text": "Samples every few seconds, newest {gwAge} old. Event: {event} (synthetic code): the grid channel's direction disagrees with the inverter's export.", "clue": "FEED_LIVE"},
+    {"id": "gateway_visual", "hotspot": "gateway", "tool": "visual", "title": "Gateway at a glance", "text": "Power and data lights blinking normally: the feed is live."},
+    {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway sources", "text": "The dashboard's grid figure comes from the gateway's own grid channel, not from the local meter's display."},
+    {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding."},
+    {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "{chargeW} W in, {dischargeW} W out. The battery is not feeding the grid.", "clue": "BATTERY_IDLE"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}, held in backup reserve: it neither charges nor supplies the house in this model.", "clue": "BATTERY_IDLE"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Full since 11:05. Backup reserve held. No events."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green, gauge full."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "STALE", "label": "The dashboard sample is old", "correct": false, "feedback": "Not an old sample. The feed is {gwAge} old and it moved with the house: when the load rose it changed from {dashFlow} to {loadedDashFlow}."},
+    {"id": "FIXED_BIAS", "label": "A fixed offset on the dashboard sensor", "correct": false, "feedback": "Not a fixed offset. An offset adds the same amount at every load. Here the dashboard mirrors the meter: {dashFlow} for {localFlow}, then {loadedDashFlow} for {loadedLocalFlow}, so the gap changes size and flips."},
+    {"id": "REAL_IMPORT", "label": "The house really is importing", "correct": false, "feedback": "Not a real import. Solar {pvW} W less the house {loadW} W leaves {exportW} W, and the local meter shows {localFlow}."},
+    {"id": "BATTERY_EXPORT", "label": "The battery is discharging to the grid", "correct": false, "feedback": "Not the battery. It is full at {soc}, held in reserve, and its flow reads 0 W."},
+    {"id": "SIGN_SWAPPED", "label": "The dashboard's grid direction is reversed", "correct": true, "feedback": "Diagnosis confirmed: the local meter reads {localFlow} and solar less the house adds up to it, but the dashboard says {dashFlow}. At a heavy load it says {loadedDashFlow} for {loadedLocalFlow}. Same size, opposite sign both ways: the dashboard's direction convention is swapped."}
+  ],
+  "safeStateText": "Virtual safe state set: the simulated dashboard feed is paused and the model is locked out, so charge and export read 0 W. This is a symbolic step only.",
+  "repairs": [
+    {"id": "SET_DIRECTION", "label": "Apply virtual direction-convention token", "detail": "Symbolic: set the simulated dashboard's grid channel to the commissioned direction convention.", "fixes": "SIGN_INVERTED",
+     "appliedText": "Abstract correction applied: the simulated dashboard now reads export as export and import as import. The model stays locked out until you run the verification window. No real procedure is shown or implied.",
+     "wrongText": "That did not clear it: the dashboard still mirrors the meter. Re-check your evidence."},
+    {"id": "OFFSET_TOKEN", "label": "Apply virtual calibration offset token", "detail": "Symbolic: subtract a fixed amount from the simulated grid channel.", "fixes": "SENSOR_BIAS",
+     "appliedText": "Abstract offset applied. The model stays locked out until you run the verification window.",
+     "wrongText": "An offset can't fix a mirror: the dashboard says {dashFlow} for {localFlow}, and {loadedDashFlow} for {loadedLocalFlow}. No single offset matches both points."},
+    {"id": "REFRESH_FEED", "label": "Request virtual telemetry refresh", "detail": "Symbolic: ask the simulated gateway for a new sample.", "fixes": "STALE_FEED",
+     "appliedText": "Abstract refresh requested. The model stays locked out until you run the verification window.",
+     "wrongText": "A refresh changed nothing: the feed was already {gwAge} old and still says {dashFlow}. The sample is fresh; its direction is wrong."}
+  ],
+  "checks": [
+    {"id": "FLOW_DIRECTION", "label": "Direction at two points", "detail": "Do dashboard and meter agree while exporting and while importing?", "role": "REQUIRED"},
+    {"id": "DASH_BALANCE", "label": "Dashboard adds up", "detail": "Does solar less the house now equal the dashboard's grid figure?", "role": "REQUIRED"},
+    {"id": "EXPORT_FLOW", "label": "Grid export", "detail": "How much is exported?", "role": "WEAK",
+     "why": "Export only follows the house load. It can't show whether the dashboard reads the direction right."},
+    {"id": "FEED_AGE", "label": "Snapshot age", "detail": "How old is the dashboard sample?", "role": "WEAK",
+     "why": "The feed was fresh before and after, so its age can't show the direction is fixed."}
+  ],
+  "debrief": "At {time} the local meter read {localFlow}, and solar {pvW} W less the house {loadW} W added up to it, with the battery full and idle. The dashboard said {dashFlow}, and at a heavy load it said {loadedDashFlow} for {loadedLocalFlow}: the same size with the opposite sign in both directions. A fixed offset would add a constant and an old sample would not move, so the dashboard's direction convention was swapped. After the virtual direction token, the verification window compared both directions and the dashboard matched the meter at each.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions."
+}

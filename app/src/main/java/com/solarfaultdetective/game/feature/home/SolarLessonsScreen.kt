@@ -89,7 +89,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "shade", "Shade vs changing sunlight", listOf(2, 10),
+        "shade", "Shade vs changing sunlight", listOf(2, 10, 16),
         "Output can drop because light is blocked or because the weather changed. The pattern tells them apart.",
         listOf(
             "Passing cloud lowers output across the whole array at once, then recovers.",
@@ -153,7 +153,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "meter", "Local meter vs dashboard", listOf(4, 11),
+        "meter", "Local meter vs dashboard", listOf(4, 11, 17, 18),
         "Two readings can disagree. A dashboard can lag or lose its link while the local meter still shows the truth.",
         listOf(
             "A dashboard depends on communication; a local meter reads at the source.",

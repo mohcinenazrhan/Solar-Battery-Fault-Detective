@@ -1,0 +1,283 @@
+package com.solarfaultdetective.game.core.engine
+
+import com.solarfaultdetective.game.core.data.SavedProgress
+import com.solarfaultdetective.game.core.data.ScenarioLoader
+import com.solarfaultdetective.game.core.data.SnapshotCodec
+import com.solarfaultdetective.game.feature.home.playableCases
+import com.solarfaultdetective.game.feature.home.roadmap
+import com.solarfaultdetective.game.feature.home.totalCases
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.roundToInt
+
+/** C16–C18: Chapter 4 and 5 completion cases, their three new benches, and the continuity of everything already shipped. */
+class FinalChaptersCasesTest {
+    private val c16 = loadCase("c16_flat_at_noon.json")
+    private val c17 = loadCase("c17_back_online_still_dark.json")
+    private val c18 = loadCase("c18_the_reversed_reading.json")
+    private val all = listOf(c16, c17, c18)
+    private val cases = ScenarioLoader.FILES.map { loadCase(it.removePrefix("content/")) }
+
+    private fun run(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c, st, intent).state }
+    private fun started(c: CaseDef) = run(c, MissionState(), Intent.Start)
+    private fun correct(c: CaseDef) = Intent.SubmitHypothesis(c.hypotheses.first { it.correct }.id)
+    private fun required(c: CaseDef) = c.checks.filter { it.role == CheckRole.REQUIRED }.map { Intent.ToggleCheck(it.id) }.toTypedArray()
+    private fun walk(c: CaseDef, from: MissionState): MissionState {
+        var s = from
+        while (true) { val g = Guide.next(c, s) ?: break; s = run(c, s, *guideIntents(c, g).toTypedArray()) }
+        return s
+    }
+    /** Diagnosed → resolution step: safe state and the matching repair for service cases, the confirmation otherwise. */
+    private fun resolve(c: CaseDef, s: MissionState): MissionState =
+        if (c.isService) run(c, s, Intent.EnterSafeState, Intent.Repair(c.repairs.first { it.fixes == c.sim.fault }.id))
+        else run(c, s, Intent.ConfirmResolution)
+
+    @Test fun registeredAppendedAndChaptersHoldThreeEach() {
+        assertEquals(19, ScenarioLoader.FILES.size)
+        assertEquals(listOf("c16_flat_at_noon.json", "c17_back_online_still_dark.json", "c18_the_reversed_reading.json"),
+            ScenarioLoader.FILES.takeLast(3).map { it.substringAfterLast('/') })
+        // The original fifteen (plus C03B) keep their positions, so the fresh-install default and every save are untouched.
+        assertEquals("content/c01_no_sun_no_solar.json", ScenarioLoader.FILES.first())
+        assertEquals(listOf("C03", "C03B"), cases.filter { it.id.startsWith("C03") }.map { it.id })
+        assertEquals(cases.size, cases.map { it.id }.toSet().size)
+        assertEquals(listOf("C16", "C17", "C18"), cases.takeLast(3).map { it.id })
+
+        val map = roadmap(cases)
+        assertEquals(listOf(3, 3, 3, 3, 3, 3), map.map { it.cases.size })
+        assertEquals(18, map.totalCases()); assertEquals(18, map.playableCases())
+        assertEquals(listOf(10, 11, 16), map[3].cases.map { it.number })
+        assertEquals(listOf(12, 17, 18), map[4].cases.map { it.number })
+        assertEquals(listOf("Flat at Noon", "Back Online, Still Dark", "The Reversed Reading"),
+            listOf(map[3].cases[2], map[4].cases[1], map[4].cases[2]).map { it.title })
+        assertEquals(listOf("home_case_16", "home_case_17", "home_case_18"), listOf(map[3].cases[2], map[4].cases[1], map[4].cases[2]).map { it.thumb })
+        // Other chapters unchanged.
+        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9), listOf(13, 14, 15)),
+            listOf(0, 1, 2, 5).map { i -> map[i].cases.map { it.number } })
+    }
+
+    @Test fun authoredToSpec() {
+        for (c in all) {
+            assertTrue(c.id, c.requiredClues.size >= 3 && c.hypotheses.size >= 4 && c.hypotheses.count { it.correct } == 1)
+            assertTrue(c.id, c.checks.any { it.role == CheckRole.WEAK } && c.checks.count { it.role == CheckRole.REQUIRED } >= 2)
+            assertTrue(c.id, c.field != null && c.field!!.clue == c.proofClue && c.field!!.clue in c.requiredClues)
+            assertTrue(c.id, c.hotspots.all { it.x in 0f..1f && it.y in 0f..1f })
+            assertEquals(c.id, c.requiredClues.toSet(), Guide.steps(c).map { it.clue }.toSet())
+            // Every required clue other than the bench's has at least one one-tap source.
+            for (r in c.requiredClues - c.field!!.clue) assertTrue("${c.id} $r", c.observations.any { it.clue == r })
+            val texts = c.observations.map { it.text } + c.hypotheses.map { it.feedback } + c.guide.map { it.meaning } +
+                listOf(c.briefing, c.debrief, c.safeStateText) + c.repairs.flatMap { listOf(it.appliedText, it.wrongText) } + listOfNotNull(c.confirm?.resultText)
+            for (t in texts) assertFalse("token left in ${c.id}: $t", Engine.render(c, t).contains('{'))
+            assertTrue(c.disclaimer.contains("no real electrical"))
+        }
+        assertEquals(Resolution.EXPECTED, c16.resolution); assertNotNull(c16.confirm); assertTrue(c16.repairs.isEmpty())
+        assertEquals(Resolution.CONTEXT, c17.resolution); assertNotNull(c17.confirm); assertTrue(c17.repairs.isEmpty())
+        assertTrue(c18.isService); assertNull(c18.confirm); assertTrue(c18.repairs.size >= 3 && c18.safeStateText.isNotBlank())
+        assertEquals(listOf("", "scene_utility_bay", "scene_utility_bay"), all.map { it.scene })
+    }
+
+    @Test fun everyCaseSolvesEndToEndAt100WithReplay() {
+        for (c in all) {
+            val s0 = started(c)
+            assertTrue(c.id, s0.fieldGated)
+            // Evidence gate first.
+            assertEquals(Outcome.Rejected(Reject.EVIDENCE_REQUIRED), Engine.reduce(c, s0, correct(c)).outcome)
+            val s1 = walk(c, s0)
+            assertTrue(c.id, Engine.missingRequired(c, s1).isEmpty())
+            assertTrue(c.id, c.field!!.clue in s1.fieldClues)
+            val s2 = run(c, s1, correct(c))
+            assertEquals(c.id, Phase.DIAGNOSED, s2.phase)
+            val s3 = resolve(c, s2)
+            assertEquals(c.id, Phase.REPAIRED, s3.phase)
+            val done = run(c, s3, *required(c), Intent.RunVerification)
+            assertEquals(c.id, Phase.DEBRIEF, done.phase)
+            assertTrue(c.id, done.verification!!.passed && done.verification!!.readings.all { it.ok })
+            assertEquals(c.id, 100, Engine.score(c, done))
+            assertEquals(c.id, 100, done.bestScore)
+            assertTrue(c.id, RunBadge.FLAWLESS.name in done.badges)
+            // Replay keeps the best score and starts a fresh gated run; return home keeps it too.
+            val replay = run(c, done, Intent.Replay)
+            assertEquals(Phase.INSPECT, replay.phase); assertEquals(100, replay.bestScore); assertTrue(replay.fieldClues.isEmpty())
+            assertEquals(100, run(c, done, Intent.ReturnHome).bestScore)
+            // Save/resume mid-case.
+            val saved = SnapshotCodec.decode(SnapshotCodec.encode(SavedProgress(c.id, mapOf(c.id to s3))))!!
+            assertEquals(s3, saved.states.getValue(c.id))
+        }
+    }
+
+    @Test fun wrongChoicesGiveFeedbackRecoverAndCost() {
+        for (c in all) {
+            val ready = walk(c, started(c))
+            for (h in c.hypotheses.filter { !it.correct }) {
+                val st = Engine.reduce(c, ready, Intent.SubmitHypothesis(h.id))
+                assertEquals(Outcome.Accepted, st.outcome)
+                assertEquals(Phase.INSPECT, st.state.phase)
+                assertTrue("${c.id} ${h.id}", st.state.feedback.startsWith(Engine.render(c, h.feedback).take(20)) && h.id in st.state.wrongGuesses)
+                // A repeated wrong guess is not counted twice.
+                assertEquals(1, run(c, st.state, Intent.SubmitHypothesis(h.id)).wrongGuesses.size)
+            }
+            val wrong = c.hypotheses.first { !it.correct }.id
+            val recovered = run(c, ready, Intent.SubmitHypothesis(wrong), correct(c))
+            assertEquals(Phase.DIAGNOSED, recovered.phase)
+            val done = run(c, resolve(c, recovered), *required(c), Intent.RunVerification)
+            assertEquals(Phase.DEBRIEF, done.phase)
+            assertEquals(c.id, 99, Engine.score(c, done))
+            assertFalse(RunBadge.DETECTIVE.name in done.badges)
+        }
+    }
+
+    @Test fun duplicateObservationsAreDedupedAndScored() {
+        for (c in all) {
+            val obs = c.observations.first { it.clue != null && it.clue != c.field!!.clue }
+            val s = run(c, started(c), Intent.Inspect(obs.hotspot, obs.tool), Intent.Inspect(obs.hotspot, obs.tool))
+            assertEquals(1, s.observations.size); assertEquals(1, s.duplicateTaps)
+            assertTrue(s.feedback.startsWith("Already in your notebook"))
+        }
+    }
+
+    @Test fun gatedBenchClueNeedsTheBenchAndRejectsWeakComparisons() {
+        for (c in all) {
+            val anchor = c.observations.first { it.clue == c.field!!.clue }
+            val s = run(c, started(c), Intent.Inspect(anchor.hotspot, anchor.tool))
+            assertFalse(c.id, c.field!!.clue in Engine.cluesFound(c, s))
+            // An older (ungated) save keeps crediting the one-tap reading.
+            assertTrue(c.id, c.field!!.clue in Engine.cluesFound(c, s.copy(fieldGated = false)))
+            // A single reading is never conclusive.
+            val one = run(c, started(c), Intent.FieldLog)
+            assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), Engine.reduce(c, one, Intent.FieldRecord).outcome)
+        }
+        fun record(c: CaseDef, vararg ids: String): Step {
+            val s = ids.fold(started(c)) { st, id -> run(c, st, Intent.FieldAdjust(id), Intent.FieldLog) }
+            return Engine.reduce(c, s, Intent.FieldRecord)
+        }
+        // C16: two at-rating samples with near-identical light can't tell a flat top from steady light; all-capped lacks a tracking sample.
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c16, "t1130", "t0900").outcome)
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c16, "t1130", "t1310").outcome)
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c16, "t0900", "t1510").outcome)
+        assertEquals(Outcome.Accepted, record(c16, "t1130", "t1310", "t1510").outcome)
+        // C17: only after-restore, or only outage, moments are not enough.
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0805", "m0830").outcome)
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0612", "m0730").outcome)
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0605", "m0612").outcome)
+        assertEquals(Outcome.Accepted, record(c17, "m0730", "m0805").outcome)
+        // C18: two exporting points can't show a swapped sign.
+        val same = record(c18, "light", "oven")
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), same.outcome)
+        assertTrue(same.state.feedback.contains("same way"))
+        val ok = record(c18, "oven", "heavy")
+        assertEquals(Outcome.Accepted, ok.outcome)
+        assertTrue(ok.state.fieldRecord.contains("not a fixed offset"))
+        // Bench readings outside inspection are refused.
+        assertEquals(Outcome.Rejected(Reject.WRONG_PHASE), Engine.reduce(c18, MissionState(), Intent.FieldLog).outcome)
+    }
+
+    @Test fun c16ModelIsClippingNotShadeOrShutdown() {
+        val v = Sim.faulted(c16)
+        val r = c16.sim.inverterRatingW
+        for (slot in c16.field!!.slots) assertEquals(slot.id, minOf((slot.lightWm2 * 4275.0 / 760).roundToInt(), r), slot.pvPowerW)
+        assertTrue(v.atRating && v.availablePvW > r && !v.isLow(v.lightWm2, v.pvPowerW))
+        assertEquals("NO_ACTIVE_EVENT", v.eventCode); assertEquals("NORMAL", v.inverterStatus)
+        assertEquals(r, Engine.telemetry(c16, started(c16)).ratingW)
+        val reading = Sim.reading(c16, c16.checks.first { it.id == Sim.CLIP_CEILING })
+        assertTrue(reading.before, reading.ok && reading.before.contains("held at rating") && reading.after.contains("follows the light"))
+    }
+
+    @Test fun c17SeparatesRestoredPowerFromStaleData() {
+        val f = c17.field!!
+        // Explicit sequence: the house goes off and comes back, the dashboard never moves past its outage sample.
+        assertEquals(listOf(true, false, false, true, true, true), f.moments.map { it.localGrid })
+        assertEquals(listOf(true, false, false, false, false, false), f.moments.map { it.feedGrid })
+        assertTrue(f.moments.drop(1).all { it.feedTime == "06:12" })
+        assertEquals(c17.sim.staleAgeMin, Field.minutes(c17.sim.timeLabel) - Field.minutes("06:12"))
+        val live = Engine.telemetry(c17, started(c17))
+        assertTrue(live.gridConnected); assertEquals("NORMAL", live.inverterStatus)
+        assertTrue(live.feedStatusText.startsWith("Offline")); assertEquals("2 h 18 min", live.feedAgeText)
+        val done = run(c17, resolve(c17, run(c17, walk(c17, started(c17)), correct(c17))), *required(c17), Intent.RunVerification)
+        val after = Engine.telemetry(c17, done)
+        assertTrue(after.feedStatusText.startsWith("Online")); assertEquals("under 1 min", after.feedAgeText)
+        // The grid status alone was already fine before the fix: weak, and not "ok".
+        assertFalse(Sim.reading(c17, c17.checks.first { it.id == Sim.GRID_STATUS }).ok)
+        // C17 is a different story from C04 (no outage, no status), even though both freeze the feed.
+        val c04 = loadCase("c04_sensor_gone_silent.json")
+        assertNull(c04.sim.staleGridConnected); assertEquals("", Engine.telemetry(c04, started(c04)).feedStatusText)
+    }
+
+    @Test fun c18IsASignFlipNotBiasOrStale() {
+        val b = Sim.faulted(c18)
+        assertEquals(2700, b.netGridW); assertEquals(-2700, b.dashboardGridW)
+        val loaded = SimView(c18.sim, faultActive = true, lockout = false, minutes = 0, after = true)
+        assertEquals(-1500, loaded.netGridW); assertEquals(1500, loaded.dashboardGridW)
+        // The gap is not constant (no fixed bias) and the dashboard moves with the house (not stale).
+        assertNotEquals(b.dashboardGridW - b.netGridW, loaded.dashboardGridW - loaded.netGridW)
+        assertNotEquals(b.dashboardGridW, loaded.dashboardGridW)
+        assertEquals("GW_GRID_DIR_MISMATCH", b.eventCode); assertEquals("NORMAL", b.inverterStatus)
+        val t = Engine.telemetry(c18, started(c18))
+        assertEquals(2700, t.gridFlowW); assertEquals(-2700, t.dashGridW)
+        // Older cases do not expose the new readouts.
+        assertNull(Engine.telemetry(cases.first { it.id == "C11" }, MissionState()).gridFlowW)
+    }
+
+    @Test fun c18SafetyGateWrongRepairsAndVerificationFailures() {
+        val diagnosed = run(c18, walk(c18, started(c18)), correct(c18))
+        // No repair before the explicit virtual safe state.
+        assertEquals(Outcome.Rejected(Reject.SAFETY_GATE), Engine.reduce(c18, diagnosed, Intent.Repair("SET_DIRECTION")).outcome)
+        val safe = run(c18, diagnosed, Intent.EnterSafeState)
+        assertEquals(0, Engine.telemetry(c18, safe).exportW)
+        for (wrong in listOf("OFFSET_TOKEN", "REFRESH_FEED")) {
+            val st = Engine.reduce(c18, safe, Intent.Repair(wrong))
+            assertEquals(Outcome.Rejected(Reject.REPAIR_MISMATCH), st.outcome)
+            assertEquals(Phase.SAFE, st.state.phase)
+            assertFalse(st.state.feedback.contains('{'))
+        }
+        val repaired = run(c18, safe, Intent.Repair("OFFSET_TOKEN"), Intent.Repair("SET_DIRECTION"))
+        assertEquals(Phase.REPAIRED, repaired.phase)
+        // Weak checks alone are not proof; the window runs once.
+        val weak = Engine.reduce(c18, run(c18, repaired, Intent.ToggleCheck("FEED_AGE")), Intent.RunVerification)
+        assertEquals(Outcome.Rejected(Reject.VERIFICATION_INCOMPLETE), weak.outcome)
+        assertTrue(weak.state.feedback.contains("fresh before and after"))
+        val done = run(c18, weak.state, Intent.ToggleCheck("FEED_AGE"), *required(c18), Intent.RunVerification)
+        assertEquals(Phase.DEBRIEF, done.phase)
+        assertEquals(c18.sim.sampleMinutes, done.sampleMinutes)
+        assertEquals(98, Engine.score(c18, done)) // one wrong repair, one incomplete attempt
+        assertEquals(-1500, Engine.telemetry(c18, done).dashGridW)
+
+        // A model whose second operating point never changes direction can't prove the fix: the required check fails.
+        val ready18 = run(c18, repaired, *required(c18))
+        val broken = c18.copy(sim = c18.sim.copy(afterLoadW = 900))
+        val failed = Engine.reduce(broken, ready18, Intent.RunVerification)
+        assertEquals(Outcome.Rejected(Reject.VERIFICATION_FAILED), failed.outcome)
+        assertTrue(failed.state.feedback.contains("Grid direction at two operating points"))
+        // Likewise a C16 whose later sample still sits at the rating does not verify as clipping.
+        val ready16 = run(c16, resolve(c16, run(c16, walk(c16, started(c16)), correct(c16))), *required(c16))
+        val flat = c16.copy(sim = c16.sim.copy(afterIrradianceWm2 = 980, afterPvPowerW = 5000))
+        assertEquals(Outcome.Rejected(Reject.VERIFICATION_FAILED), Engine.reduce(flat, ready16, Intent.RunVerification).outcome)
+    }
+
+    @Test fun dailyRotationIgnoresTheNewCases() {
+        val old = cases.filter { it.id !in setOf("C16", "C17", "C18") }
+        assertEquals(old.map { it.id }, Drill.pool(cases).map { it.id })
+        assertEquals(Drill.catalog(old).map { it.id }, Drill.catalog(cases).map { it.id })
+        assertTrue(Drill.catalog(cases).none { it.case.id in Drill.NOT_IN_DAILY })
+        for (day in 20_000L until 20_060L) {
+            assertEquals(Drill.forDay(day, old), Drill.forDay(day, cases))
+            assertEquals(Drill.legacyForDay(day, old), Drill.legacyForDay(day, cases))
+            for (tier in 0..3) assertEquals(Drill.forDay(day, old, tier)?.id, Drill.forDay(day, cases, tier)?.id)
+        }
+        // A same-day job saved by this build resumes with the identical id and options.
+        val day = 20_321L
+        val job = checkNotNull(Drill.jobFor(DrillRecord(), day, old))
+        val p = Drill.answer(Drill.fresh(day, job), job, job.job.options.first { !it.correct }.id)
+        val record = DrillRecord(progress = p)
+        assertEquals(job, Drill.jobFor(record, day, cases))
+        assertEquals(p, Drill.resume(record, day, Drill.jobFor(record, day, cases)!!))
+    }
+
+    @Test fun oldSavesDecodeWithTheNewCasesStartingFresh() {
+        val c03 = cases.first { it.id == "C03" }
+        val mid = run(c03, started(c03), Intent.Inspect("pv", "multimeter"))
+        val text = SnapshotCodec.encode(SavedProgress("C03", mapOf("C03" to mid, "C03B" to MissionState(bestScore = 90))))
+        val back = SnapshotCodec.decode(text)!!
+        assertEquals("C03", back.activeCaseId)
+        assertEquals(mid, back.states.getValue("C03")); assertEquals(90, back.states.getValue("C03B").bestScore)
+        for (c in all) assertNull(back.states[c.id])
+    }
+}

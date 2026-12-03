@@ -147,7 +147,16 @@ object Drill {
         s.clue != c.field?.clue && c.observations.any { it.hotspot == s.hotspot && it.tool == s.tool && "{" !in Engine.render(c, it.text) }
     }
 
-    private fun eligible(cases: List<CaseDef>) = cases.filter { c ->
+    /**
+     * Callouts added after the Daily rotation was fixed. They stay out of the job catalog, the legacy pool and the clue
+     * decoys, so the rotation, every same-day saved job id and the original builder's picks are exactly as before.
+     */
+    val NOT_IN_DAILY = setOf("C16", "C17", "C18")
+
+    /** The callouts the Daily job draws on (jobs and decoys alike). */
+    fun pool(cases: List<CaseDef>): List<CaseDef> = cases.filterNot { it.id in NOT_IN_DAILY }
+
+    private fun eligible(cases: List<CaseDef>) = pool(cases).filter { c ->
         c.hypotheses.size >= 2 && c.hypotheses.count { it.correct } == 1 && toolSteps(c).isNotEmpty() &&
             c.clues.any { it.id in c.requiredClues }
     }
@@ -305,7 +314,7 @@ object Drill {
         }
         val ownIds = c.clues.map { it.id }.toSet()
         // One decoy per fault family, so two near-identical proofs (e.g. two open-path logs) never sit side by side.
-        val unrelated = cases.filter { o -> o.id != c.id && !related(c, o) }
+        val unrelated = pool(cases).filter { o -> o.id != c.id && !related(c, o) }
         val other = (if (rnd != null) unrelated.shuffled(rnd) else unrelated)
             .distinctBy { if (it.sim.fault == FaultKind.NONE) it.id else it.sim.fault.name }
             .map { proofOf(it) }.filter { it.id !in ownIds && it.label !in ownLabels }
@@ -339,7 +348,7 @@ object Drill {
 
         val proof = proofOf(c)
         val why = Guide.stepForClue(c, proof.id)?.meaning?.let { Engine.render(c, it) }
-        val decoyClues = cases.filter { o -> o.id != c.id && !related(c, o) }.map { proofOf(it).label }
+        val decoyClues = pool(cases).filter { o -> o.id != c.id && !related(c, o) }.map { proofOf(it).label }
             .distinct().filter { it != proof.label }.shuffled(rnd).take(2)
         val principle = DailyQuestion(
             "Which clue proves it: ${right.label.replaceFirstChar { it.lowercase() }}?",

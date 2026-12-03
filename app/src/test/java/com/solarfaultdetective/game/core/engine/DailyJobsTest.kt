@@ -24,11 +24,12 @@ class DailyJobsTest {
         assertTrue("catalog has ${catalog.size} jobs", catalog.size >= 40)
         assertEquals(catalog.size, catalog.map { it.id }.toSet().size)
         // Every callout with a one-tap target is in, including both independent C03 callouts.
-        val expected = cases.filter { c -> Drill.toolSteps(c).isNotEmpty() }.map { it.id }.toSet()
+        val dailyCases = Drill.pool(cases)
+        val expected = dailyCases.filter { c -> Drill.toolSteps(c).isNotEmpty() }.map { it.id }.toSet()
         assertEquals(expected, catalog.map { it.case.id }.toSet())
-        assertTrue("C03" in expected && "C03B" in expected && expected.size == cases.size)
+        assertTrue("C03" in expected && "C03B" in expected && expected.size == dailyCases.size)
         // Each callout contributes every distinct authored target, and at least two of them.
-        for (c in cases) {
+        for (c in dailyCases) {
             val mine = catalog.filter { it.case.id == c.id }
             assertEquals(c.id, Drill.toolSteps(c).map { it.clue }.toSet(), mine.map { it.step.clue }.toSet())
             assertTrue(c.id, mine.size >= 2)
@@ -92,7 +93,7 @@ class DailyJobsTest {
         val run = (20_000L until 20_000L + 3 * n).map { Drill.entryFor(it, catalog)!!.case.id }
         assertTrue("no callout on two days running", run.zipWithNext().none { (a, b) -> a == b })
         // Callouts are interleaved: every callout shows up within its first pass of the rotation.
-        assertEquals(cases.size, Drill.rotation(catalog).take(cases.size).map { it.case.id }.toSet().size)
+        assertEquals(Drill.pool(cases).size, Drill.rotation(catalog).take(Drill.pool(cases).size).map { it.case.id }.toSet().size)
         assertEquals(Drill.forDay(20_123, cases), Drill.forDay(20_123, cases))
         assertEquals(Drill.rotation(catalog).map { it.id }, Drill.rotation(Drill.catalog(cases)).map { it.id })
         // Negative days (clock far in the past) still resolve.

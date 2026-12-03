@@ -26,11 +26,22 @@ data class Telemetry(
     val chargeStage: String = "",
     /** Ambient light of the shown sample in W/m²; negative when not modelled. */
     val lightWm2: Int = -1,
+    /** Inverter AC rating in W for cases that model a power ceiling (C16); 0 otherwise. */
+    val ratingW: Int = 0,
+    /** What the monitoring dashboard says about the grid, for cases that model a frozen status sample (C17); blank otherwise. */
+    val feedStatusText: String = "",
+    /** Signed grid flow (+ export, − import) at the local meter and on the dashboard, for direction cases (C18); null otherwise. */
+    val gridFlowW: Int? = null,
+    val dashGridW: Int? = null,
 )
 
 /** The single injected fault of a callout. Resolved only by the matching symbolic repair. */
 @Serializable
-enum class FaultKind { PATH_OPEN, CONTROLLER_HOLD, NONE, STALE_FEED, PROFILE_MISMATCH, SENSOR_BIAS }
+enum class FaultKind {
+    PATH_OPEN, CONTROLLER_HOLD, NONE, STALE_FEED, PROFILE_MISMATCH, SENSOR_BIAS,
+    /** The dashboard's grid channel reports export and import with the sign swapped; the local meter is right (C18). */
+    SIGN_INVERTED,
+}
 
 /** One historical production sample: a day/time label, the ambient light then, and the PV output then. */
 @Serializable
@@ -98,6 +109,10 @@ data class SimParams(
     val sensorBiasW: Int = 0,
     /** Service cases only: the verification window is also a clear (comparison) sample, so after-values apply once it has run. */
     val clearAfterRepair: Boolean = false,
+    /** Inverter AC rating (W). Above it the model holds output flat however much light there is (C16); 0 = not modelled. */
+    val inverterRatingW: Int = 0,
+    /** STALE_FEED: the grid state recorded in the frozen dashboard sample; null when the case does not model it (C17). */
+    val staleGridConnected: Boolean? = null,
 )
 
 /** The one case-specific action that closes an observation case's diagnosis (no safe state, no repair). */

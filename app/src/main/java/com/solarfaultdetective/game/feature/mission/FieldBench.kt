@@ -98,6 +98,9 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.LOAD_TOGGLE -> LoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.TIME_SCRUB -> TimeBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.METER_COMPARE -> MeterBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.CLIP_CURVE -> CurveBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.FLOW_COMPARE -> FlowBench(case, f, state) { act(Intent.FieldAdjust(it)) }
         }
         Spacer(Modifier.height(10.dp))
         val current = Field.current(case, state)
@@ -386,6 +389,157 @@ private fun MeterFace(title: String, art: String, watts: Int, color: Color, modi
     }
 }
 
+// ---- Output curve (C16) ----------------------------------------------------------------------------
+
+@Composable
+private fun CurveBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
+    val cur = Field.current(case, state) ?: return
+    val slots = f.slots
+    val samples = slots.mapNotNull { Field.sampleAt(case, it.id) }
+    val idx = slots.indexOfFirst { it.id == cur.key }.coerceAtLeast(0)
+    CurveChart(samples, idx, cur.ratingW)
+    Spacer(Modifier.height(6.dp))
+    var drag by rememberSaveable { mutableStateOf<Float?>(null) }
+    Slider(
+        value = drag ?: idx.toFloat(),
+        onValueChange = { v ->
+            drag = v
+            val i = Math.round(v).coerceIn(0, slots.lastIndex)
+            if (slots[i].id != cur.key) onSelect(slots[i].id)
+        },
+        onValueChangeFinished = { drag = null },
+        valueRange = 0f..slots.lastIndex.coerceAtLeast(1).toFloat(),
+        steps = (slots.size - 2).coerceAtLeast(0),
+        colors = SliderDefaults.colors(thumbColor = Palette.Gold, activeTrackColor = Palette.Gold, inactiveTrackColor = Palette.Line),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Time of day"; stateDescription = cur.time },
+    )
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        slots.forEach { s -> Chip(s.time, s.id == cur.key, Modifier.widthIn(min = 64.dp), "${s.day} ${s.time}") { onSelect(s.id) } }
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(
+        Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp)
+            .clearAndSetSemantics {
+                contentDescription = "${cur.label}: light ${cur.lightWm2} watts per square metre, the light could give about ${cur.expectedPvW} watts, " +
+                    "output ${cur.pvW} watts. ${if (cur.atRating) "Held at the ${cur.ratingW} watt rating" else "Below the rating, following the light"}"
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier.weight(1f))
+        BigValue("COULD GIVE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier.weight(1f))
+        BigValue("OUTPUT", kw(cur.pvW), if (cur.atRating) Palette.Caution else Palette.Gold, Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(6.dp))
+    Pill(if (cur.atRating) "HELD AT ${kw(cur.ratingW).uppercase(Locale.US)} RATING" else "BELOW RATING · FOLLOWS LIGHT", if (cur.atRating) Palette.Caution else Palette.Good)
+}
+
+/** Output (solid gold) against what the light could give (dashed), with the inverter rating line and the selected time. */
+@Composable
+private fun CurveChart(samples: List<Field.Sample>, selected: Int, ratingW: Int) {
+    if (samples.isEmpty()) return
+    val top = (samples.maxOf { maxOf(it.expectedPvW, it.pvW) }.coerceAtLeast(ratingW) * 1.1f).coerceAtLeast(1f)
+    Box(
+        Modifier.fillMaxWidth().height(150.dp).panel(Radius.Medium, fill = Palette.NavyDeep).padding(10.dp)
+            .clearAndSetSemantics { contentDescription = "Output curve chart. Output flattens at the ${ratingW} watt rating around midday while the light could give more." },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width; val h = size.height
+            fun x(i: Int) = if (samples.size < 2) w / 2 else w * i / (samples.size - 1)
+            fun y(v: Int) = h - h * v / top
+            val ry = y(ratingW)
+            drawLine(Palette.Caution.copy(alpha = 0.8f), Offset(0f, ry), Offset(w, ry), strokeWidth = 1.5.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+            val avail = Path().apply { samples.forEachIndexed { i, s -> if (i == 0) moveTo(x(i), y(s.expectedPvW)) else lineTo(x(i), y(s.expectedPvW)) } }
+            drawPath(avail, Palette.Muted, style = Stroke(width = 2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 6f))))
+            val out = Path().apply { samples.forEachIndexed { i, s -> if (i == 0) moveTo(x(i), y(s.pvW)) else lineTo(x(i), y(s.pvW)) } }
+            drawPath(out, Palette.Gold, style = Stroke(width = 3.dp.toPx()))
+            samples.forEachIndexed { i, s -> drawCircle(if (s.atRating) Palette.Caution else Palette.Gold, radius = 4.dp.toPx(), center = Offset(x(i), y(s.pvW))) }
+            val sx = x(selected.coerceIn(0, samples.lastIndex))
+            drawLine(Palette.Text.copy(alpha = 0.6f), Offset(sx, 0f), Offset(sx, h), strokeWidth = 1.dp.toPx())
+        }
+        Text("Rating ${kw(ratingW)}", color = Palette.Caution, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopEnd))
+        Text("— output   - - light could give", color = Palette.Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart))
+    }
+}
+
+// ---- Recovery timeline (C17) -----------------------------------------------------------------------
+
+@Composable
+private fun TimelineBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
+    val cur = Field.current(case, state) ?: return
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        f.moments.forEach { m ->
+            Chip("${m.time} · ${m.label}", m.id == cur.key, Modifier.fillMaxWidth(), "${m.time}, ${m.label}") { onSelect(m.id) }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StateFace(
+            "At the house", "kit_meter", "Grid ${if (cur.localGrid) "on" else "off"}", "Inverter ${cur.inverter} · solar ${kw(cur.pvW)}",
+            if (cur.localGrid) Palette.Good else Palette.Coral, Modifier.weight(1f).fillMaxHeight(),
+        )
+        StateFace(
+            "Dashboard shows", "kit_gateway", if (cur.feedGrid) "Online" else "Offline",
+            "Sample ${cur.feedTime}${if (cur.feedAgeMin > 0) " · ${com.solarfaultdetective.game.core.engine.SimView.age(cur.feedAgeMin)} old" else " · fresh"}",
+            if (cur.feedGrid) Palette.Good else Palette.Coral, Modifier.weight(1f).fillMaxHeight(),
+        )
+    }
+    val agree = cur.localGrid == cur.feedGrid
+    Spacer(Modifier.height(6.dp))
+    Pill(if (agree) "HOUSE AND DASHBOARD AGREE" else "DASHBOARD BEHIND THE HOUSE", if (agree) Palette.Good else Palette.Caution)
+}
+
+@Composable
+private fun StateFace(title: String, art: String, value: String, detail: String, color: Color, modifier: Modifier) {
+    val id = drawableId(art)
+    Column(
+        modifier.panel(Radius.Medium, fill = Palette.CardHi).padding(10.dp).clearAndSetSemantics { contentDescription = "$title: $value. $detail" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (id != 0) Image(painterResource(id), null, Modifier.size(48.dp), contentScale = ContentScale.Fit)
+        Text(title, color = Palette.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(value, color = color, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono)
+        Text(detail, color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
+    }
+}
+
+// ---- Flow compare (C18) ----------------------------------------------------------------------------
+
+private fun flowShort(w: Int) = when {
+    w > 0 -> "export ${kw(w)}"
+    w < 0 -> "import ${kw(-w)}"
+    else -> "0 kW"
+}
+
+private fun sameWay(a: Int, b: Int) = (a > 0) == (b > 0) && (a < 0) == (b < 0)
+
+@Composable
+private fun FlowBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
+    val cur = Field.current(case, state) ?: return
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StateFace(
+            "Dashboard grid", "kit_gateway", flowShort(cur.dashGridW).replaceFirstChar { it.uppercase() },
+            if (cur.dashGridW >= 0) "→ to the grid" else "← from the grid", Palette.Caution, Modifier.weight(1f).fillMaxHeight(),
+        )
+        StateFace(
+            "Local meter", "kit_meter", flowShort(cur.gridW).replaceFirstChar { it.uppercase() },
+            if (cur.gridW >= 0) "→ to the grid" else "← from the grid", Palette.Good, Modifier.weight(1f).fillMaxHeight(),
+        )
+    }
+    Text(
+        "Solar ${kw(cur.pvW)} · house ${kw(cur.houseW)} · ${if (sameWay(cur.gridW, cur.dashGridW)) "same direction" else "opposite directions"}",
+        color = if (sameWay(cur.gridW, cur.dashGridW)) Palette.Good else Palette.Caution,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
+    )
+    Spacer(Modifier.height(8.dp))
+    Text("MODELLED OPERATING POINT", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        f.levels.forEach { l ->
+            Chip("${l.label} · house ${kw(l.loadW)}", l.id == cur.key, Modifier.fillMaxWidth(), "${l.label}, modelled house load ${l.loadW} watts") { onSelect(l.id) }
+        }
+    }
+}
+
 // ---- Logged readings -------------------------------------------------------------------------------
 
 @Composable
@@ -404,6 +558,15 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                 FieldKind.LOAD_TOGGLE -> Quad(r.label, "House ${r.houseW} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() }, if (r.batteryW < 0) Palette.Coral else Palette.Good)
                 FieldKind.TIME_SCRUB -> Quad(r.label, "${r.lightWm2} W/m²", "${r.pvW} W${if (r.low) " · low" else ""}", if (r.low) Palette.Coral else Palette.Gold)
                 FieldKind.METER_COMPARE -> Quad("${r.label} · meter ${r.houseW} W", "Dashboard ${r.dashboardW} W", "Gap ${signed(r.offsetW)}", if (r.offsetW != 0) Palette.Caution else Palette.Good)
+                FieldKind.CLIP_CURVE -> Quad(r.label, "${r.lightWm2} W/m² · could ${r.expectedPvW} W", "${r.pvW} W${if (r.atRating) " · at rating" else ""}", if (r.atRating) Palette.Caution else Palette.Gold)
+                FieldKind.RECOVERY_TIMELINE -> Quad(
+                    r.label, "House grid ${if (r.localGrid) "on" else "off"}",
+                    "Dash ${r.feedTime}: ${if (r.feedGrid) "online" else "offline"}", if (r.localGrid != r.feedGrid) Palette.Caution else Palette.Good,
+                )
+                FieldKind.FLOW_COMPARE -> Quad(
+                    "${r.label} · meter ${flowShort(r.gridW)}", "Dashboard ${flowShort(r.dashGridW)}",
+                    if (sameWay(r.gridW, r.dashGridW)) "Same way" else "Opposite", if (sameWay(r.gridW, r.dashGridW)) Palette.Good else Palette.Caution,
+                )
             }
             val desc = "Reading ${i + 1}: $a, $b, $c"
             if (big) {
