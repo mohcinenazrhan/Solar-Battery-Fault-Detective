@@ -400,14 +400,10 @@ internal fun StepButton(text: String, description: String, enabled: Boolean, onC
     ) { Text(text, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
 }
 
-/** Shared art well for the Lab and Lab Pro entry cards: one transparent illustration, proportional Fit on a dark enamel well. */
+/** Shared white art tile for the Lab, Lab Pro and lesson entry cards. */
 @Composable
 internal fun LabCardArt(name: String) {
-    ArtImage(
-        name,
-        Modifier.clearAndSetSemantics { }.size(60.dp),
-        ContentScale.Fit,
-    )
+    HomeEntryArt(name)
 }
 
 /** Home entry below the Casebook: opens the unscored lab. */

@@ -412,9 +412,7 @@ internal fun SolarLessonsCard(cases: List<CaseDef>, states: Map<String, MissionS
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ArtImage("ui_notebook", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
-        }
+        HomeEntryArt("ui_notebook")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Solar Lesson Deck", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)

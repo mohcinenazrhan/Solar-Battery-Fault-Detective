@@ -92,6 +92,18 @@ internal fun ArtImage(
     else Spacer(modifier)
 }
 
+@Composable
+internal fun HomeEntryArt(name: String) {
+    ArtImage(
+        name,
+        Modifier.clearAndSetSemantics { }
+            .background(HomePalette.Paper, RoundedCornerShape(10.dp))
+            .padding(5.dp)
+            .size(50.dp),
+        ContentScale.Fit,
+    )
+}
+
 /** Desaturates locked badge art so "not yet earned" reads by more than opacity alone. */
 internal val LockedArtFilter: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
