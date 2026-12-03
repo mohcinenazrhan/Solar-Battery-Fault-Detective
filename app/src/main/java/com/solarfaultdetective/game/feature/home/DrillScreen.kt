@@ -1,6 +1,17 @@
 package com.solarfaultdetective.game.feature.home
 
+import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import com.solarfaultdetective.game.core.engine.DailyChallenge
+import com.solarfaultdetective.game.core.engine.DailyTimer
+import com.solarfaultdetective.game.core.engine.DailyVisuals
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,29 +56,80 @@ internal enum class DailyStage(val title: String, val icon: IconKind) {
     JOB("Job", IconKind.Help), TOOL("Tool", IconKind.Bolt), PRINCIPLE("Principle", IconKind.Info),
 }
 
+/**
+ * [today] is the day this screen was opened on, pinned by the caller so the job never changes under the player at
+ * midnight. [onFinish] receives the finished first attempt and the clock it was played against (0 = untimed).
+ */
 @Composable
 fun DrillScreen(
     cases: List<CaseDef>, record: DrillRecord, today: Long, scroll: ScrollState,
-    onProgress: (DailyProgress) -> Boolean, onFinish: (DailyProgress) -> Boolean, onBack: () -> Unit,
+    onProgress: (DailyProgress) -> Boolean, onFinish: (DailyProgress, Int) -> Boolean, onBack: () -> Unit,
 ) {
-    val daily = remember(cases, today) { Drill.forDay(today, cases) }
+    // Built once per visit from the record as it was on entry: finishing (which updates the record) never swaps the job.
+    val daily = remember(cases, today) { Drill.jobFor(record, today, cases) }
     if (daily == null) {
         SolarScreen("Daily job", onBack, scroll = scroll) { Text("No daily job today.", color = Palette.Muted) }
         return
     }
-    val practiceOnly = rememberSaveable(today, daily.caseId) { Drill.doneToday(record, today) }
-    var practice by remember(today, daily.caseId) { mutableStateOf(DailyProgress(today, daily.caseId)) }
-    var completedScore by rememberSaveable(today, daily.caseId) { mutableIntStateOf(-1) }
-    var saveFailed by rememberSaveable(today, daily.caseId) { mutableStateOf(false) }
+    val case = remember(cases, daily.caseId) { cases.first { it.id == daily.caseId } }
+    val visual = remember(case, daily) { DailyVisuals.of(case, daily) }
+    val slot = remember(cases, today) { Drill.rotationSlot(today, Drill.catalog(cases)) }
+    val key = daily.id.ifBlank { daily.caseId }
+    val practiceOnly = rememberSaveable(today, key) { Drill.doneToday(record, today) }
+    // The clock is offered once the player has completed enough jobs; practice after unlock always offers it.
+    val target = DailyChallenge.targetSeconds(maxOf(daily.tier, if (practiceOnly) DailyChallenge.tier(record.daysPlayed) else 0))
+    var practice by remember(today, key) { mutableStateOf(Drill.fresh(today, daily)) }
+    var completedScore by rememberSaveable(today, key) { mutableIntStateOf(-1) }
+    var completedMs by rememberSaveable(today, key) { mutableLongStateOf(-1L) }
+    var saveFailed by rememberSaveable(today, key) { mutableStateOf(false) }
     val progress = if (practiceOnly) practice else Drill.resume(record, today, daily)
     val stage = DailyStage.entries[progress.round]
     val finished = completedScore >= 0
     val question = daily.question(progress.round)
-    var selected by rememberSaveable(today, daily.caseId, progress.round) { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable(today, key, progress.round) { mutableStateOf<String?>(null) }
     val selectedOption = question.options.firstOrNull { it.id == selected && it.id !in progress.tried }
     val lastPick = question.options.firstOrNull { it.id == progress.last }
     val scope = rememberCoroutineScope()
     LaunchedEffect(progress.round, finished) { scroll.scrollTo(0) }
+
+    // Live clock: counts only while this screen is resumed and the job is open; stored with every answer and on pause.
+    val timed = progress.timed && target > 0
+    var liveMs by remember(today, key) { mutableLongStateOf(progress.elapsedMs) }
+    if (liveMs < progress.elapsedMs) liveMs = progress.elapsedMs
+    val running = timed && !progress.finished && !finished
+    var resumed by remember { mutableStateOf(true) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val latest by rememberUpdatedState(Triple(progress, liveMs, running))
+    fun persistClock() {
+        val (p, ms, run) = latest
+        if (!run) return
+        val next = DailyTimer.tick(p, ms - p.elapsedMs)
+        if (next == p) return
+        if (practiceOnly) practice = next else onProgress(next)
+    }
+    DisposableEffect(lifecycle) {
+        resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        val obs = LifecycleEventObserver { _, e ->
+            when (e) {
+                Lifecycle.Event.ON_RESUME -> resumed = true
+                Lifecycle.Event.ON_PAUSE -> { resumed = false; persistClock() }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(obs)
+        // Leaving the screen (Back or Home) pauses the clock where it stands.
+        onDispose { lifecycle.removeObserver(obs); persistClock() }
+    }
+    LaunchedEffect(running, resumed) {
+        if (!running || !resumed) return@LaunchedEffect
+        var last = SystemClock.elapsedRealtime()
+        while (true) {
+            delay(250)
+            val now = SystemClock.elapsedRealtime()
+            liveMs += now - last
+            last = now
+        }
+    }
 
     fun update(next: DailyProgress) {
         if (next == progress) return
@@ -75,12 +137,13 @@ fun DrillScreen(
     }
 
     fun pick(option: DailyOption) {
-        update(Drill.answer(progress, daily, option.id))
+        update(Drill.answer(progress, daily, option.id, liveMs))
         scope.launch { scroll.animateScrollTo(0) }
     }
 
     SolarScreen("Daily Job", onBack, scroll = scroll, bottomBar = {
         if (saveFailed) Text("Progress could not be saved. Try again.", color = Palette.Caution, fontSize = 13.sp)
+        if (timed && !finished) TimerBar(if (progress.finished) progress.elapsedMs else liveMs, target, progress.finished)
         when {
             finished -> CtaButton("Back to Home", Modifier.fillMaxWidth(), onClick = onBack)
             progress.solved -> CtaButton(
@@ -88,9 +151,11 @@ fun DrillScreen(
                 else "Next: " + DailyStage.entries[progress.round + 1].title,
                 Modifier.fillMaxWidth(),
             ) {
-                if (!progress.finished) update(Drill.advance(progress))
-                else if (practiceOnly || onFinish(progress)) completedScore = progress.firstTry
-                else saveFailed = true
+                if (!progress.finished) update(Drill.advance(progress).copy(elapsedMs = if (timed) maxOf(liveMs, progress.elapsedMs) else progress.elapsedMs))
+                else if (practiceOnly || onFinish(progress, if (timed) target else 0)) {
+                    completedMs = if (timed) progress.elapsedMs else -1L
+                    completedScore = progress.firstTry
+                } else saveFailed = true
             }
             stage == DailyStage.TOOL -> CtaButton("Apply tool", Modifier.fillMaxWidth(), locked = selectedOption == null) {
                 selectedOption?.let(::pick)
@@ -98,9 +163,15 @@ fun DrillScreen(
         }
     }) {
         if (finished) {
-            DailySummary(record, today, completedScore, practiceOnly)
+            DailySummary(record, today, completedScore, practiceOnly, completedMs, target)
+            EvidenceChartCard(visual.chart)
         } else {
-            DailyHeader(daily, practiceOnly, stage, progress.solved)
+            DailyHeader(daily, practiceOnly, stage, progress.solved, slot)
+            if (!progress.started) ModeChooser(progress.timed, target, Drill.completedBefore(record, today)) { on ->
+                val next = Drill.setTimed(progress, on)
+                liveMs = 0
+                update(next)
+            }
             if (lastPick != null) {
                 FeedbackPanel(
                     if (stage == DailyStage.TOOL) lastPick.findingTitle else if (lastPick.correct) "Correct" else "Try again",
@@ -108,13 +179,88 @@ fun DrillScreen(
                     body = listOf(lastPick.finding, lastPick.reason).filter(String::isNotBlank).joinToString(" "),
                 )
             }
-            if (stage == DailyStage.JOB) WorkOrder(daily)
+            val evidenceIn = stage == DailyStage.PRINCIPLE || (stage == DailyStage.TOOL && progress.solved)
             when (stage) {
-                DailyStage.JOB -> QuestionCard("DIAGNOSIS", question, progress.tried, progress.solved, ::pick)
-                DailyStage.TOOL -> if (!progress.solved) ToolRoundCard(question, daily.part, progress.tried, selected) { selected = it.id }
-                DailyStage.PRINCIPLE -> QuestionCard("PROOF", question, progress.tried, progress.solved, ::pick)
+                DailyStage.JOB -> {
+                    WorkOrder(daily)
+                    QuestionCard("DIAGNOSIS", question, progress.tried, progress.solved, ::pick)
+                    PowerFlowCard(visual.flow, revealed = false)
+                }
+                DailyStage.TOOL -> {
+                    DailyScenePreview(visual, daily.part)
+                    if (!progress.solved) ToolRoundCard(question, daily.part, progress.tried, selected) { selected = it.id }
+                    else EvidenceChartCard(visual.chart)
+                }
+                DailyStage.PRINCIPLE -> {
+                    QuestionCard("WHAT IT SHOWS", question, progress.tried, progress.solved, ::pick)
+                    EvidenceChartCard(visual.chart)
+                }
             }
+            if (evidenceIn) PowerFlowCard(visual.flow, revealed = true)
         }
+    }
+}
+
+/** Standard (no clock) stays the default; the timed run is the same job against a transparent target. */
+@Composable
+private fun ModeChooser(timed: Boolean, target: Int, completed: Int, onChange: (Boolean) -> Unit) {
+    if (target <= 0) {
+        val left = DailyChallenge.TIMER_UNLOCK - completed
+        Text(
+            "Timed runs unlock after ${DailyChallenge.TIMER_UNLOCK} completed daily jobs ($left to go). No clock today: take your time.",
+            color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
+        )
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModeChip("Standard", "No clock", !timed, Modifier.weight(1f).fillMaxHeight()) { onChange(false) }
+            ModeChip("Timed", "Target ${DailyTimer.clock(target * 1000L)}", timed, Modifier.weight(1f).fillMaxHeight()) { onChange(true) }
+        }
+        Text("Same job and the same XP either way. The clock pauses when you leave and you can still finish after it runs out.",
+            color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
+private fun ModeChip(title: String, detail: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier.heightIn(min = 56.dp).clip(shape)
+            .background(if (on) Palette.Gold.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f), shape)
+            .border(if (on) 2.dp else 1.dp, if (on) Palette.Gold else Palette.Line, shape)
+            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, color = Color.White, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
+        Text(detail, color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+    }
+}
+
+/** Pinned clock: remaining time against the target, then a calm "time's up" that never blocks finishing. */
+@Composable
+private fun TimerBar(elapsedMs: Long, target: Int, stopped: Boolean) {
+    val left = DailyTimer.remainingMs(elapsedMs, target)
+    val over = left == 0L
+    val tint = if (over) Palette.Caution else Palette.Gold
+    val text = when {
+        stopped -> "Clock stopped at ${DailyTimer.clock(elapsedMs)} of ${DailyTimer.clock(target * 1000L)}"
+        over -> "Time's up. Keep going: the job still counts."
+        else -> "${DailyTimer.clock(left)} left"
+    }
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription = if (stopped || over) text else "Timed run: ${DailyTimer.spoken(left)} left"
+        },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SolarIcon(IconKind.Bolt, tint, 16.dp)
+            Text(text, color = tint, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Mono,
+                modifier = Modifier.semantics { if (over && !stopped) liveRegion = LiveRegionMode.Polite })
+        }
+        XpBar((left / (target * 1000f)).coerceIn(0f, 1f), color = tint, height = 5.dp)
     }
 }
 
@@ -132,7 +278,7 @@ private fun WorkOrder(daily: DailyJob) {
 }
 
 @Composable
-private fun DailyHeader(daily: DailyJob, practiceOnly: Boolean, stage: DailyStage, solved: Boolean) {
+private fun DailyHeader(daily: DailyJob, practiceOnly: Boolean, stage: DailyStage, solved: Boolean, slot: Pair<Int, Int>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -140,6 +286,11 @@ private fun DailyHeader(daily: DailyJob, practiceOnly: Boolean, stage: DailyStag
                 color = Palette.Gold, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp,
             )
             Text(daily.title, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
+            if (daily.objective.isNotBlank()) Text("Objective: ${daily.objective}", color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
+            Text(
+                (if (daily.legacy) "" else "Job ${slot.first} of ${slot.second} in the rotation · ") + DailyChallenge.NAMES[daily.tier.coerceIn(0, 3)] + " level",
+                color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp,
+            )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DailyStage.entries.forEach { s ->
@@ -228,7 +379,7 @@ private fun ToolRoundCard(q: DailyQuestion, part: String, tried: List<String>, s
 }
 
 @Composable
-private fun DailySummary(record: DrillRecord, today: Long, firstTry: Int, practiceOnly: Boolean) {
+private fun DailySummary(record: DrillRecord, today: Long, firstTry: Int, practiceOnly: Boolean, timedMs: Long, target: Int) {
     val streak = Drill.currentStreak(record, today)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ArtImage("daily_job_verified", Modifier.size(88.dp))
@@ -241,6 +392,15 @@ private fun DailySummary(record: DrillRecord, today: Long, firstTry: Int, practi
             "$firstTry of ${Drill.ROUNDS} right first time." + if (practiceOnly) " Today's XP is already in the bag." else "",
             color = Palette.Muted, fontSize = 14.sp, textAlign = TextAlign.Center,
         )
+        if (timedMs >= 0 && target > 0) {
+            val beat = DailyTimer.onTarget(timedMs, target)
+            FeedbackPanel(
+                if (beat) "On target: ${DailyTimer.clock(timedMs)} of ${DailyTimer.clock(target * 1000L)}"
+                else "Finished in ${DailyTimer.clock(timedMs)}, target ${DailyTimer.clock(target * 1000L)}",
+                tone = if (beat) Tone.Success else Tone.Neutral,
+                body = if (beat) "Fast and correct. The clock adds no XP." else "Over the target, and the job still counts in full. The clock adds no XP.",
+            )
+        }
         WeekStrip(record, today, Modifier.background(HomePalette.Card, RoundedCornerShape(16.dp)).padding(12.dp))
         if (!practiceOnly) Row(
             Modifier.background(Palette.Gold.copy(alpha = 0.14f), RoundedCornerShape(50)).border(1.dp, Palette.Gold.copy(alpha = 0.5f), RoundedCornerShape(50))
@@ -297,9 +457,12 @@ internal fun WeekStrip(record: DrillRecord, today: Long, modifier: Modifier = Mo
 /** Home card inviting today's optional daily job. */
 @Composable
 internal fun DailyJobCard(cases: List<CaseDef>, drill: DrillRecord, today: Long, onOpen: () -> Unit) {
-    val daily = remember(cases, today) { Drill.forDay(today, cases) } ?: return
+    val daily = remember(cases, today, drill.lastJobId, drill.lastDay, drill.daysPlayed, drill.progress?.jobId, drill.progress?.day) {
+        Drill.jobFor(drill, today, cases)
+    } ?: return
     val done = Drill.doneToday(drill, today)
     val resumed = Drill.progressToday(drill, today)?.started == true
+    val timerOpen = DailyChallenge.timerUnlocked(maxOf(daily.tier, if (done) DailyChallenge.tier(drill.daysPlayed) else 0))
     val accent = if (done) Palette.Good else Palette.Gold
     val shape = RoundedCornerShape(22.dp)
     Box(Modifier.fillMaxWidth().clip(shape).background(HomePalette.Card).border(1.dp, accent.copy(alpha = 0.55f), shape)) {
@@ -319,14 +482,18 @@ internal fun DailyJobCard(cases: List<CaseDef>, drill: DrillRecord, today: Long,
                     Text(daily.title, color = Color.White, fontSize = 22.sp, lineHeight = 26.sp,
                         fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
                     Text(daily.location, color = Palette.Text, fontSize = 12.sp)
+                    if (daily.objective.isNotBlank()) Text(daily.objective, color = Palette.Text, fontSize = 13.sp, lineHeight = 17.sp)
                 }
                 StreakBadge(Drill.currentStreak(drill, today), lit = done)
             }
             WeekStrip(drill, today)
             if (done) GhostButton("Practice today's job", Modifier.fillMaxWidth(), onClick = onOpen)
             else CtaButton(if (resumed) "Resume today's job" else "Start today's job", Modifier.fillMaxWidth(), onClick = onOpen)
-            Text(if (done) "Practice earns no additional XP." else "Up to 45 XP. One rest day keeps your run.",
-                color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(
+                (if (done) "Practice earns no additional XP." else "Up to 45 XP. One rest day keeps your run.") +
+                    (if (timerOpen) " Optional timed run available." else ""),
+                color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp,
+            )
         }
     }
 }

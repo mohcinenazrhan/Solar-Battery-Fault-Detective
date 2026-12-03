@@ -120,6 +120,8 @@ class MainActivity : ComponentActivity() {
                 var drill by remember { mutableStateOf(drillStore.load()) }
                 // Local calendar day; the drill and its streak follow the device date.
                 val today = java.time.LocalDate.now().toEpochDay()
+                // The day the daily job was opened on: pinned for that visit (and across recreation) so midnight never swaps the job.
+                var drillDay by rememberSaveable { mutableLongStateOf(today) }
                 val stack = NavStack.decode(stackRaw)
                 val s = host.state
                 val case = host.case
@@ -175,6 +177,7 @@ class MainActivity : ComponentActivity() {
                                         host.cases, host.states, case.id,
                                         drill = drill, today = today, onOpenDrill = {
                                             holder.removeState(Route.Drill.name)
+                                            drillDay = today
                                             navigate(Route.Drill)
                                         },
                                         onSelect = host::select,
@@ -198,13 +201,13 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Route.Profile -> ProfileScreen(host.cases, host.states, drill, today, rememberScrollState(), ::back)
                                     Route.Drill -> DrillScreen(
-                                        host.cases, drill, today, rememberScrollState(),
+                                        host.cases, drill, drillDay, rememberScrollState(),
                                         onProgress = { progress ->
                                             val next = Drill.keep(drill, progress)
                                             drillStore.save(next).also { saved -> if (saved) drill = next }
                                         },
-                                        onFinish = { progress ->
-                                            val next = Drill.complete(drill, progress.day, progress.firstTry)
+                                        onFinish = { progress, targetSeconds ->
+                                            val next = Drill.complete(drill, progress, targetSeconds = targetSeconds)
                                             drillStore.save(next).also { saved ->
                                                 if (saved) {
                                                     drill = next

@@ -78,7 +78,7 @@ class ProgressionTest {
             }
             val c = cases.first { it.id == d.caseId }
             assertEquals(c.hypotheses.first { it.correct }.id, d.job.options.first { it.correct }.id)
-            assertEquals(c.proofClue, d.principle.options.first { it.correct }.id)
+            assertEquals(d.clue, d.principle.options.first { it.correct }.id)
             assertTrue(d.principle.options.size == 3)
             assertTrue(d.tool.options.all { it.art != null && it.finding.isNotBlank() && "{" !in it.finding })
             val used = d.tool.options.single { it.correct }

@@ -1,0 +1,131 @@
+package com.solarfaultdetective.game.core.engine
+
+import java.util.Locale
+import kotlin.math.abs
+
+/**
+ * Simplified power picture of the modelled house for a daily job. Flows are symbolic arrows between blocks, never wiring.
+ * Battery and grid flows are evidence, so the work order shows them as unknown until the tool round is solved.
+ */
+data class DailyFlow(
+    val solarW: Int, val loadW: Int, val socPercent: Double,
+    /** Positive: charging; negative: battery supplying the house. */
+    val batteryW: Int,
+    val exportW: Int, val gridConnected: Boolean,
+    /** Surplus the model holds back (profile mismatch) or surplus that has nowhere to go. */
+    val heldW: Int,
+)
+
+/** One bar of a comparison chart. [fraction] is the bar length (0..1); [highlight] marks the value the evidence is about. */
+data class DailyBar(val label: String, val value: String, val fraction: Float, val highlight: Boolean = false)
+
+data class DailyChart(val title: String, val caption: String, val bars: List<DailyBar>)
+
+/** Everything the daily screen draws for a job, from the case's modelled values. */
+data class DailyVisual(
+    val scene: String, val partId: String, val partX: Float, val partY: Float,
+    val flow: DailyFlow, val chart: DailyChart,
+)
+
+object DailyVisuals {
+    fun of(c: CaseDef, job: DailyJob): DailyVisual {
+        val v = Sim.faulted(c)
+        val hs = c.hotspots.firstOrNull { it.id == job.partId }
+        val flow = DailyFlow(
+            solarW = v.pvPowerW, loadW = v.loadW, socPercent = v.socPercent, batteryW = v.netBatteryW,
+            exportW = v.exportW, gridConnected = v.gridConnected,
+            heldW = (v.surplusW - v.chargeW - v.exportW).coerceAtLeast(0),
+        )
+        return DailyVisual(c.scene, job.partId, hs?.x ?: 0.5f, hs?.y ?: 0.5f, flow, chart(c, v, job))
+    }
+
+    /** Picks the comparison that matches the evidence target: trace, light vs output, temperatures, feed vs meter, charge level, or flows. */
+    fun chart(c: CaseDef, v: SimView, job: DailyJob): DailyChart {
+        val part = job.partId
+        val tool = job.tool.options.firstOrNull { it.correct }?.id ?: ""
+        val rows = v.traceRows()
+        val p = c.sim
+        return when {
+            rows.isNotEmpty() && part in setOf("inverter", "pv", "weather") -> {
+                val max = rows.maxOf { it.pvPowerW }.coerceAtLeast(1)
+                DailyChart(
+                    "Output at steady light",
+                    "Earlier samples from the model. Highlighted rows give less than that light normally gives.",
+                    rows.map { DailyBar(it.label, "${it.pvPowerW} W · ${it.lightWm2} W/m²", it.pvPowerW / max.toFloat(), it.low) },
+                )
+            }
+            part in setOf("gateway", "meter") && (p.fault == FaultKind.STALE_FEED || p.fault == FaultKind.SENSOR_BIAS) -> {
+                val max = maxOf(v.gatewayLoadW, v.loadW).coerceAtLeast(1)
+                DailyChart(
+                    "Dashboard vs local meter",
+                    "Dashboard sample age: ${SimView.age(v.feedAgeMin)}. Both numbers come from the model.",
+                    listOf(
+                        DailyBar("Dashboard shows", "${v.gatewayLoadW} W", v.gatewayLoadW / max.toFloat(), part == "gateway"),
+                        DailyBar("Local meter", "${v.loadW} W", v.loadW / max.toFloat(), part == "meter"),
+                    ),
+                )
+            }
+            part in setOf("battery", "gateway") && tool != "clamp" && v.batteryTempC != null && (v.ambientC != null || p.chargeMinTempC != null) -> {
+                fun f(t: Int) = ((t + 20) / 60f).coerceIn(0.02f, 1f)
+                val min = p.chargeMinTempC
+                DailyChart(
+                    "Temperatures in the model",
+                    if (min != null) "The model only allows charging from $min °C upward." else "Modelled battery and outdoor temperatures right now.",
+                    listOfNotNull(
+                        DailyBar("Battery", "${v.batteryTempC} °C", f(v.batteryTempC!!), part == "battery"),
+                        v.ambientC?.let { DailyBar("Outdoor air", "$it °C", f(it), part == "gateway") },
+                        min?.let { DailyBar("Charging allowed from", "$it °C", f(it)) },
+                    ),
+                )
+            }
+            part == "battery" && p.taperStartPercent >= 0 && tool != "clamp" -> DailyChart(
+                "Charge level",
+                "Near full, the model limits charging to ${p.taperChargeW} W.",
+                listOf(
+                    DailyBar("Battery now", SimView.pct(v.socPercent), (v.socPercent / 100.0).toFloat(), true),
+                    DailyBar("Taper starts", SimView.pct(p.taperStartPercent), (p.taperStartPercent / 100.0).toFloat()),
+                ),
+            )
+            part in setOf("weather", "pv") && v.lightWm2 > 0 && v.expectedPvW(v.lightWm2) > 0 -> {
+                val expected = v.expectedPvW(v.lightWm2)
+                val max = maxOf(expected, v.pvPowerW).coerceAtLeast(1)
+                DailyChart(
+                    "Light vs output",
+                    "At ${v.lightWm2} W/m² this array normally gives about $expected W in the model.",
+                    listOf(
+                        DailyBar("Normal for this light", "$expected W", expected / max.toFloat()),
+                        DailyBar("Array output now", "${v.pvPowerW} W", v.pvPowerW / max.toFloat(), true),
+                    ),
+                )
+            }
+            else -> flowChart(v, part)
+        }
+    }
+
+    /** Where the modelled power goes right now. */
+    fun flowChart(v: SimView, part: String = ""): DailyChart {
+        val battery = v.netBatteryW
+        val held = (v.surplusW - v.chargeW - v.exportW).coerceAtLeast(0)
+        // The bar that matches the inspected part is highlighted, so jobs on one callout point at different flows.
+        val focus = when (part) {
+            "pv", "weather" -> 0
+            "monitor", "dryer", "gateway" -> 1
+            "battery" -> 2
+            "grid", "meter" -> 3
+            else -> if (held > 0) 4 else 2
+        }
+        val bars = buildList {
+            add(DailyBar("Solar", w(v.pvPowerW), 0f, focus == 0))
+            add(DailyBar("House load", w(v.loadW), 0f, focus == 1))
+            add(DailyBar(if (battery < 0) "Battery supplying" else "Into battery", w(abs(battery)), 0f, focus == 2))
+            add(DailyBar("To grid", if (v.gridConnected) w(v.exportW) else "grid off", 0f, focus == 3))
+            if (held > 0) add(DailyBar("Held back", w(held), 0f, focus == 4))
+        }
+        val values = listOf(v.pvPowerW, v.loadW, abs(battery), v.exportW, held)
+        val max = values.max().coerceAtLeast(1)
+        val scaled = bars.mapIndexed { i, b -> b.copy(fraction = values.getOrElse(i) { 0 } / max.toFloat()) }
+        return DailyChart("Where the power goes", "Modelled flows at the inspected moment.", scaled)
+    }
+
+    private fun w(watts: Int) = if (watts >= 1000) "%.1f kW".format(Locale.US, watts / 1000.0) else "$watts W"
+}
