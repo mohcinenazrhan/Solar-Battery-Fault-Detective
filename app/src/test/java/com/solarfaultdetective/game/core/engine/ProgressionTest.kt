@@ -3,6 +3,8 @@ package com.solarfaultdetective.game.core.engine
 import com.solarfaultdetective.game.core.data.SavedProgress
 import com.solarfaultdetective.game.core.data.ScenarioLoader
 import com.solarfaultdetective.game.core.data.SnapshotCodec
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -78,14 +80,20 @@ class ProgressionTest {
             assertEquals(c.hypotheses.first { it.correct }.id, d.job.options.first { it.correct }.id)
             assertEquals(c.proofClue, d.principle.options.first { it.correct }.id)
             assertTrue(d.principle.options.size == 3)
-            assertTrue(d.tool.options.all { it.art != null })
+            assertTrue(d.tool.options.all { it.art != null && it.finding.isNotBlank() && "{" !in it.finding })
+            val used = d.tool.options.single { it.correct }
+            assertTrue(c.observations.any {
+                it.tool == used.id && it.hotspot == d.partId && it.clue != null && it.clue != c.field?.clue
+            })
             assertFalse(d.job.options.any { "{" in it.reason })
         }
     }
     @Test fun drillStreakAndXpCountOncePerDay() {
         val d1 = Drill.complete(DrillRecord(), 100, firstTryCorrect = 4)
         assertEquals(1, d1.streak); assertEquals(Drill.xpFor(4), d1.totalXp)
+        assertEquals(45, d1.totalXp)
         assertEquals(d1, Drill.complete(d1, 100, 5)) // same day: no change
+        assertEquals(d1, Drill.complete(d1, 99, 3)) // clock rollback cannot re-award
         val d2 = Drill.complete(d1, 102, 5) // one rest day keeps the streak
         assertEquals(2, d2.streak); assertEquals(2, d2.bestStreak)
         val d3 = Drill.complete(d2, 106, 0) // too long a gap
@@ -93,5 +101,29 @@ class ProgressionTest {
         assertEquals(0, Drill.currentStreak(d2, 110))
         assertEquals(Drill.xpFor(4) + Drill.xpFor(5) + Drill.xpFor(0), d3.totalXp)
         assertTrue(Drill.playedOn(d3, 100) && Drill.playedOn(d3, 102) && !Drill.playedOn(d3, 101))
+    }
+
+    @Test fun dailyProgressRestoresTheRoundAndKeepsTheOriginalFirstTryResult() {
+        val day = 20_790L
+        val job = checkNotNull(Drill.forDay(day, cases))
+        val legacy = Json.decodeFromString<DrillRecord>("""{"lastDay":20789,"totalXp":45}""")
+        var run = Drill.resume(legacy, day, job)
+        run = Drill.answer(run, job, job.job.options.first { !it.correct }.id)
+        val saved = Drill.keep(legacy, run)
+        val restored = Json.decodeFromString<DrillRecord>(Json.encodeToString(saved))
+        assertEquals(run, Drill.resume(restored, day, job))
+        run = Drill.answer(run, job, job.job.options.single { it.correct }.id)
+        run = Drill.advance(run)
+        assertEquals(1, run.round)
+        assertEquals(0, run.firstTry)
+        run = Drill.answer(run, job, job.tool.options.single { it.correct }.id)
+        run = Drill.advance(run)
+        run = Drill.answer(run, job, job.principle.options.single { it.correct }.id)
+        assertTrue(run.finished)
+        val result = Drill.complete(restored, day, run.firstTry)
+        assertEquals(80, result.totalXp)
+        assertNull(result.progress)
+        assertEquals(result, Drill.complete(result, day, 3))
+        assertNull(Drill.progressToday(restored, day + 1))
     }
 }

@@ -173,7 +173,10 @@ class MainActivity : ComponentActivity() {
                                 when (screen) {
                                     Route.Home -> HomeScreen(
                                         host.cases, host.states, case.id,
-                                        drill = drill, today = today, onOpenDrill = { navigate(Route.Drill) },
+                                        drill = drill, today = today, onOpenDrill = {
+                                            holder.removeState(Route.Drill.name)
+                                            navigate(Route.Drill)
+                                        },
                                         onSelect = host::select,
                                         onStart = {
                                             player.cue(Cue.Click)
@@ -196,10 +199,18 @@ class MainActivity : ComponentActivity() {
                                     Route.Profile -> ProfileScreen(host.cases, host.states, drill, today, rememberScrollState(), ::back)
                                     Route.Drill -> DrillScreen(
                                         host.cases, drill, today, rememberScrollState(),
-                                        onFinish = { firstTry ->
-                                            drill = Drill.complete(drill, today, firstTry)
-                                            drillStore.save(drill)
-                                            player.cue(Cue.Click)
+                                        onProgress = { progress ->
+                                            val next = Drill.keep(drill, progress)
+                                            drillStore.save(next).also { saved -> if (saved) drill = next }
+                                        },
+                                        onFinish = { progress ->
+                                            val next = Drill.complete(drill, progress.day, progress.firstTry)
+                                            drillStore.save(next).also { saved ->
+                                                if (saved) {
+                                                    drill = next
+                                                    player.cue(Cue.Click)
+                                                }
+                                            }
                                         },
                                         onBack = ::back,
                                     )

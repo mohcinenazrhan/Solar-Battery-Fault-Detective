@@ -7,7 +7,7 @@ Last updated: 2 December 2026
 ## What is stored
 
 - **Case progress:** scores, badges, notebook readings, hints used and the step you reached in each callout, in a private file in the app's own storage.
-- **Daily job record:** the days you played, your run, and daily XP, in a second private file.
+- **Daily job record:** the days you played, your run, daily XP, and the round and answers of today's unfinished job so you can resume it, in a second private file.
 - **Settings:** sound, captions, haptics, motion and contrast choices, whether you have seen the first-time guide, and whether the in-case guide is on for each callout, in private app preferences.
 - Level, XP, reputation and medals are worked out from these files and are not stored separately.
 

@@ -274,6 +274,8 @@ fun SolarScreen(
     modifier: Modifier = Modifier,
     scroll: ScrollState = rememberScrollState(),
     trailing: (@Composable () -> Unit)? = null,
+    /** Optional pinned action area under the scrolling body, kept in thumb reach. */
+    bottomBar: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -290,6 +292,13 @@ fun SolarScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
+        bottomBar?.let { bar ->
+            Column(
+                Modifier.fillMaxWidth().background(Palette.NavyDeep.copy(alpha = 0.96f)).padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = bar,
+            )
+        }
     }
 }
 
