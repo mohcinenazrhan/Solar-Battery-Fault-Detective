@@ -23,10 +23,10 @@ import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.designsystem.SimulationNote
 
 /**
- * Dispatch dashboard: brand with Settings and How to play actions, then the featured job (hero and primary action) with
- * the callout choice straight away so both sit near the top of a 360dp phone, then field record, Casebook, Field tools,
- * How to play and Settings. Scroll position lives here (saved by the host per destination), so returning from a full
- * screen lands where the player left.
+ * Dispatch dashboard, top to bottom: brand header (Settings), the Field Record card (Profile avatar, opens Profile), the
+ * active job with its callout picker, Casebook, Daily Job (quick practice before the deeper labs), Solar Lab, Solar Lab
+ * Pro, Field Kit, How to play and the simulation note. Scroll position lives here (saved by the host per destination),
+ * so returning from a full screen lands where the player left.
  */
 @Composable
 fun HomeScreen(
@@ -45,8 +45,8 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BrandHeader(onOpenSettings)
-        FieldRecordCard(cases, states, drill, onOpenProfile)
-        // The current dispatch: the featured job plus the callout choice.
+        FieldRecordCard(cases, states, drill, onOpenProfile, avatar = "profile_field_detective")
+        // The active dispatch: the featured job plus the callout choice.
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DispatchHero(case, state, Modifier.fillMaxWidth(), onStart)
             // Callout A/B exists only for C03; every other case is a single playable case. Both stay reachable in the Casebook.
@@ -54,9 +54,10 @@ fun HomeScreen(
             if (caseNumber(case.id) == 3 && callouts.size > 1) CalloutPicker(callouts, states, activeId, onSelect)
         }
         CasebookCard(chapters, onOpenCasebook)
+        // Daily Job is the quick practice before the deeper labs.
+        DailyJobCard(cases, drill, today, onOpenDrill)
         SolarLabCard(onOpenLab)
         SolarLabProCard(onOpenLabPro)
-        DailyJobCard(cases, drill, today, onOpenDrill)
         SectionTitle("FIELD KIT", "ui_toolbox")
         PlayerToolbox(cases, states) { toolsOpen = true }
         HowToPlayRow(onOpenGuide)
