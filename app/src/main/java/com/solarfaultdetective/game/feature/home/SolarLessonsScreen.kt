@@ -64,7 +64,7 @@ internal data class SolarLesson(
     val id: String, val title: String, val cases: List<Int>,
     val summary: String, val points: List<String>, val watchFor: String, val check: LessonCheck,
 ) {
-    /** Dedicated transparent landscape illustration, resolved by name through ArtImage (lesson_night ... lesson_clues). */
+    /** Dedicated transparent landscape illustration, resolved by name through ArtImage (for example, lesson_night). */
     val art: String get() = "lesson_$id"
 }
 
@@ -89,7 +89,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "shade", "Shade vs changing sunlight", listOf(2, 10, 16),
+        "shade", "Shade vs changing sunlight", listOf(2, 10),
         "Output can drop because light is blocked or because the weather changed. The pattern tells them apart.",
         listOf(
             "Passing cloud lowers output across the whole array at once, then recovers.",
@@ -102,6 +102,22 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
             listOf("A repeating shadow", "A passing storm", "A dead battery"), 0,
             "Right. A dip that returns at the same hour on clear days points to a fixed shadow.",
             "Not quite. A repeat at the same hour on clear days is a shadow pattern, not weather or storage.",
+        ),
+    ),
+    SolarLesson(
+        "clipping", "Inverter clipping", listOf(16),
+        "On a clear day, solar output can flatten when the inverter reaches its power limit.",
+        listOf(
+            "Compare output at two times when sunlight is different but output is at the same limit.",
+            "When light drops enough, output should fall below the limit and follow the light again.",
+            "A flat top at the rating with no recorded fault supports normal clipping.",
+        ),
+        "Confusing a flat ceiling with a sharp dip from passing shade.",
+        LessonCheck(
+            "Sunlight gets stronger, but output stays at the inverter’s rating. Later, output falls as light fades. What fits?",
+            listOf("Normal clipping", "A failing battery", "An overnight shutdown"), 0,
+            "Right. The inverter reached its limit, then output tracked the light below it.",
+            "Compare the plateau with the inverter rating and the later sample. Those two clues point to clipping.",
         ),
     ),
     SolarLesson(
@@ -153,11 +169,11 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "meter", "Local meter vs dashboard", listOf(4, 11, 17, 18),
+        "meter", "Local meter vs dashboard", listOf(4, 11, 17),
         "Two readings can disagree. A dashboard can lag or lose its link while the local meter still shows the truth.",
         listOf(
             "A dashboard depends on communication; a local meter reads at the source.",
-            "A silent dashboard does not prove the equipment stopped.",
+            "After an outage, compare a fresh local reading with the time on the dashboard’s last sample.",
             "When readings conflict, find a second independent clue.",
         ),
         "Trusting one screen when another says something different.",
@@ -166,6 +182,22 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
             listOf("Power has stopped", "A reporting problem", "Both are wrong"), 1,
             "Right. The system is working; the data path to the dashboard is the suspect.",
             "Not quite. A live local meter says power is flowing, so suspect the reporting path.",
+        ),
+    ),
+    SolarLesson(
+        "direction", "Import and export", listOf(18),
+        "Import means power comes from the grid. Export means spare power goes to it.",
+        listOf(
+            "Compare the dashboard with the local meter during one import and one export.",
+            "Matching amounts with opposite directions at both points suggest a reversed reading.",
+            "Check that both displays respond when the house load changes. An old sample can look misleading too.",
+        ),
+        "Comparing watts alone and overlooking which way the power flows.",
+        LessonCheck(
+            "Both displays update, but the dashboard shows equal watts in the opposite direction at both test points. What fits?",
+            listOf("A reversed direction reading", "An old sample", "A fixed offset"), 0,
+            "Right. The amount matches, but the direction flips at both points.",
+            "Look at both directions. A fixed offset would shift the readings by the same amount.",
         ),
     ),
     SolarLesson(
