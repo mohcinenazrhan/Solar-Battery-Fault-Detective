@@ -149,21 +149,22 @@ internal fun FieldRecordCard(
         Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
             .then(if (onOpenProfile != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open profile", onClick = onOpenProfile) else Modifier)
             .padding(horizontal = 12.dp, vertical = 10.dp)
+            .height(IntrinsicSize.Min)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Field record. Level ${k.level}, ${k.rank}. ${k.xp} XP, ${k.toNext} to the next level. " +
                     (if (rep != null) "Reputation $rep, ${Progression.reputationLabel(rep)}. " else "") + "${k.solved} of ${k.total} callouts solved."
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(contentAlignment = Alignment.BottomEnd) {
+        Box(Modifier.width(72.dp).fillMaxHeight(), contentAlignment = Alignment.BottomEnd) {
             if (avatar != null && drawableId(avatar) != 0) {
                 val well = RoundedCornerShape(Radius.Medium)
                 ArtImage(
                     avatar,
-                    Modifier.size(60.dp).clip(well)
+                    Modifier.fillMaxSize().clip(well)
                         .background(Brush.verticalGradient(listOf(HomePalette.EnamelHigh, HomePalette.EnamelDeep)), well)
                         .border(1.dp, HomePalette.BrassMid, well),
-                    ContentScale.Crop, Alignment.TopCenter,
+                    ContentScale.Fit, Alignment.BottomCenter,
                 )
             } else ArtImage("home_field_record", Modifier.size(44.dp))
             Text(
@@ -517,8 +518,7 @@ internal fun PlayerToolbox(cases: List<CaseDef>, states: Map<String, MissionStat
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             (owned + (entries - owned.toSet())).take(14).forEach { e ->
-                val on = e in owned
-                ArtImage(e.art, Modifier.background(HomePalette.Paper, RoundedCornerShape(12.dp)).padding(6.dp).size(48.dp).alpha(if (on) 1f else 0.3f))
+                ArtImage(e.art, Modifier.background(HomePalette.Paper, RoundedCornerShape(12.dp)).padding(6.dp).size(48.dp))
             }
         }
     }
