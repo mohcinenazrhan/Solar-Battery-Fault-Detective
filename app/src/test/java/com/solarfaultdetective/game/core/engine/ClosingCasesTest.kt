@@ -21,8 +21,9 @@ class ClosingCasesTest {
     private fun started(c: CaseDef) = run(c, MissionState(), Intent.Start)
 
     private val facts = mapOf(
-        "C10" to arrayOf(Intent.Inspect("weather", "multimeter"), Intent.Inspect("inverter", "log"), Intent.Inspect("pv", "thermal")),
-        "C11" to arrayOf(Intent.Inspect("gateway", "multimeter"), Intent.Inspect("gateway", "log"), Intent.Inspect("meter", "clamp")),
+        // C10's recurring dip and C11's source offset are earned on their benches on fresh runs.
+        "C10" to arrayOf(Intent.Inspect("weather", "multimeter"), Intent.Inspect("pv", "thermal"), *Field.demo(c10).toTypedArray()),
+        "C11" to arrayOf(Intent.Inspect("gateway", "multimeter"), Intent.Inspect("meter", "clamp"), *Field.demo(c11).toTypedArray()),
         "C12" to arrayOf(Intent.Inspect("pv", "multimeter"), Intent.Inspect("pv", "thermal"), Intent.Inspect("inverter", "clamp"), Intent.Inspect("battery", "log")),
     )
     private fun withFacts(c: CaseDef) = run(c, started(c), *facts.getValue(c.id))
@@ -94,7 +95,9 @@ class ClosingCasesTest {
     @Test fun hiddenShadeTraceOpensWithTheHistoryClueAndFlagsTheRecurringDip() {
         assertTrue(Sim.traceRows(c10, started(c10)).isEmpty())
         assertTrue(Sim.traceRows(c10, run(c10, started(c10), Intent.Inspect("weather", "multimeter"))).isEmpty())
-        val s = run(c10, started(c10), Intent.Inspect("inverter", "log"))
+        // On a fresh run the one-tap history reading no longer opens it; the recorded timeline comparison does.
+        assertTrue(Sim.traceRows(c10, run(c10, started(c10), Intent.Inspect("inverter", "log"))).isEmpty())
+        val s = run(c10, started(c10), *Field.demo(c10).toTypedArray())
         val rows = Sim.traceRows(c10, s)
         assertEquals(7, rows.size)
         assertEquals(listOf("Mon 12:15", "Tue 12:15", "Now · 12:15"), rows.filter { it.low }.map { it.label })
@@ -125,14 +128,15 @@ class ClosingCasesTest {
     }
 
     @Test fun hiddenShadeProofFailsWithoutTheDipTheClearWindowOrTheMatchedLight() {
-        fun fails(c: CaseDef) = Engine.reduce(c, toRepaired(c), Intent.RunVerification).outcome == Outcome.Rejected(Reject.VERIFICATION_FAILED)
+        // Each variant changes only the model; the run reaches verification the normal way (bench evidence on the real case).
+        fun fails(c: CaseDef) = Engine.reduce(c, toRepaired(c10), Intent.RunVerification).outcome == Outcome.Rejected(Reject.VERIFICATION_FAILED)
         val oneOff = c10.copy(sim = c10.sim.copy(trace = c10.sim.trace.filterNot { it.label.endsWith("12:15") }))
         assertTrue(fails(oneOff)) // a single low sample is C02's point-in-time shade, not a recurring pattern
         assertTrue(fails(c10.copy(sim = c10.sim.copy(afterPvPowerW = 1400))))
         assertTrue(fails(c10.copy(sim = c10.sim.copy(afterIrradianceWm2 = 400))))
         val weather = c10.copy(sim = c10.sim.copy(trace = c10.sim.trace.map { if (it.label == "Tue 10:30") it.copy(lightWm2 = 300) else it }))
         assertNull(Sim.faulted(weather).recurringDip()) // light that swings is not a steady reference
-        assertEquals(Phase.REPAIRED, run(oneOff, toRepaired(oneOff), Intent.RunVerification).phase)
+        assertEquals(Phase.REPAIRED, run(oneOff, toRepaired(c10), Intent.RunVerification).phase)
     }
 
     // ---- C11 ------------------------------------------------------------------------------------

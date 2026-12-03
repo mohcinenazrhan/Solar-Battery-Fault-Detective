@@ -1,0 +1,400 @@
+package com.solarfaultdetective.game.feature.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.solarfaultdetective.game.core.engine.CaseDef
+import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.designsystem.HomePalette
+import com.solarfaultdetective.game.designsystem.IconKind
+import com.solarfaultdetective.game.designsystem.Palette
+import com.solarfaultdetective.game.designsystem.Radius
+import com.solarfaultdetective.game.designsystem.SolarIcon
+import com.solarfaultdetective.game.designsystem.SolarScreen
+import com.solarfaultdetective.game.designsystem.panel
+
+/** One-question knowledge check. Display only: nothing here is scored, saved or fed to XP. */
+internal data class LessonCheck(val question: String, val options: List<String>, val answer: Int, val right: String, val wrong: String)
+
+/** A short lesson tied to the callouts (by case number) that practise it. */
+internal data class SolarLesson(
+    val id: String, val title: String, val art: String, val crop: Boolean, val cases: List<Int>,
+    val summary: String, val points: List<String>, val watchFor: String, val check: LessonCheck,
+)
+
+internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
+    SolarLesson(
+        "night", "Night operation", "scene_house_blue_hour", true, listOf(1),
+        "After dark the panels make nothing. A quiet array at night is normal, not a fault.",
+        listOf(
+            "Judge solar output against the time of day before suspecting a part.",
+            "At night the house is fed by the battery, if it has charge, or by the grid.",
+            "A fault is a mismatch with what the conditions should produce.",
+        ),
+        "Calling zero solar output a fault when the sun is simply down.",
+        LessonCheck(
+            "It is 10 pm and the panels read 0 W. What does that tell you?",
+            listOf("Panels are broken", "Normal for night", "The inverter has failed"), 1,
+            "Right. No light means no output. Look for a mismatch with the conditions instead.",
+            "Not quite. With no sunlight zero output is expected, so it is not evidence of a fault.",
+        ),
+    ),
+    SolarLesson(
+        "shade", "Shade vs changing sunlight", "scene_house_partial_shade", true, listOf(2, 10),
+        "Output can drop because light is blocked or because the weather changed. The pattern tells them apart.",
+        listOf(
+            "Passing cloud lowers output across the whole array at once, then recovers.",
+            "A fixed shadow lowers output at the same hours day after day.",
+            "Compare time, weather and the shape of the output curve before deciding.",
+        ),
+        "Blaming equipment for a dip that repeats at the same time every day.",
+        LessonCheck(
+            "Output dips at about 3 pm every clear day, then recovers. Most likely?",
+            listOf("A repeating shadow", "A passing storm", "A dead battery"), 0,
+            "Right. A dip that returns at the same hour on clear days points to a fixed shadow.",
+            "Not quite. A repeat at the same hour on clear days is a shadow pattern, not weather or storage.",
+        ),
+    ),
+    SolarLesson(
+        "permission", "Charging permission", "home_case_03", false, listOf(3, 14, 15),
+        "Sun can be strong and the battery can still refuse charge. The battery system decides what it will accept.",
+        listOf(
+            "Good solar output does not guarantee the battery is charging.",
+            "The battery system reports whether charging is currently allowed.",
+            "Read the permission before judging the panels or the battery cells.",
+        ),
+        "Assuming bright sun always means charging.",
+        LessonCheck(
+            "Solar output is high but the battery is not charging. What should you check?",
+            listOf("Whether charging is allowed", "Only the panels again", "Nothing, it is normal"), 0,
+            "Right. The battery system's charge permission is the next clue to read.",
+            "Not quite. Strong output rules out the panels, so the permission the battery reports is the next clue.",
+        ),
+    ),
+    SolarLesson(
+        "cold", "Battery cold and taper", "kit_battery", false, listOf(7, 8),
+        "A battery may accept less charge when cold, or slow its charge near full. Both are normal behaviour.",
+        listOf(
+            "Cold can reduce the charge a battery will accept.",
+            "Near full the charge rate tapers down on purpose.",
+            "Slow charging with a cold or nearly full battery is not by itself a fault.",
+        ),
+        "Treating a tapering charge at 95% as a failure.",
+        LessonCheck(
+            "A battery at 96% charges very slowly in sunshine. What is the best reading?",
+            listOf("A charging fault", "Normal taper near full", "The panels are shaded"), 1,
+            "Right. Charge tapers as the battery nears full.",
+            "Not quite. Near full, a slow charge rate is designed behaviour, so check the level first.",
+        ),
+    ),
+    SolarLesson(
+        "load", "Load vs discharge", "scene_house_load", true, listOf(9, 13),
+        "Battery drain follows what the house is using. A big drain can mean a big load, not a bad battery.",
+        listOf(
+            "Load is what the home draws; discharge is what the battery supplies.",
+            "A high load drains a healthy battery quickly.",
+            "Find where the power goes before questioning the battery.",
+        ),
+        "Blaming the battery for a drain the house load explains.",
+        LessonCheck(
+            "The battery empties fast every evening. What do you compare first?",
+            listOf("The house load", "The panel angle", "The weather forecast"), 0,
+            "Right. A high evening load can explain a fast drain.",
+            "Not quite. Evening drain is about demand, so compare it with the house load first.",
+        ),
+    ),
+    SolarLesson(
+        "meter", "Local meter vs dashboard", "kit_meter", false, listOf(4, 11),
+        "Two readings can disagree. A dashboard can lag or lose its link while the local meter still shows the truth.",
+        listOf(
+            "A dashboard depends on communication; a local meter reads at the source.",
+            "A silent dashboard does not prove the equipment stopped.",
+            "When readings conflict, find a second independent clue.",
+        ),
+        "Trusting one screen when another says something different.",
+        LessonCheck(
+            "The dashboard shows nothing but the local meter shows power. What is likely?",
+            listOf("Power has stopped", "A reporting problem", "Both are wrong"), 1,
+            "Right. The system is working; the data path to the dashboard is the suspect.",
+            "Not quite. A live local meter says power is flowing, so suspect the reporting path.",
+        ),
+    ),
+    SolarLesson(
+        "inverter", "Reading inverter warnings", "kit_inverter", false, listOf(5),
+        "A warning is a clue, not a verdict. It points to an area; evidence confirms the cause.",
+        listOf(
+            "Read the warning together with the readings around it.",
+            "The same message can have more than one cause.",
+            "Confirm with a second clue before you diagnose.",
+        ),
+        "Diagnosing from the message text alone.",
+        LessonCheck(
+            "An inverter shows a warning. What is the strongest next step?",
+            listOf("Diagnose from the text", "Gather a supporting clue", "Ignore it"), 1,
+            "Right. A warning narrows the search; a second clue confirms it.",
+            "Not quite. A warning alone is not proof, so look for supporting evidence.",
+        ),
+    ),
+    SolarLesson(
+        "grid", "Grid and backup", "scene_grid_outlook", true, listOf(6),
+        "Grid available and grid missing are different situations. Whether the home keeps power depends on how the system is set up.",
+        listOf(
+            "A missing grid is a condition to read, not automatically a fault.",
+            "Some systems can supply the home from solar and battery during an outage; others cannot.",
+            "Optional: try a virtual backup example in Solar Lab Pro. It is unscored practice.",
+        ),
+        "Expecting backup power from a system that was never set up for it.",
+        LessonCheck(
+            "In this virtual system the grid is down, there is no other supply, and the home reads 0 W. What does that show?",
+            listOf("Nothing is supplying the home", "Backup is supplying it", "The meter is faulty"), 0,
+            "Right. In this simulation, with no other supply, a 0 W home means nothing is supplying it.",
+            "Not quite. This example has no other supply, so only the readings here apply; real systems vary.",
+        ),
+    ),
+    SolarLesson(
+        "clues", "Two independent clues", "home_case_12", false, listOf(12),
+        "One reading can mislead. Two clues from different sources make a diagnosis you can defend.",
+        listOf(
+            "Independent clues come from different tools or parts.",
+            "Repeating the same reading adds nothing new.",
+            "Wrong guesses are feedback; use them to narrow the search.",
+        ),
+        "Re-checking the same part and calling it two clues.",
+        LessonCheck(
+            "Which pair is the more independent evidence?",
+            listOf("The same meter twice", "Meter and the event log", "The same photo twice"), 1,
+            "Right. Different sources can confirm one another.",
+            "Not quite. Repeating one source adds nothing; pair different sources.",
+        ),
+    ),
+)
+
+private enum class LessonStatus(val label: String) { LEARNED("Learned"), READY("Play to learn"), SOON("Coming soon") }
+
+private fun lessonStatus(l: SolarLesson, cases: List<CaseDef>, states: Map<String, MissionState>): LessonStatus {
+    val mine = cases.filter { caseNumber(it.id) in l.cases }
+    return when {
+        mine.any { states[it.id]?.let(::isSolved) == true } -> LessonStatus.LEARNED
+        mine.isEmpty() -> LessonStatus.SOON
+        else -> LessonStatus.READY
+    }
+}
+
+internal fun lessonsLearned(cases: List<CaseDef>, states: Map<String, MissionState>): Int =
+    SOLAR_LESSONS.count { lessonStatus(it, cases, states) == LessonStatus.LEARNED }
+
+@Composable
+private fun statusColor(s: LessonStatus): Color = when (s) {
+    LessonStatus.LEARNED -> Palette.Good
+    LessonStatus.READY -> Palette.Gold
+    LessonStatus.SOON -> Palette.Muted
+}
+
+@Composable
+fun SolarLessonsScreen(cases: List<CaseDef>, states: Map<String, MissionState>, scroll: ScrollState, onBack: () -> Unit) {
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = SOLAR_LESSONS.firstOrNull { it.id == openId }
+    // Back closes an open lesson first; from the deck it leaves the screen (the activity's handler).
+    BackHandler(enabled = open != null) { openId = null }
+    if (open != null) {
+        SolarScreen(open.title, onBack = { openId = null }) { LessonDetail(open, cases, states) }
+        return
+    }
+    val learned = lessonsLearned(cases, states)
+    SolarScreen("Solar Lesson Deck", onBack, scroll = scroll) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    "$learned of ${SOLAR_LESSONS.size} lessons learned", color = Palette.Text, fontSize = 17.sp, lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    "Short ideas behind the callouts. Solve a matching callout to mark a lesson learned. Open any card any time.",
+                    color = HomePalette.Body, fontSize = 13.sp, lineHeight = 18.sp,
+                )
+            }
+            // One column at large text so labels never clip; two on a normal phone.
+            val cols = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
+            SOLAR_LESSONS.chunked(cols).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { l -> LessonTile(l, lessonStatus(l, cases, states)) { openId = l.id } }
+                    if (row.size < cols) repeat(cols - row.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+            Text(
+                "Lessons describe the simulation only. They are not electrical procedures or repair advice.",
+                color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.LessonTile(l: SolarLesson, status: LessonStatus, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Radius.Large)
+    val c = statusColor(status)
+    Column(
+        Modifier.weight(1f).clip(shape).background(HomePalette.Card, shape)
+            .border(if (status == LessonStatus.LEARNED) 1.5.dp else 1.dp, if (status == LessonStatus.LEARNED) c else HomePalette.Line, shape)
+            .clickable(role = Role.Button, onClickLabel = "Open lesson ${l.title}, ${status.label}", onClick = onClick),
+    ) {
+        LessonArt(l, Modifier.fillMaxWidth().height(84.dp))
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(l.title, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
+            Text(status.label, color = c, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun LessonArt(l: SolarLesson, modifier: Modifier) {
+    Box(modifier.background(HomePalette.Paper.copy(alpha = if (l.crop) 0f else 0.9f)), contentAlignment = Alignment.Center) {
+        ArtImage(
+            l.art, if (l.crop) Modifier.matchParentSize() else Modifier.size(64.dp),
+            scale = if (l.crop) ContentScale.Crop else ContentScale.Fit,
+        )
+    }
+}
+
+@Composable
+private fun LessonDetail(l: SolarLesson, cases: List<CaseDef>, states: Map<String, MissionState>) {
+    val status = lessonStatus(l, cases, states)
+    val road = remember(cases) { roadmap(cases).flatMap { it.cases } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LessonArt(l, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(Radius.Large)))
+        Text(status.label, color = statusColor(status), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
+        Text(l.summary, color = Palette.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+        Card("KEY POINTS") {
+            l.points.forEach { p ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("•", color = Palette.Gold, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.clearAndSetSemantics { })
+                    Text(p, color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        Card("COMMON MISTAKE", Palette.Coral) { Text(l.watchFor, color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp) }
+        Card("PRACTISE IN THESE CALLOUTS") {
+            l.cases.forEach { n ->
+                val rc = road.firstOrNull { it.number == n }
+                val solved = rc?.variants?.any { states[it.id]?.let(::isSolved) == true } == true
+                val note = when {
+                    rc == null || !rc.playable -> "Coming soon"
+                    solved -> "Solved"
+                    else -> "Available"
+                }
+                Text(
+                    "Case $n · ${rc?.title ?: "Preview"} — $note", color = if (solved) Palette.Good else Palette.Text,
+                    fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        QuickCheck(l)
+    }
+}
+
+@Composable
+private fun Card(title: String, accent: Color = Palette.Gold, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, color = accent, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.semantics { heading() })
+        content()
+    }
+}
+
+/** Optional one-question check. Screen-local state only: retry freely, nothing is stored or scored. */
+@Composable
+private fun QuickCheck(l: SolarLesson) {
+    var picked by rememberSaveable(l.id) { mutableIntStateOf(-1) }
+    val c = l.check
+    Card("QUICK CHECK (OPTIONAL)") {
+        Text(c.question, color = Palette.Text, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+        c.options.forEachIndexed { i, o ->
+            val shape = RoundedCornerShape(Radius.Medium)
+            val color = when {
+                picked != i -> HomePalette.Line
+                i == c.answer -> Palette.Good
+                else -> Palette.Caution
+            }
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
+                    .background(if (picked == i) Palette.CardHi else Palette.NavyDeep.copy(alpha = 0.6f), shape)
+                    .border(if (picked == i) 2.dp else 1.dp, color, shape)
+                    .clickable(role = Role.Button, onClickLabel = "Answer: $o") { picked = i }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { Text(o, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp) }
+        }
+        if (picked >= 0) {
+            val ok = picked == c.answer
+            Text(
+                if (ok) c.right else c.wrong, color = if (ok) Palette.Good else Palette.Caution, fontSize = 14.sp, lineHeight = 20.sp,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+/** Home entry: progress derived from solved callouts, opens the deck. */
+@Composable
+internal fun SolarLessonsCard(cases: List<CaseDef>, states: Map<String, MissionState>, onClick: () -> Unit) {
+    val learned = lessonsLearned(cases, states)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).panel(Radius.Large, HomePalette.Line, HomePalette.Card)
+            .clickable(role = Role.Button, onClickLabel = "Open Solar Lesson Deck, $learned of ${SOLAR_LESSONS.size} learned", onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ArtImage("ui_notebook", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Solar Lesson Deck", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                HomeChip("$learned/${SOLAR_LESSONS.size}")
+            }
+            Text("Short ideas behind the callouts, with optional quick checks.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+    }
+}

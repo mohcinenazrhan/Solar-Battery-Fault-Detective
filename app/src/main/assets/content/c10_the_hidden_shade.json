@@ -28,6 +28,29 @@
       {"label": "Tue 13:40", "lightWm2": 800, "pvPowerW": 2950}
     ]
   },
+  "field": {
+    "kind": "TIME_SCRUB",
+    "clue": "DIP_RECURS",
+    "title": "Day timeline",
+    "intro": "Logged production for the last days. Scrub the timeline to watch the shadow line move across the array, log samples, and compare times that had the same light.",
+    "cta": "Open day timeline",
+    "instruction": "Open the day timeline. Log the dip on two different days at the same time, plus a normal time with matching light, then record the pattern.",
+    "slots": [
+      {"id": "mon-1030", "day": "Mon", "time": "10:30", "lightWm2": 760, "pvPowerW": 2800},
+      {"id": "mon-1130", "day": "Mon", "time": "11:30", "lightWm2": 785, "pvPowerW": 2650},
+      {"id": "mon-1215", "day": "Mon", "time": "12:15", "lightWm2": 800, "pvPowerW": 1350},
+      {"id": "mon-1300", "day": "Mon", "time": "13:00", "lightWm2": 805, "pvPowerW": 2500},
+      {"id": "mon-1340", "day": "Mon", "time": "13:40", "lightWm2": 790, "pvPowerW": 2900},
+      {"id": "tue-1030", "day": "Tue", "time": "10:30", "lightWm2": 770, "pvPowerW": 2850},
+      {"id": "tue-1130", "day": "Tue", "time": "11:30", "lightWm2": 795, "pvPowerW": 2700},
+      {"id": "tue-1215", "day": "Tue", "time": "12:15", "lightWm2": 815, "pvPowerW": 1420},
+      {"id": "tue-1300", "day": "Tue", "time": "13:00", "lightWm2": 810, "pvPowerW": 2550},
+      {"id": "tue-1340", "day": "Tue", "time": "13:40", "lightWm2": 800, "pvPowerW": 2950},
+      {"id": "today-1030", "day": "Today", "time": "10:30", "lightWm2": 775, "pvPowerW": 2830},
+      {"id": "today-1130", "day": "Today", "time": "11:30", "lightWm2": 800, "pvPowerW": 2700},
+      {"id": "today-1215", "day": "Today", "time": "12:15", "lightWm2": 810, "pvPowerW": 1400}
+    ]
+  },
   "proofClue": "DIP_RECURS",
   "requiredClues": ["LIGHT_STEADY", "DIP_RECURS", "LOCAL_SHADE"],
   "clues": [
@@ -53,7 +76,7 @@
     {"hotspot": "weather", "tool": "multimeter", "question": "Does the light change through the day?", "cta": "Check the light", "nextLabel": "Next: check the light",
      "meaning": "The light sensor reads {irr} W/m² now and stays between {lightMin} and {lightMax} W/m² all day. No clouds are passing."},
     {"hotspot": "inverter", "tool": "log", "question": "When does output drop?", "cta": "Read output history", "nextLabel": "Next: read production history",
-     "meaning": "Output drops at {dipTime} on {dipDays} days in a row and recovers on its own. The trace now shows it row by row."},
+     "meaning": "Output drops at {dipTime} on {dipDays} days in a row and recovers on its own."},
     {"hotspot": "pv", "tool": "thermal", "question": "Is part of the array getting less light?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
      "meaning": "A cool band crosses the lower panels while the rest is warm. Cooler cells are the ones getting less light."}
   ],
@@ -68,7 +91,7 @@
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV layout", "text": "The lower string sits in the chimney's shadow line at {dipTime}. The upper string stays in full light.", "clue": "LOCAL_SHADE"},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A, well under what this light normally gives."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Production history", "text": "Output dips at {dipTime} on {dipDays} days in a row while the light stays steady, and follows the light at every other time. The generation trace is now open under the readout.", "clue": "DIP_RECURS"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Production history", "text": "Output dips at {dipTime} on {dipDays} days in a row while the light stays steady, and follows the light at every other time.", "clue": "DIP_RECURS"},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Status: {inverter}."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House load {loadW} W, solar {pvW} W. The {surplusW} W of spare solar is charging the battery at {chargeW} W."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. It is not limiting output."},

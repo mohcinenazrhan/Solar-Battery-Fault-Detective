@@ -53,6 +53,7 @@ internal fun ObservationSheet(
     case: CaseDef, state: MissionState, probe: Probe,
     onClose: () -> Unit, onNotebook: () -> Unit, onDiagnose: () -> Unit,
     guided: Boolean = false,
+    onField: () -> Unit = {},
 ) {
     val idx = case.hotspotIndex(probe.hotspotId)
     val hs = case.hotspots.getOrNull(idx)
@@ -89,8 +90,12 @@ internal fun ObservationSheet(
         }
         Spacer(Modifier.height(12.dp))
         // One acknowledgement panel: status line, key-clue count and progress.
+        val bench = case.field
+        // On a gated run this reading points at the bench clue but cannot record it: say where it is earned.
+        val benchNote = bench != null && obs != null && obs.clue == bench.clue && Engine.clueOf(case, state, obs) == null && bench.clue !in Engine.cluesFound(case, state)
         val (ackTitle, ackTone) = when {
             obs == null -> "Nothing notable here" to Tone.Neutral
+            benchNote -> "Noted. Prove it on the ${bench!!.title.lowercase(Locale.US)} to count it as a clue" to Tone.Caution
             probe.repeat -> "Already in notebook" to Tone.Neutral
             probe.newClue -> "New clue found" to Tone.Success
             obs.clue != null -> "Clue already held" to Tone.Neutral
@@ -111,9 +116,15 @@ internal fun ObservationSheet(
             )
         } else if (next != null) {
             // Closes the sheet; the next target is then highlighted. It never runs the inspection for the player.
+            // A bench step opens the bench itself, where the player still has to make the comparison.
             ActionRow(
                 secondary = { m -> GhostButton("Notebook", m, icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onNotebook) },
-                primary = { m -> CtaButton(next.cta, m, status = "Key clues $have of $need found", minHeight = MissionCtaHeight, onClick = onClose) },
+                primary = { m -> CtaButton(next.cta, m, status = "Key clues $have of $need found", minHeight = MissionCtaHeight, onClick = if (next.field) onField else onClose) },
+            )
+        } else if (benchNote) {
+            ActionRow(
+                secondary = { m -> GhostButton("Keep inspecting", m, minHeight = MissionCtaHeight, onClick = onClose) },
+                primary = { m -> CtaButton(bench!!.cta, m, minHeight = MissionCtaHeight, onClick = onField) },
             )
         } else {
             ActionRow(
@@ -144,6 +155,15 @@ internal fun NotebookSheet(case: CaseDef, state: MissionState, onClose: () -> Un
                 SolarIcon(IconKind.Check, Palette.Good, 18.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(c.label, color = Palette.Good, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (state.fieldRecord.isNotBlank()) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp).panel(Radius.Medium, border = Palette.Good.copy(alpha = 0.6f)).padding(12.dp),
+            ) {
+                Text(case.field?.title ?: "Field bench", color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(state.fieldRecord, color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
+                Text("Virtual model · your logged comparison", color = Palette.Muted, fontSize = 11.5.sp, modifier = Modifier.padding(top = 3.dp))
             }
         }
         if (entries.isNotEmpty()) Spacer(Modifier.height(8.dp))
@@ -277,8 +297,13 @@ private fun EvidenceRecap(case: CaseDef, state: MissionState) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).panel(Radius.Medium).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("YOUR EVIDENCE", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         case.requiredClues.forEach { clue ->
-            val obs = state.observations.firstNotNullOfOrNull { id -> case.observations.firstOrNull { it.id == id && it.clue == clue } }
-            if (obs != null) {
+            val obs = state.observations.firstNotNullOfOrNull { id -> case.observations.firstOrNull { it.id == id && Engine.clueOf(case, state, it) == clue } }
+            if (obs == null && clue in state.fieldClues && state.fieldRecord.isNotBlank()) {
+                Column {
+                    Text(case.clues.firstOrNull { it.id == clue }?.label ?: clue, color = Palette.Violet, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(state.fieldRecord, color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)
+                }
+            } else if (obs != null) {
                 Column {
                     Text(case.clues.firstOrNull { it.id == clue }?.label ?: clue, color = Palette.Violet, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                     Text(Engine.render(case, obs.text), color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)

@@ -35,6 +35,7 @@ import com.solarfaultdetective.game.feature.home.HowToPlayScreen
 import com.solarfaultdetective.game.feature.home.DrillScreen
 import com.solarfaultdetective.game.feature.home.SolarLabScreen
 import com.solarfaultdetective.game.feature.home.SolarLabProScreen
+import com.solarfaultdetective.game.feature.home.SolarLessonsScreen
 import com.solarfaultdetective.game.core.engine.Drill
 import com.solarfaultdetective.game.core.data.DrillStore
 import com.solarfaultdetective.game.feature.mission.MissionScreen
@@ -182,6 +183,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenCasebook = { navigate(Route.Casebook) },
                                         onOpenLab = { navigate(Route.Lab) },
                                         onOpenLabPro = { navigate(Route.LabPro) },
+                                        onOpenLessons = { navigate(Route.Lessons) },
                                         onOpenProfile = { navigate(Route.Profile) },
                                         onOpenGuide = { navigate(Route.Guide) },
                                         onOpenSettings = { navigate(Route.Settings) },
@@ -250,6 +252,8 @@ class MainActivity : ComponentActivity() {
                                     Route.Lab -> SolarLabScreen(rememberScrollState(), onOpenPro = { navigate(Route.LabPro) }, onBack = ::back)
                                     // Pro workshop: same separation as the lab; its board lives in one saveable string.
                                     Route.LabPro -> SolarLabProScreen(rememberScrollState(), onBack = ::back)
+                                    // Read-only deck: progress comes from solved callouts; quick checks keep state inside the screen.
+                                    Route.Lessons -> SolarLessonsScreen(host.cases, host.states, rememberScrollState(), onBack = ::back)
                                 }
                             }
                         }

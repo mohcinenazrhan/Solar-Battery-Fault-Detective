@@ -23,7 +23,8 @@ class BatteryLoadCasesTest {
     private val facts = mapOf(
         "C07" to arrayOf(Intent.Inspect("battery", "thermal"), Intent.Inspect("gateway", "log"), Intent.Inspect("battery", "log"), Intent.Inspect("inverter", "clamp")),
         "C08" to arrayOf(Intent.Inspect("battery", "multimeter"), Intent.Inspect("battery", "log"), Intent.Inspect("inverter", "clamp")),
-        "C09" to arrayOf(Intent.Inspect("dryer", "clamp"), Intent.Inspect("pv", "multimeter"), Intent.Inspect("battery", "clamp")),
+        // C09's load clue is earned on the load bench on fresh runs.
+        "C09" to arrayOf(Intent.Inspect("pv", "multimeter"), Intent.Inspect("battery", "clamp"), *Field.demo(c09).toTypedArray()),
     )
     private fun withFacts(c: CaseDef) = run(c, started(c), *facts.getValue(c.id))
     private fun correct(c: CaseDef) = c.hypotheses.first { it.correct }.id

@@ -46,7 +46,7 @@ class HintLadderTest {
             assertNotNull("$f needs a guide step", Guide.next(c, s))
             while (true) {
                 val step = Guide.next(c, s) ?: break
-                s = run(c, s, Intent.Inspect(step.hotspot, step.tool))
+                s = run(c, s, *guideIntents(c, step).toTypedArray())
             }
             assertTrue("$f guide must reach the evidence gate", Engine.missingRequired(c, s).isEmpty())
             val d = run(c, s, Intent.RequestHint, Intent.RequestHint, Intent.RequestHint)

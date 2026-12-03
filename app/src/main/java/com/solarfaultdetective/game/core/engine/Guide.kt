@@ -13,6 +13,8 @@ data class GuideStep(
     val nextLabel: String,
     /** What the reading tells the player; may hold simulation tokens, resolve with [Engine.render]. */
     val meaning: String,
+    /** True when this clue must be earned on the case's field bench (fresh gated runs): the CTA opens the bench. */
+    val field: Boolean = false,
 )
 
 /**
@@ -48,11 +50,16 @@ object Guide {
         else GuideStep(clue, p.hotspot, p.tool, p.question, p.cta, p.nextLabel, p.meaning)
     }
 
-    /** First step whose clue is not yet held; null when all are held or inspection is not open. */
+    /**
+     * First step whose clue is not yet held; null when all are held or inspection is not open. On a gated run the bench
+     * clue's step points at the field bench instead of a one-tap reading.
+     */
     fun next(case: CaseDef, s: MissionState): GuideStep? {
         if (s.phase != Phase.INSPECT) return null
         val found = Engine.cluesFound(case, s)
-        return steps(case).firstOrNull { it.clue !in found }
+        val step = steps(case).firstOrNull { it.clue !in found } ?: return null
+        val f = case.field
+        return if (f != null && Field.gated(case, s) && step.clue == f.clue) step.copy(cta = f.cta, field = true) else step
     }
 
     /** The step an observation's clue belongs to, if any. */
@@ -66,6 +73,7 @@ object Guide {
 
     /** e.g. "Use the Multimeter on the solar panels." */
     fun instruction(case: CaseDef, step: GuideStep): String {
+        if (step.field) case.field?.let { return it.instruction }
         val tool = case.tools.firstOrNull { it.id == step.tool }?.label ?: step.tool
         val part = guidedName(step.hotspot, case.hotspots.firstOrNull { it.id == step.hotspot }?.label ?: step.hotspot)
         return "Use the $tool on the ${part.replaceFirstChar { it.lowercaseChar() }}."
@@ -73,6 +81,7 @@ object Guide {
 
     /** Short form for button subtitles: "Multimeter · Solar panels". */
     fun shortTarget(case: CaseDef, step: GuideStep): String {
+        if (step.field) case.field?.let { return "${it.title} · virtual model" }
         val tool = case.tools.firstOrNull { it.id == step.tool }?.label ?: step.tool
         val part = guidedName(step.hotspot, case.hotspots.firstOrNull { it.id == step.hotspot }?.label ?: step.hotspot)
         return "$tool · $part"

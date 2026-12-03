@@ -33,7 +33,7 @@ fun HomeScreen(
     cases: List<CaseDef>, states: Map<String, MissionState>, activeId: String,
     drill: DrillRecord, today: Long, onOpenDrill: () -> Unit,
     onSelect: (String) -> Unit, onStart: () -> Unit,
-    onOpenCasebook: () -> Unit, onOpenLab: () -> Unit, onOpenLabPro: () -> Unit, onOpenProfile: () -> Unit, onOpenGuide: () -> Unit, onOpenSettings: () -> Unit,
+    onOpenCasebook: () -> Unit, onOpenLab: () -> Unit, onOpenLabPro: () -> Unit, onOpenLessons: () -> Unit, onOpenProfile: () -> Unit, onOpenGuide: () -> Unit, onOpenSettings: () -> Unit,
 ) {
     val case = cases.first { it.id == activeId }
     val state = states.getValue(activeId)
@@ -58,6 +58,7 @@ fun HomeScreen(
         DailyJobCard(cases, drill, today, onOpenDrill)
         SolarLabCard(onOpenLab)
         SolarLabProCard(onOpenLabPro)
+        SolarLessonsCard(cases, states, onOpenLessons)
         SectionTitle("FIELD KIT", "ui_toolbox")
         PlayerToolbox(cases, states) { toolsOpen = true }
         HowToPlayRow(onOpenGuide)

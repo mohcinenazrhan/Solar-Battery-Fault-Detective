@@ -186,6 +186,8 @@ data class CaseDef(
     val readout: List<String> = emptyList(),
     /** When non-blank the generation trace is shown once this clue is found (or after diagnosis); blank means no trace. */
     val traceClue: String = "",
+    /** Optional learn-by-doing field bench. On fresh runs its clue can only be recorded by playing the bench. */
+    val field: FieldDef? = null,
 ) {
     /** Title without the case-number prefix, e.g. "Battery Not Charging". */
     val shortTitle: String get() = title.substringAfter("· ", title)
@@ -241,6 +243,19 @@ data class MissionState(
     val hintsUsed: Int = 0,
     /** Distinct [RunBadge] names ever earned on this callout. Kept through replay and return home, like [bestScore]. */
     val badges: List<String> = emptyList(),
+    /**
+     * True for runs started by this build on a case with a field bench: the bench's clue then comes only from the bench,
+     * never from a one-tap observation. False for older saves, which keep the evidence they already earned.
+     */
+    val fieldGated: Boolean = false,
+    /** Current bench setting: loads paused in the model (load bench), or the one selected time slot / load level. */
+    val fieldSetting: List<String> = emptyList(),
+    /** Bench readings the player logged, as sample keys (see [Field.key]); deduplicated, oldest dropped past the cap. */
+    val fieldSamples: List<String> = emptyList(),
+    /** Clues recorded from the bench. */
+    val fieldClues: List<String> = emptyList(),
+    /** The comparison text recorded with the bench clue, kept for the notebook and evidence recap. */
+    val fieldRecord: String = "",
 )
 
 sealed interface Intent {
@@ -255,13 +270,21 @@ sealed interface Intent {
     data object RequestHint : Intent
     data class ToggleCheck(val checkId: String) : Intent
     data object RunVerification : Intent
+    /** Field bench (inspection only): pause/resume a modelled load, or select a time slot / load level. */
+    data class FieldAdjust(val id: String) : Intent
+    /** Field bench: log a reading at the current setting. */
+    data object FieldLog : Intent
+    /** Field bench: record the clue, accepted only when the logged readings make a meaningful comparison. */
+    data object FieldRecord : Intent
+    /** Field bench: clear logged readings (recorded clues stay). */
+    data object FieldClear : Intent
     data object Replay : Intent
     data object ReturnHome : Intent
 }
 
 enum class Reject {
     WRONG_PHASE, EVIDENCE_REQUIRED, SAFETY_GATE, UNKNOWN_ID, VERIFICATION_FAILED,
-    REPAIR_MISMATCH, VERIFICATION_INCOMPLETE, NOT_APPLICABLE,
+    REPAIR_MISMATCH, VERIFICATION_INCOMPLETE, NOT_APPLICABLE, INCONCLUSIVE,
 }
 
 sealed interface Outcome {

@@ -13,7 +13,7 @@ class ProgressionTest {
     private fun run(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c, st, intent).state }
     private fun facts(c: CaseDef): Array<Intent> {
         var s = run(c, MissionState(), Intent.Start); val out = mutableListOf<Intent>()
-        while (true) { val step = Guide.next(c, s) ?: break; val i = Intent.Inspect(step.hotspot, step.tool); out += i; s = run(c, s, i) }
+        while (true) { val step = Guide.next(c, s) ?: break; val i = guideIntents(c, step); out += i; s = run(c, s, *i.toTypedArray()) }
         return out.toTypedArray()
     }
     private fun req(c: CaseDef) = c.checks.filter { it.role == CheckRole.REQUIRED }.map { Intent.ToggleCheck(it.id) }.toTypedArray()

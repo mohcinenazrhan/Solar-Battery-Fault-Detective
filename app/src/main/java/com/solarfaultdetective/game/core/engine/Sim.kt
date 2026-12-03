@@ -135,6 +135,9 @@ class SimView(
         return if (irr > 0) pv.toDouble() / irr else 0.0
     }
 
+    /** What this array normally gives at [lightWm2], from the clear comparison sample. */
+    fun expectedPvW(lightWm2: Int): Int = Math.round(lightWm2 * wattsPerLight).toInt()
+
     /** True when [pvW] is well below what [lightWm2] normally gives. */
     fun isLow(lightWm2: Int, pvW: Int): Boolean = wattsPerLight > 0 && pvW < LOW_RATIO * lightWm2 * wattsPerLight
 

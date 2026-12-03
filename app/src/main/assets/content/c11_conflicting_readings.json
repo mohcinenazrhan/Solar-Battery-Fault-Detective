@@ -17,6 +17,19 @@
     "condition": "DAY", "irradianceWm2": 700, "afterIrradianceWm2": 960, "afterPvPowerW": 3900, "afterPvVoltageV": 372,
     "afterLoadW": 3200, "timeLabel": "14:20", "afterTimeLabel": "14:30", "sensorBiasW": 1100
   },
+  "field": {
+    "kind": "METER_COMPARE",
+    "clue": "SOURCE_SENSOR",
+    "title": "Meter compare",
+    "intro": "Set the virtual house to a modelled load level and read the dashboard feed beside the local meter. Log a pair at each level and compare the gaps. Nothing at the real house is switched.",
+    "cta": "Open meter compare",
+    "instruction": "Open meter compare. Log the dashboard and local meter as a pair at two load levels at least 0.5 kW apart, then record whether the gap stays the same.",
+    "levels": [
+      {"id": "quiet", "label": "Quiet house", "loadW": 1500},
+      {"id": "kettle", "label": "Kettle on", "loadW": 2400},
+      {"id": "oven", "label": "Oven on", "loadW": 3200}
+    ]
+  },
   "proofClue": "SOURCE_SENSOR",
   "requiredClues": ["FEED_FRESH", "SOURCE_SENSOR", "LOCAL_CORROBORATED"],
   "clues": [

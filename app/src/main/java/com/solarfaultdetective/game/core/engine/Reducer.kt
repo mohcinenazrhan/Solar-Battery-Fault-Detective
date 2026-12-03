@@ -1,8 +1,15 @@
 package com.solarfaultdetective.game.core.engine
 
 object Engine {
+    /**
+     * The clue an observation counts for in this run. On a gated fresh run the field bench's clue is never credited
+     * by a one-tap observation; older saves (not gated) keep crediting it so their evidence carries over.
+     */
+    fun clueOf(case: CaseDef, s: MissionState, obs: Observation): String? =
+        obs.clue?.takeUnless { Field.gated(case, s) && it == case.field?.clue }
+
     fun cluesFound(case: CaseDef, s: MissionState): Set<String> =
-        s.observations.mapNotNull { id -> case.observations.firstOrNull { it.id == id }?.clue }.toSet()
+        (s.observations.mapNotNull { id -> case.observations.firstOrNull { it.id == id }?.let { clueOf(case, s, it) } } + s.fieldClues).toSet()
 
     fun missingRequired(case: CaseDef, s: MissionState): List<String> =
         case.requiredClues.filterNot { it in cluesFound(case, s) }
@@ -67,7 +74,7 @@ object Engine {
         return when (intent) {
             Intent.Start ->
                 if (s.phase != Phase.BRIEFING) reject(Reject.WRONG_PHASE, "Case already started.")
-                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, badges = s.badges, feedback = "Pick a component and a tool, then inspect."))
+                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, badges = s.badges, feedback = "Pick a component and a tool, then inspect.", fieldGated = case.field != null))
 
             is Intent.Inspect -> {
                 if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Inspection is closed in this phase.")
@@ -77,8 +84,10 @@ object Engine {
                     ?: return ok(s.copy(feedback = case.fallbackObservation))
                 val text = "${obs.title}: ${view.fill(obs.text)}"
                 if (obs.id in s.observations) ok(s.copy(duplicateTaps = s.duplicateTaps + 1, feedback = "Already in your notebook — $text"))
-                else ok(s.copy(observations = s.observations + obs.id, feedback = text, hintText = if (obs.clue == s.hintTarget) "" else s.hintText))
+                else ok(s.copy(observations = s.observations + obs.id, feedback = text, hintText = if (clueOf(case, s, obs) == s.hintTarget) "" else s.hintText))
             }
+
+            is Intent.FieldAdjust, Intent.FieldLog, Intent.FieldRecord, Intent.FieldClear -> Field.reduce(case, s, intent)
 
             is Intent.SubmitHypothesis -> {
                 if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Diagnosis is already made or not yet open.")
@@ -166,7 +175,7 @@ object Engine {
 
             Intent.Replay ->
                 if (s.phase != Phase.DEBRIEF) reject(Reject.WRONG_PHASE, "Finish the case first.")
-                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, badges = s.badges, feedback = "Replaying the case."))
+                else ok(MissionState(Phase.INSPECT, bestScore = s.bestScore, badges = s.badges, feedback = "Replaying the case.", fieldGated = case.field != null))
 
             Intent.ReturnHome ->
                 if (s.phase != Phase.DEBRIEF) reject(Reject.WRONG_PHASE, "Finish the case first.")

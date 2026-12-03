@@ -19,6 +19,20 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 620,
     "timeLabel": "14:10", "afterTimeLabel": "15:05", "afterLoadW": 700, "batteryCoversLoad": true
   },
+  "field": {
+    "kind": "LOAD_TOGGLE",
+    "clue": "BRANCH_HIGH",
+    "title": "Load bench",
+    "intro": "A virtual copy of this house. Pause one modelled appliance, log the house load and battery flow, then compare with everything running. Nothing at the real house is switched.",
+    "cta": "Open load bench",
+    "instruction": "Open the load bench. Log a reading with everything running, pause one appliance in the model, log again, and record the comparison that changes the battery.",
+    "baseLabel": "Fridge, router and standby (always on)",
+    "loads": [
+      {"id": "dryer", "label": "Dryer", "watts": 2500},
+      {"id": "dishwasher", "label": "Dishwasher", "watts": 250},
+      {"id": "lights", "label": "Lights & TV", "watts": 150}
+    ]
+  },
   "proofClue": "BRANCH_HIGH",
   "requiredClues": ["BRANCH_HIGH", "PV_HEALTHY", "BATT_COVERING"],
   "clues": [

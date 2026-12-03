@@ -15,7 +15,7 @@ class FieldServiceCasesTest {
     private fun started(c: CaseDef) = run(c, MissionState(), Intent.Start)
     private fun withFacts(c: CaseDef): MissionState {
         var s = started(c)
-        while (true) { val step = Guide.next(c, s) ?: break; s = run(c, s, Intent.Inspect(step.hotspot, step.tool)) }
+        while (true) { val step = Guide.next(c, s) ?: break; s = run(c, s, *guideIntents(c, step).toTypedArray()) }
         return s
     }
     private fun correct(c: CaseDef) = c.hypotheses.first { it.correct }.id

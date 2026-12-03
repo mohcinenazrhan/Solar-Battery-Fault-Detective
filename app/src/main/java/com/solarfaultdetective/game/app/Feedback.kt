@@ -77,6 +77,7 @@ internal class CueDebounce(private val minGapMs: Long) {
 internal fun cueForTransition(before: MissionState, after: MissionState): Cue? = when {
     before.phase != Phase.DEBRIEF && after.phase == Phase.DEBRIEF -> Cue.Success
     after.observations.size > before.observations.size -> Cue.Evidence
+    after.fieldClues.size > before.fieldClues.size -> Cue.Evidence
     else -> null
 }
 

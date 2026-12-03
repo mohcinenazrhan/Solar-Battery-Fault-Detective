@@ -28,6 +28,7 @@ private sealed interface Overlay {
     data object SystemInfo : Overlay
     data object Pause : Overlay
     data object Hint : Overlay
+    data object Field : Overlay
 }
 
 /**
@@ -57,13 +58,16 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
         val obs = case.observations.firstOrNull { it.hotspot == id && it.tool == toolId }
         val repeat = obs != null && obs.id in state.observations
         // A clue is "new" only if no earlier observation (from any equivalent tool) already provided it.
-        val newClue = obs?.clue != null && obs.clue !in Engine.cluesFound(case, state)
+        val clue = obs?.let { Engine.clueOf(case, state, it) }
+        val newClue = clue != null && clue !in Engine.cluesFound(case, state)
         overlay = Overlay.Finding(Probe(id, toolId, obs, repeat = repeat, newClue = newClue))
         dispatch(Intent.Inspect(id, toolId))
     }
 
     /** One tap: select the right tool and run the real Inspect intent on the right component. */
     fun guidedInspect(step: GuideStep) {
+        // A bench clue is earned by playing the bench, never by a one-tap reading.
+        if (step.field) { hotspot = step.hotspot; overlay = Overlay.Field; return }
         tool = step.tool
         probe(step.hotspot, step.tool)
     }
@@ -80,7 +84,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
 
     // Each sheet closes itself once its step is accepted.
     val shown = when {
-        (overlay is Overlay.Choice || overlay is Overlay.Hint) && !inspecting -> Overlay.None
+        (overlay is Overlay.Choice || overlay is Overlay.Hint || overlay is Overlay.Field) && !inspecting -> Overlay.None
         overlay is Overlay.Repair && state.phase != Phase.SAFE -> Overlay.None
         overlay is Overlay.Verify && state.phase != Phase.REPAIRED -> Overlay.None
         else -> overlay
@@ -129,6 +133,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
                 TraceCard(Sim.traceRows(case, state))
                 if (inspecting) {
                     if (guideOn) GuidePanel(case, state, guideStep, onHide = { setGuide(false) })
+                    FieldBenchCard(case, state) { overlay = Overlay.Field }
                     EvidencePanel(case, state, guided = guideOn) { overlay = Overlay.Notebook }
                 } else StagePanel(case, state)
                 if (compact) {
@@ -154,6 +159,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
             onNotebook = { overlay = Overlay.Notebook },
             onDiagnose = { guessed = false; overlay = Overlay.Choice },
             guided = guideOn,
+            onField = { overlay = Overlay.Field },
         )
         Overlay.Notebook -> NotebookSheet(case, state) { overlay = Overlay.None }
         Overlay.Components -> ComponentsSheet(
@@ -186,6 +192,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
             HintPanel(state) { dispatch(Intent.RequestHint) }
             GhostButton("Back to inspecting", Modifier.fillMaxWidth().padding(top = 8.dp), minHeight = MissionCtaHeight) { overlay = Overlay.None }
         }
+        Overlay.Field -> FieldBenchSheet(case, state, dispatch, onDiagnose = { guessed = false; overlay = Overlay.Choice }) { overlay = Overlay.None }
         Overlay.Pause -> PauseDialog(onResume = { overlay = Overlay.None }, onSaveExit = onExitToHome)
     }
 }
