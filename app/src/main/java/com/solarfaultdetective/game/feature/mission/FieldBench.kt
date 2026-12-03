@@ -48,6 +48,7 @@ import com.solarfaultdetective.game.core.engine.FieldDef
 import com.solarfaultdetective.game.core.engine.FieldKind
 import com.solarfaultdetective.game.core.engine.Intent
 import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
 
@@ -215,7 +216,7 @@ private fun FlowReadout(houseW: Int, pvW: Int, batteryW: Int) {
 private fun BigValue(label: String, value: String, color: Color, modifier: Modifier) {
     Column(modifier.padding(end = 6.dp)) {
         Text(label, color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-        Text(value, color = color, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = color, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono)
     }
 }
 
@@ -381,7 +382,7 @@ private fun MeterFace(title: String, art: String, watts: Int, color: Color, modi
     ) {
         if (id != 0) Image(painterResource(id), null, Modifier.size(52.dp), contentScale = ContentScale.Fit)
         Text(title, color = Palette.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        Text("$watts W", color = color, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+        Text("$watts W", color = color, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono)
     }
 }
 
@@ -408,13 +409,13 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
             if (big) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = desc }) {
                     Text(a, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("$b · $c", color = tint, fontSize = 13.sp)
+                    Text("$b · $c", color = tint, fontSize = 13.sp, fontFamily = SolarFonts.Mono, fontWeight = FontWeight.Medium)
                 }
             } else {
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clearAndSetSemantics { contentDescription = desc }, verticalAlignment = Alignment.CenterVertically) {
                     Text(a, color = Palette.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, modifier = Modifier.weight(1.4f))
                     Text(b, color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
-                    Text(c, color = tint, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
+                    Text(c, color = tint, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono, lineHeight = 16.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
                 }
             }
         }

@@ -63,7 +63,7 @@ fun CenteredNumeral(text: String, color: Color, fontSize: TextUnit, modifier: Mo
     Text(
         text, modifier = modifier, color = color, maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
         style = TextStyle(
-            fontSize = fontSize, fontWeight = weight, lineHeight = fontSize,
+            fontFamily = SolarFonts.Sans, fontSize = fontSize, fontWeight = weight, lineHeight = fontSize,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
         ),
@@ -280,7 +280,7 @@ fun SolarScreen(
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             BackAction(onBack)
             Text(
-                title, color = Palette.Text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold,
+                title, color = Palette.Text, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display,
                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() },
             )
             trailing?.invoke()

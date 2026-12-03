@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.R
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.HomePalette
 import com.solarfaultdetective.game.designsystem.IconKind
 import com.solarfaultdetective.game.designsystem.SolarIcon
@@ -170,7 +171,7 @@ private fun ChapterHeader(ch: RoadmapChapter, solved: Int) {
     val playable = ch.playableCount()
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("CHAPTER ${ch.number}", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
-        Text(ch.title, color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
+        Text(ch.title, color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
         if (playable > 0) {
             Text("$solved of $playable playable solved", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
             SegmentBar(solved, playable, color = HomePalette.BrassLight)
@@ -237,7 +238,7 @@ private fun PreviewCase(c: RoadmapCase) {
         ArtImage(c.thumb, Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).alpha(0.5f), ContentScale.Crop)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(caseLabel(c.number), color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-            Text(c.title, color = Palette.Muted, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(c.title, color = Palette.Muted, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
             Text(note, color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Text(stringResource(R.string.casebook_preview), color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)

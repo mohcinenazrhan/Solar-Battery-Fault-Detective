@@ -139,6 +139,7 @@ fun SolarTheme(reduceMotion: Boolean = false, content: @Composable () -> Unit) {
                 surface = Palette.Card, onSurface = Palette.Text, onBackground = Palette.Text,
                 secondary = Palette.Accent, onSecondary = Palette.OnAccent,
             ),
+            typography = SolarTypography,
             content = content,
         )
     }

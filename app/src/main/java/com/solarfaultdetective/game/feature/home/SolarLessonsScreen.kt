@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.HomePalette
 import com.solarfaultdetective.game.designsystem.IconKind
 import com.solarfaultdetective.game.designsystem.Palette
@@ -257,7 +258,7 @@ fun SolarLessonsScreen(cases: List<CaseDef>, states: Map<String, MissionState>, 
             ) {
                 Text(
                     "$learned of ${SOLAR_LESSONS.size} lessons learned", color = Palette.Text, fontSize = 17.sp, lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() },
+                    fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display, modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     "Short ideas behind the callouts. Solve a matching callout to mark a lesson learned. Open any card any time.",
@@ -294,7 +295,7 @@ private fun RowScope.LessonTile(l: SolarLesson, status: LessonStatus, titleMaxLi
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Shared line budget: every title reserves the same lines so tiles match; the full title stays in semantics and the detail.
             Text(
-                l.title, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold,
+                l.title, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display,
                 minLines = 2, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -363,7 +364,7 @@ private fun Card(title: String, accent: Color = Palette.Gold, content: @Composab
         Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, color = accent, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.semantics { heading() })
+        Text(title, color = accent, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, fontFamily = SolarFonts.Display, modifier = Modifier.semantics { heading() })
         content()
     }
 }
@@ -416,7 +417,7 @@ internal fun SolarLessonsCard(cases: List<CaseDef>, states: Map<String, MissionS
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Solar Lesson Deck", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Solar Lesson Deck", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
                 HomeChip("$learned/${SOLAR_LESSONS.size}")
             }
             Text("Short ideas behind the callouts, with optional quick checks.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)

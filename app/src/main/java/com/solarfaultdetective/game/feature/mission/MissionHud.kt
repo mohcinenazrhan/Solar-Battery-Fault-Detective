@@ -31,6 +31,7 @@ import com.solarfaultdetective.game.core.engine.TraceRow
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
 
@@ -223,7 +224,7 @@ internal fun ContextReadout(items: List<ReadoutItem>) {
         items.forEach {
             Column(Modifier.weight(1f)) {
                 Text(it.label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-                Text(it.value, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text(it.value, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono)
             }
         }
     }
@@ -246,11 +247,11 @@ internal fun TraceCard(rows: List<TraceRow>) {
             val tint = if (r.low) Palette.Coral else Palette.Gold
             Row(Modifier.fillMaxWidth().heightIn(min = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(r.label, color = if (r.current) Palette.Text else Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = if (r.current) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(0.9f))
-                Text("${r.lightWm2} W/m²", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.weight(0.8f))
+                Text("${r.lightWm2} W/m²", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = SolarFonts.Mono, fontWeight = FontWeight.Medium, modifier = Modifier.weight(0.8f))
                 Box(Modifier.weight(1.1f).height(8.dp).background(Palette.LineSoft, CircleShape)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(r.pvPowerW.toFloat() / top).background(tint, CircleShape))
                 }
-                Text(kw(r.pvPowerW), color = tint, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
+                Text(kw(r.pvPowerW), color = tint, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
             }
         }
     }
@@ -261,7 +262,7 @@ private fun MetricLine(icon: IconKind, label: String, value: String, sub: String
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SolarIcon(icon, iconColor, 14.dp)
         Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
-        Text(value, color = valueColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = valueColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFamily = if (icon == IconKind.Bolt) SolarFonts.Sans else SolarFonts.Mono)
         Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
@@ -354,7 +355,7 @@ private fun Metric(modifier: Modifier, icon: IconKind, label: String, value: Str
             Spacer(Modifier.width(4.dp))
             Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, maxLines = 1)
         }
-        Text(value, color = valueColor, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, lineHeight = 22.sp)
+        Text(value, color = valueColor, fontSize = 18.sp, fontWeight = FontWeight.Medium, fontFamily = if (icon == IconKind.Bolt) SolarFonts.Sans else SolarFonts.Mono, maxLines = 1, lineHeight = 22.sp)
         Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
     }
 }

@@ -42,6 +42,7 @@ import com.solarfaultdetective.game.core.engine.LabState
 import com.solarfaultdetective.game.core.engine.LabSun
 import com.solarfaultdetective.game.core.engine.LabTemp
 import com.solarfaultdetective.game.core.engine.SimView
+import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
 
@@ -183,7 +184,7 @@ private fun Board(s: LabState, r: LabReading) {
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Battery ${SimView.pct(s.soc)}", color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.weight(1f))
+                Text("Battery ${SimView.pct(s.soc)}", color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"), modifier = Modifier.weight(1f))
                 Text(r.stage, color = if (r.chargeAllowed) Palette.Steel else Palette.Caution, fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
             }
             XpBar((s.soc / 100.0).toFloat(), Palette.BatteryGreen, height = 8.dp)
@@ -251,7 +252,7 @@ private fun NodeTile(node: LabNode, s: LabState, r: LabReading, modifier: Modifi
         ArtImage(node.art(), Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(4.dp).size(32.dp))
         Column(Modifier.weight(1f)) {
             Text(node.label.uppercase(Locale.US), color = node.tint(), fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
-            Text(value, color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(value, color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"))
             Text(detail, color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp)
         }
     }
@@ -266,7 +267,7 @@ internal fun FlowLine(f: LabFlow) {
         Text(f.from.label, color = f.from.tint(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         SolarIcon(IconKind.Arrow, Palette.Muted, 16.dp)
         Text(f.to.label, color = f.to.tint(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text(w(f.watts), color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(w(f.watts), color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"))
     }
 }
 
@@ -303,7 +304,7 @@ private fun Details(s: LabState, r: LabReading) {
 internal fun Total(label: String, value: String) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         Text(label, color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
-        Text(value, color = Palette.Text, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(value, color = Palette.Text, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"))
     }
 }
 
@@ -373,8 +374,8 @@ internal fun SocStepper(s: LabState, update: (LabState) -> Unit) {
                 update(Lab.withStartSoc(s, s.startSoc - Lab.SOC_STEP))
             }
             Text(
-                "${s.startSoc}%", color = Palette.Text, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                "${s.startSoc}%", color = Palette.Text, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"),
                 modifier = Modifier.weight(1f).semantics { contentDescription = "Starting charge ${s.startSoc} percent" },
             )
             StepButton("+${Lab.SOC_STEP}%", "Raise starting charge to ${(s.startSoc + Lab.SOC_STEP).coerceAtMost(100)}%", s.startSoc < 100) {

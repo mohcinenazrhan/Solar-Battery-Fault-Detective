@@ -60,6 +60,7 @@ import com.solarfaultdetective.game.core.engine.Progression
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.core.engine.Phase
 import com.solarfaultdetective.game.core.engine.ToolDef
+import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.Emblem
 import com.solarfaultdetective.game.designsystem.HomePalette
 import com.solarfaultdetective.game.designsystem.IconAction
@@ -173,7 +174,7 @@ internal fun FieldRecordCard(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("LEVEL ${k.level} · ${k.rank.uppercase(Locale.US)}", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, maxLines = 1)
-            Text("${k.xp} XP", color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text("${k.xp} XP", color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFamily = SolarFonts.Sans, fontFeatureSettings = "tnum"))
             XpBar(k.progress, color = HomePalette.BrassLight)
             Text(
                 "${k.toNext} XP to level ${k.level + 1} · ${k.solved}/${k.total} solved",
@@ -183,7 +184,7 @@ internal fun FieldRecordCard(
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ArtImage("ui_best_score", Modifier.size(28.dp))
-            Text(rep?.toString() ?: "–", color = HomePalette.Cream, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(rep?.toString() ?: "–", color = HomePalette.Cream, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFamily = SolarFonts.Sans, fontFeatureSettings = "tnum"))
             Text(if (rep != null) Progression.reputationLabel(rep) else "Reputation", color = HomePalette.Highlight, fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1)
         }
         if (onOpenProfile != null) {
@@ -355,7 +356,7 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                     "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                     color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
                 )
-                Text(case.shortTitle, color = Color.White, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                Text(case.shortTitle, color = Color.White, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
                 val stack = LocalDensity.current.fontScale >= 1.3f
                 val info: @Composable (Modifier) -> Unit = { m ->
                     Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -56,6 +56,7 @@ import com.solarfaultdetective.game.core.engine.ProReading
 import com.solarfaultdetective.game.core.engine.ProState
 import com.solarfaultdetective.game.core.engine.ProSupply
 import com.solarfaultdetective.game.core.engine.SimView
+import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
 
@@ -371,7 +372,7 @@ private fun BlockTile(b: ProBlock, p: ProState, r: ProReading, selected: Boolean
         ArtImage(b.art(), Modifier.background(HomePalette.Paper, RoundedCornerShape(8.dp)).padding(3.dp).size(if (big) 24.dp else 32.dp))
         // Labels wrap rather than clip; the tile grows and the layout re-centres it.
         Text(b.short.uppercase(Locale.US), color = b.tint(), fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, textAlign = TextAlign.Center)
-        Text(value, color = Palette.Text, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(value, color = Palette.Text, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"))
     }
 }
 
@@ -483,7 +484,7 @@ private fun TestSummary(p: ProState, r: ProReading) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (ProBlock.BATTERY in r.linked) "Battery ${SimView.pct(p.run.soc)}" else "No battery linked",
-                    color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"),
+                    color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"),
                     modifier = Modifier.weight(1f),
                 )
                 Text(

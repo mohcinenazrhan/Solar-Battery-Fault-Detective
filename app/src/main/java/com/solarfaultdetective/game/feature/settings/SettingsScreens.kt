@@ -212,6 +212,8 @@ fun AcknowledgementsScreen(scroll: ScrollState, onBack: () -> Unit) {
         "AndroidX and Jetpack Compose" to "The Android Open Source Project. Apache License 2.0.",
         "Material 3 for Compose" to "The Android Open Source Project. Apache License 2.0.",
         "Kotlin and kotlinx.serialization" to "JetBrains s.r.o. and contributors. Apache License 2.0.",
+        "IBM Plex Sans and IBM Plex Mono" to "Copyright IBM Corp. SIL Open Font License 1.1. Bundled offline; notice in assets/legal/IBMPlex-OFL.txt.",
+        "Barlow Semi Condensed" to "Copyright The Barlow Project Authors. SIL Open Font License 1.1. Bundled offline; notice in assets/legal/BarlowSemiCondensed-OFL.txt.",
         "Artwork" to "House scenes, tools, equipment, badges and medals were made for this game.",
         "Simulation" to "All systems, readings and device behaviours are fictional and simplified for learning. They describe no real product.",
     )
