@@ -171,7 +171,7 @@ class DailyJobsTest {
         val day = 22_000L
         val base = DrillRecord(lastDay = day - 1, daysPlayed = 4, streak = 2, totalXp = 100)
         val job = checkNotNull(Drill.jobFor(base, day, cases))
-        // Over the target: still completes with the normal XP, clock adds none.
+        // Over the target: still completes with the normal XP and no bonus.
         val slow = solve(job, Drill.setTimed(Drill.fresh(day, job), true), elapsed = 200_000)
         assertTrue(slow.finished); assertEquals(200_000, slow.elapsedMs)
         assertEquals(slow, DailyTimer.tick(slow, 10_000)) // clock stops at the finish
@@ -181,7 +181,14 @@ class DailyJobsTest {
         assertEquals(1, slowDone.timedRuns); assertEquals(0, slowDone.timedOnTarget)
         assertEquals(0, plain.timedRuns)
         val fast = Drill.complete(base, solve(job, Drill.setTimed(Drill.fresh(day, job), true), elapsed = 60_000), targetSeconds = 120)
-        assertEquals(1, fast.timedOnTarget); assertEquals(60_000, fast.bestTimedMs); assertEquals(plain.totalXp, fast.totalXp)
+        assertEquals(1, fast.timedOnTarget); assertEquals(60_000, fast.bestTimedMs)
+        assertEquals(plain.totalXp + Drill.TIMED_BONUS_XP, fast.totalXp)
+        assertEquals(45, Drill.STANDARD_MAX_XP); assertEquals(50, Drill.TIMED_MAX_XP)
+        assertEquals(DailyAward(45, 5), Drill.award(3, true, 120_000, 120)) // at the target counts
+        assertEquals(DailyAward(45, 0), Drill.award(3, true, 120_001, 120))
+        assertEquals(DailyAward(45, 0), Drill.award(3, false, 1_000, 120))
+        assertEquals(DailyAward(15, 5), Drill.award(0, true, 1_000, 120))
+        assertEquals(base.totalXp + Drill.award(3, true, 60_000, 120).total, fast.totalXp) // stored matches result
         assertEquals(job.id, fast.lastJobId)
         // Awarded at most once: a second finish (timed or not) the same day changes nothing.
         assertEquals(fast, Drill.complete(fast, solve(job, Drill.fresh(day, job))))

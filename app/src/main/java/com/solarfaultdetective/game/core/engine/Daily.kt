@@ -66,8 +66,7 @@ data class DailyProgress(
 /**
  * Daily job state, saved on its own so it never touches callout saves. [days] holds recent play days for the week strip.
  * [progress] is today's unfinished first attempt (absent in older files, which still decode). [lastJobId] is the job the
- * reward was collected on (blank when it was collected by the original builder). Timed stats never affect XP.
- */
+ * reward was collected on (blank when it was collected by the original builder). */
 @Serializable
 data class DrillRecord(
     val lastDay: Long = -1, val streak: Int = 0, val bestStreak: Int = 0,
@@ -78,6 +77,9 @@ data class DrillRecord(
     val timedRuns: Int = 0, val timedOnTarget: Int = 0, val bestTimedMs: Long = 0,
 )
 
+/** XP for one scored daily completion: [base] plus the timed [bonus] (0 unless a timed run beat its target). */
+data class DailyAward(val base: Int, val bonus: Int) { val total: Int get() = base + bonus }
+
 /** One catalog entry: a callout and one of its authored, one-tap evidence targets. */
 data class DailyEntry(val case: CaseDef, val step: GuideStep) {
     val id: String get() = "${case.id}:${step.clue}"
@@ -85,7 +87,7 @@ data class DailyEntry(val case: CaseDef, val step: GuideStep) {
 
 /**
  * Challenge grows with completed daily jobs (never with today's): more plausible tool and clue choices, and an optional
- * clock that unlocks after [TIMER_UNLOCK] completed jobs and tightens later. The clock never changes XP.
+ * clock that unlocks after [TIMER_UNLOCK] completed jobs and tightens later. Beating the clock adds a small bonus.
  */
 object DailyChallenge {
     const val TIMER_UNLOCK = 3
@@ -133,6 +135,7 @@ object Drill {
     const val ROUNDS = 3
     const val XP_PER_FIRST_TRY = 10
     const val COMPLETION_XP = 15
+    const val TIMED_BONUS_XP = 5
     /** Days between jobs that still keep the run going (one rest day is free). */
     const val MAX_GAP = 2
 
@@ -381,8 +384,20 @@ object Drill {
 
     private val GENERIC_CLUES = setOf("PV_AVAILABLE")
 
-    /** Capped at [ROUNDS] first-try rounds: never more than 45 XP a day. The clock never adds XP. */
+    /** Standard XP, capped at [ROUNDS] first-try rounds: never more than [STANDARD_MAX_XP] a day. */
     fun xpFor(firstTryCorrect: Int): Int = firstTryCorrect.coerceIn(0, ROUNDS) * XP_PER_FIRST_TRY + COMPLETION_XP
+
+    val STANDARD_MAX_XP get() = xpFor(ROUNDS)
+    val TIMED_MAX_XP get() = STANDARD_MAX_XP + TIMED_BONUS_XP
+
+    /**
+     * The one award rule, shared by the stored reward and the result screen. A timed first scored completion at or within
+     * [targetSeconds] adds [TIMED_BONUS_XP]; a late or untimed run gets the standard XP only.
+     */
+    fun award(firstTryCorrect: Int, timed: Boolean, elapsedMs: Long, targetSeconds: Int): DailyAward {
+        val bonus = if (timed && DailyTimer.onTarget(elapsedMs, targetSeconds)) TIMED_BONUS_XP else 0
+        return DailyAward(xpFor(firstTryCorrect), bonus)
+    }
 
     /** True once today's reward is collected. A clock set back to an earlier day counts as done too, so it pays nothing. */
     fun doneToday(r: DrillRecord, day: Long): Boolean = r.lastDay >= 0 && day <= r.lastDay
@@ -396,8 +411,8 @@ object Drill {
     fun complete(r: DrillRecord, day: Long, firstTryCorrect: Int): DrillRecord = complete(r, DailyProgress(day = day), firstTryCorrect)
 
     /**
-     * Records a finished first attempt once per day. A timed run adds to the timed stats only; XP and the run are the same
-     * as an untimed finish. [targetSeconds] is the clock the run was played against.
+     * Records a finished first attempt once per day. A timed run at or within its target also earns the timed bonus (see
+     * [award]); a late one earns standard XP. [targetSeconds] is the clock the run was played against.
      */
     fun complete(r: DrillRecord, p: DailyProgress, firstTryCorrect: Int = p.firstTry, targetSeconds: Int = 0): DrillRecord {
         val day = p.day
@@ -408,7 +423,7 @@ object Drill {
         val onTarget = timed && DailyTimer.onTarget(p.elapsedMs, targetSeconds)
         return r.copy(
             lastDay = day, streak = streak, bestStreak = max(r.bestStreak, streak),
-            totalXp = r.totalXp + xpFor(score), daysPlayed = r.daysPlayed + 1, lastScore = score,
+            totalXp = r.totalXp + award(score, timed, p.elapsedMs, targetSeconds).total, daysPlayed = r.daysPlayed + 1, lastScore = score,
             days = (r.days + day).filter { day - it < 14 }.distinct(),
             progress = null,
             lastJobId = p.jobId,

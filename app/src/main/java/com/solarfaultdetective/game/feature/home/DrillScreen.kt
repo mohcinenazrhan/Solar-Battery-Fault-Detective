@@ -204,9 +204,11 @@ fun DrillScreen(
 /** Standard (no clock) stays the default; the timed run is the same job against a transparent target. */
 @Composable
 private fun ModeChooser(timed: Boolean, target: Int, completed: Int, practice: Boolean, onChange: (Boolean) -> Unit) {
-    val xp = if (practice) "0 XP" else "Up to ${Drill.xpFor(Drill.ROUNDS)} XP"
+    val xp = if (practice) "0 XP" else "Up to ${Drill.STANDARD_MAX_XP} XP"
+    val timedXp = if (practice) "0 XP" else "Up to ${Drill.TIMED_MAX_XP} XP"
     val xpNote = if (practice) "Practice earns 0 XP: today's job is already scored."
-    else "${Drill.COMPLETION_XP} XP to finish + ${Drill.XP_PER_FIRST_TRY} per first-try round. The clock adds no XP."
+    else "${Drill.COMPLETION_XP} XP to finish + ${Drill.XP_PER_FIRST_TRY} per first-try round." +
+        if (target > 0) " Timed: +${Drill.TIMED_BONUS_XP} XP if finished within the target." else ""
     if (target <= 0) {
         val left = DailyChallenge.TIMER_UNLOCK - completed
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -222,7 +224,7 @@ private fun ModeChooser(timed: Boolean, target: Int, completed: Int, practice: B
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ModeChip("Standard", "No clock · $xp", !timed, Modifier.weight(1f).fillMaxHeight()) { onChange(false) }
-            ModeChip("Timed", "Target ${DailyTimer.clock(target * 1000L)} · $xp", timed, Modifier.weight(1f).fillMaxHeight()) { onChange(true) }
+            ModeChip("Timed", "Target ${DailyTimer.clock(target * 1000L)} · $timedXp", timed, Modifier.weight(1f).fillMaxHeight()) { onChange(true) }
         }
         Text("$xpNote The clock pauses when you leave and you can still finish after it runs out.",
             color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
@@ -405,7 +407,11 @@ private fun DailySummary(record: DrillRecord, today: Long, firstTry: Int, practi
                 if (beat) "On target: ${DailyTimer.clock(timedMs)} of ${DailyTimer.clock(target * 1000L)}"
                 else "Finished in ${DailyTimer.clock(timedMs)}, target ${DailyTimer.clock(target * 1000L)}",
                 tone = if (beat) Tone.Success else Tone.Neutral,
-                body = if (beat) "Fast and correct. The clock adds no XP." else "Over the target, and the job still counts in full. The clock adds no XP.",
+                body = when {
+                    practiceOnly -> if (beat) "Fast and correct. Practice earns 0 XP." else "Over the target. Practice earns 0 XP."
+                    beat -> "Fast and correct: +${Drill.TIMED_BONUS_XP} XP timed bonus earned."
+                    else -> "Over the target, so no timed bonus. The job still counts in full."
+                },
             )
         }
         WeekStrip(record, today, Modifier.background(HomePalette.Card, RoundedCornerShape(16.dp)).padding(12.dp))
@@ -415,7 +421,11 @@ private fun DailySummary(record: DrillRecord, today: Long, firstTry: Int, practi
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ArtImage("ui_xp", Modifier.size(20.dp))
-            Text("+${Drill.xpFor(firstTry)} XP", color = Palette.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            val award = Drill.award(firstTry, timedMs >= 0 && target > 0, timedMs, target)
+            Text(
+                "+${award.total} XP" + if (award.bonus > 0) " (${award.base} + ${award.bonus} timed bonus)" else "",
+                color = Palette.Gold, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            )
         }
         Text("No pressure: one rest day never breaks your run.", color = Palette.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
@@ -497,8 +507,8 @@ internal fun DailyJobCard(cases: List<CaseDef>, drill: DrillRecord, today: Long,
             if (done) GhostButton("Practice today's job", Modifier.fillMaxWidth(), onClick = onOpen)
             else CtaButton(if (resumed) "Resume today's job" else "Start today's job", Modifier.fillMaxWidth(), onClick = onOpen)
             Text(
-                (if (done) "Practice earns no additional XP." else "Up to 45 XP. One rest day keeps your run.") +
-                    (if (timerOpen) " Optional timed run available." else ""),
+                (if (done) "Practice earns no additional XP." else "Up to ${if (timerOpen) Drill.TIMED_MAX_XP else Drill.STANDARD_MAX_XP} XP. One rest day keeps your run.") +
+                    (if (timerOpen && !done) " Optional timed run: +${Drill.TIMED_BONUS_XP} XP if on target." else if (timerOpen) " Optional timed run available." else ""),
                 color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp,
             )
         }
