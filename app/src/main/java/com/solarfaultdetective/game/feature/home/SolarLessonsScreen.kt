@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -57,13 +60,19 @@ internal data class LessonCheck(val question: String, val options: List<String>,
 
 /** A short lesson tied to the callouts (by case number) that practise it. */
 internal data class SolarLesson(
-    val id: String, val title: String, val art: String, val crop: Boolean, val cases: List<Int>,
+    val id: String, val title: String, val cases: List<Int>,
     val summary: String, val points: List<String>, val watchFor: String, val check: LessonCheck,
-)
+) {
+    /** Dedicated transparent landscape illustration, resolved by name through ArtImage (lesson_night ... lesson_clues). */
+    val art: String get() = "lesson_$id"
+}
+
+/** Width:height of the lesson illustrations; tiles and detail share it so cards stay equal. */
+private const val LESSON_ART_RATIO = 3f / 2f
 
 internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
     SolarLesson(
-        "night", "Night operation", "scene_house_blue_hour", true, listOf(1),
+        "night", "Night operation", listOf(1),
         "After dark the panels make nothing. A quiet array at night is normal, not a fault.",
         listOf(
             "Judge solar output against the time of day before suspecting a part.",
@@ -79,7 +88,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "shade", "Shade vs changing sunlight", "scene_house_partial_shade", true, listOf(2, 10),
+        "shade", "Shade vs changing sunlight", listOf(2, 10),
         "Output can drop because light is blocked or because the weather changed. The pattern tells them apart.",
         listOf(
             "Passing cloud lowers output across the whole array at once, then recovers.",
@@ -95,7 +104,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "permission", "Charging permission", "home_case_03", false, listOf(3, 14, 15),
+        "permission", "Charging permission", listOf(3, 14, 15),
         "Sun can be strong and the battery can still refuse charge. The battery system decides what it will accept.",
         listOf(
             "Good solar output does not guarantee the battery is charging.",
@@ -111,7 +120,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "cold", "Battery cold and taper", "kit_battery", false, listOf(7, 8),
+        "cold", "Battery cold and taper", listOf(7, 8),
         "A battery may accept less charge when cold, or slow its charge near full. Both are normal behaviour.",
         listOf(
             "Cold can reduce the charge a battery will accept.",
@@ -127,7 +136,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "load", "Load vs discharge", "scene_house_load", true, listOf(9, 13),
+        "load", "Load vs discharge", listOf(9, 13),
         "Battery drain follows what the house is using. A big drain can mean a big load, not a bad battery.",
         listOf(
             "Load is what the home draws; discharge is what the battery supplies.",
@@ -143,7 +152,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "meter", "Local meter vs dashboard", "kit_meter", false, listOf(4, 11),
+        "meter", "Local meter vs dashboard", listOf(4, 11),
         "Two readings can disagree. A dashboard can lag or lose its link while the local meter still shows the truth.",
         listOf(
             "A dashboard depends on communication; a local meter reads at the source.",
@@ -159,7 +168,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "inverter", "Reading inverter warnings", "kit_inverter", false, listOf(5),
+        "inverter", "Reading inverter warnings", listOf(5),
         "A warning is a clue, not a verdict. It points to an area; evidence confirms the cause.",
         listOf(
             "Read the warning together with the readings around it.",
@@ -175,7 +184,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "grid", "Grid and backup", "scene_grid_outlook", true, listOf(6),
+        "grid", "Grid and backup", listOf(6),
         "Grid available and grid missing are different situations. Whether the home keeps power depends on how the system is set up.",
         listOf(
             "A missing grid is a condition to read, not automatically a fault.",
@@ -191,7 +200,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "clues", "Two independent clues", "home_case_12", false, listOf(12),
+        "clues", "Two independent clues", listOf(12),
         "One reading can mislead. Two clues from different sources make a diagnosis you can defend.",
         listOf(
             "Independent clues come from different tools or parts.",
@@ -281,7 +290,7 @@ private fun RowScope.LessonTile(l: SolarLesson, status: LessonStatus, titleMaxLi
             .border(if (status == LessonStatus.LEARNED) 1.5.dp else 1.dp, if (status == LessonStatus.LEARNED) c else HomePalette.Line, shape)
             .clickable(role = Role.Button, onClickLabel = "Open lesson ${l.title}, ${status.label}", onClick = onClick),
     ) {
-        LessonArt(l, Modifier.fillMaxWidth().height(84.dp))
+        LessonArt(l, Modifier.fillMaxWidth().aspectRatio(LESSON_ART_RATIO))
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Shared line budget: every title reserves the same lines so tiles match; the full title stays in semantics and the detail.
             Text(
@@ -296,13 +305,19 @@ private fun RowScope.LessonTile(l: SolarLesson, status: LessonStatus, titleMaxLi
     }
 }
 
+/**
+ * Image well for a lesson's transparent landscape illustration (drawable lesson_<id>): deep enamel navy gradient with a restrained
+ * amber glow behind the art. Art is fitted, never cropped, so every topic keeps its aspect ratio. Decorative; text carries the label.
+ */
 @Composable
-private fun LessonArt(l: SolarLesson, modifier: Modifier) {
-    Box(modifier.background(HomePalette.Paper.copy(alpha = if (l.crop) 0f else 0.9f)), contentAlignment = Alignment.Center) {
-        ArtImage(
-            l.art, if (l.crop) Modifier.matchParentSize() else Modifier.size(64.dp),
-            scale = if (l.crop) ContentScale.Crop else ContentScale.Fit,
-        )
+private fun LessonArt(l: SolarLesson, modifier: Modifier, pad: androidx.compose.ui.unit.Dp = 4.dp) {
+    Box(
+        modifier
+            .background(Brush.verticalGradient(listOf(Palette.CardHi, Palette.NavyDeep)))
+            .background(Brush.radialGradient(listOf(Palette.Gold.copy(alpha = 0.16f), Color.Transparent))),
+        contentAlignment = Alignment.Center,
+    ) {
+        ArtImage(l.art, Modifier.fillMaxSize().padding(pad).clearAndSetSemantics { }, scale = ContentScale.Fit)
     }
 }
 
@@ -311,7 +326,7 @@ private fun LessonDetail(l: SolarLesson, cases: List<CaseDef>, states: Map<Strin
     val status = lessonStatus(l, cases, states)
     val road = remember(cases) { roadmap(cases).flatMap { it.cases } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LessonArt(l, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(Radius.Large)))
+        LessonArt(l, Modifier.fillMaxWidth().aspectRatio(LESSON_ART_RATIO).heightIn(max = 240.dp).clip(RoundedCornerShape(Radius.Large)), pad = 6.dp)
         Text(status.label, color = statusColor(status), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
         Text(l.summary, color = Palette.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
         Card("KEY POINTS") {
