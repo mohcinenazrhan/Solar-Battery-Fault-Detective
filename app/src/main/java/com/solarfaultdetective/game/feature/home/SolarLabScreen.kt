@@ -72,31 +72,71 @@ internal fun LabNode.tint(): Color = when (this) {
 @Composable
 fun SolarLabScreen(scroll: ScrollState, onOpenPro: () -> Unit, onBack: () -> Unit) {
     var raw by rememberSaveable { mutableStateOf(Lab.encode(LabState())) }
+    // Which sheet is open survives rotation; swipe, scrim, Done and system Back all close it.
+    var sheet by rememberSaveable { mutableStateOf(LabSheet.NONE) }
     val s = Lab.decode(raw)
     val update: (LabState) -> Unit = { raw = Lab.encode(it) }
     val r = Lab.read(s)
 
-    SolarScreen("Solar Lab", onBack, scroll = scroll) {
-        Text(
-            "Unscored practice. Set the sun, house load, battery and grid, then step time to watch the battery charge or drain. " +
-                "Nothing here changes your cases, score, XP or daily run.",
-            color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-        )
+    LabWorkspace(
+        title = "Solar Lab",
+        status = "${clock(s.minutes)} · Battery ${SimView.pct(s.soc)} · ${r.inverter}",
+        statusColor = if (r.unservedW > 0) Palette.Caution else HomePalette.BrassLight,
+        onBack = onBack,
+        scroll = scroll,
+        dock = {
+            DockFeedback(stepFeedback(s), if (s.lastStepFromSoc >= 0) Palette.Text else Palette.Muted)
+            DockActions(
+                first = { m -> GhostButton("Inputs", m, minHeight = DockHeight) { sheet = LabSheet.INPUTS } },
+                second = { m -> GhostButton("Reset", m, minHeight = DockHeight) { update(Lab.reset(s)) } },
+                primary = { m ->
+                    CtaButton("Step +${stepLabel(s.stepMinutes)}", m, status = "Advance virtual time by ${stepLabel(s.stepMinutes)}", minHeight = DockHeight) {
+                        update(Lab.step(s))
+                    }
+                },
+            )
+        },
+    ) {
+        Board(s, r)
+        GhostButton("Energy balance and run totals", Modifier.fillMaxWidth(), icon = IconKind.List, minHeight = DockHeight) { sheet = LabSheet.DETAILS }
         SolarLabProCard(onOpenPro)
-        LabSection("Presets")
-        Presets(s, update)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 600.dp && LocalDensity.current.fontScale < 1.5f
-            if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { Live(s, r); TimeControls(s, r, update) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { Conditions(s, update) }
-            } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Live(s, r); TimeControls(s, r, update); Conditions(s, update)
-            }
-        }
-        GhostButton("Back to Home", Modifier.fillMaxWidth(), icon = IconKind.Back, onClick = onBack)
-        SimulationNote("Every value is simulated for a fictional house. The lab does not describe how to work on real equipment.", Modifier.fillMaxWidth())
+        SimulationNote(
+            "Unscored practice: nothing here changes your cases, score, XP or daily run. Every value is simulated for a fictional " +
+                "house; the lab does not describe how to work on real equipment.",
+            Modifier.fillMaxWidth(),
+        )
     }
+
+    when (sheet) {
+        LabSheet.INPUTS -> SolarSheet({ sheet = LabSheet.NONE }) {
+            SheetTitle("Inputs", "Virtual conditions apply from now on; the charge carries over.")
+            OptionRow("Time per step", Lab.STEP_CHOICES, s.stepMinutes, label = { stepLabel(it) }) { update(s.copy(stepMinutes = it)) }
+            SheetGroup("Presets") { Presets(s) { update(it); sheet = LabSheet.NONE } }
+            SheetGroup("Conditions") { Conditions(s, update) }
+            SheetDone { sheet = LabSheet.NONE }
+        }
+        LabSheet.DETAILS -> SolarSheet({ sheet = LabSheet.NONE }) {
+            SheetTitle("Readings", "Now · ${clock(s.minutes)}")
+            Details(s, r)
+            SheetDone { sheet = LabSheet.NONE }
+        }
+        else -> Unit
+    }
+}
+
+/** Sheets shared by both labs; stored by name so the open sheet survives rotation and process recreation. */
+internal enum class LabSheet { NONE, INPUTS, DETAILS, BOARDS, BLOCK }
+
+internal fun stepFeedback(s: LabState): String {
+    if (s.lastStepFromSoc < 0) return "Step adds ${stepLabel(s.stepMinutes)} of virtual time. Reset returns to ${s.startSoc}% at 0 min."
+    val delta = s.soc - s.lastStepFromSoc
+    val verb = when {
+        delta > 0.0 -> "charged"
+        delta < 0.0 -> "drained"
+        else -> "held"
+    }
+    val end = if (s.soc >= 100.0 && delta > 0) ", now full" else if (s.soc <= 0.0 && delta < 0) ", now empty" else ""
+    return "+${stepLabel(s.lastStepMinutes)} → ${clock(s.minutes)}: battery $verb ${SimView.pct(s.lastStepFromSoc)} → ${SimView.pct(s.soc)}$end."
 }
 
 @Composable
@@ -126,40 +166,46 @@ private fun Presets(s: LabState, update: (LabState) -> Unit) {
     }
 }
 
-/** Instantaneous telemetry: clock and charge, four node tiles with direction, the flow list, energy balance and a plain explanation. */
+/**
+ * The workspace: battery gauge with inverter and battery state, four node readouts, the live energy paths and a plain
+ * explanation. Readouts are unbordered fills inside the one card; balance, event and totals live in the Readings sheet.
+ */
 @Composable
-private fun Live(s: LabState, r: LabReading) {
+private fun Board(s: LabState, r: LabReading) {
     Column(
-        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
+        Column(
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = "Virtual time ${clock(s.minutes)}. Battery ${SimView.pct(s.soc)}. Inverter ${r.inverter}. Battery ${r.stage}."
+                contentDescription = "Battery ${SimView.pct(s.soc)}, ${r.stage}. Inverter ${r.inverter}."
             },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("NOW · ${clock(s.minutes).uppercase(Locale.US)}", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Battery ${SimView.pct(s.soc)}", color = Palette.Text, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
-                XpBar((s.soc / 100.0).toFloat(), Palette.BatteryGreen, height = 9.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Battery ${SimView.pct(s.soc)}", color = Palette.Text, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.weight(1f))
+                Text(r.stage, color = if (r.chargeAllowed) Palette.Steel else Palette.Caution, fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Pill(r.inverter, if (r.inverter == "NORMAL") Palette.Good else if (r.inverter == "STANDBY") Palette.Steel else Palette.Caution)
-                Pill(r.stage.uppercase(Locale.US), if (r.chargeAllowed) Palette.Steel else Palette.Caution)
-            }
+            XpBar((s.soc / 100.0).toFloat(), Palette.BatteryGreen, height = 8.dp)
         }
-        val fontScale = LocalDensity.current.fontScale
-        val cols = if (fontScale >= 1.5f) 1 else 2
-        val tiles = listOf(LabNode.SOLAR, LabNode.HOUSE, LabNode.BATTERY, LabNode.GRID)
-        tiles.chunked(cols).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { n -> NodeTile(n, s, r, Modifier.weight(1f).fillMaxHeight()) }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fontScale = LocalDensity.current.fontScale
+            val cols = when {
+                fontScale >= 1.5f -> 1
+                maxWidth >= 560.dp -> 4
+                else -> 2
+            }
+            val tiles = listOf(LabNode.SOLAR, LabNode.HOUSE, LabNode.BATTERY, LabNode.GRID)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tiles.chunked(cols).forEach { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { n -> NodeTile(n, s, r, Modifier.weight(1f).fillMaxHeight()) }
+                    }
+                }
             }
         }
         val flows = r.flows()
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("ENERGY FLOW", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
             if (flows.isEmpty()) Text(
                 if (!s.gridOn) "Nothing is flowing while the inverter waits for the grid." else "Nothing is flowing.",
@@ -167,15 +213,11 @@ private fun Live(s: LabState, r: LabReading) {
             )
             flows.forEach { FlowLine(it) }
         }
-        Text(
-            "Balance: solar ${w(r.pvW)} + battery ${w(r.dischargeW)} + grid ${w(r.importW)} = house ${w(r.servedW)} + charge ${w(r.chargeW)} + export ${w(r.exportW)}",
-            color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 16.sp,
-        )
+        if (r.unservedW > 0) Text("The house load is not being supplied in this state.", color = Palette.Caution, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             SolarIcon(IconKind.Info, Palette.Gold, 16.dp, Modifier.padding(top = 2.dp))
             Text(Lab.explain(s, r), color = Palette.Text, fontSize = 13.5.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
         }
-        Text("Event: ${r.event} (synthetic code)", color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp)
     }
 }
 
@@ -202,7 +244,7 @@ private fun NodeTile(node: LabNode, s: LabState, r: LabReading, modifier: Modifi
     }
     val shape = RoundedCornerShape(Radius.Medium)
     Row(
-        modifier.clip(shape).background(Palette.NavyDeep.copy(alpha = 0.55f), shape).border(1.dp, node.tint().copy(alpha = 0.55f), shape)
+        modifier.clip(shape).background(node.tint().copy(alpha = 0.10f), shape)
             .padding(8.dp).clearAndSetSemantics { contentDescription = "${node.label}: $value, $detail" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -228,50 +270,32 @@ internal fun FlowLine(f: LabFlow) {
     }
 }
 
-/** Step size, Step and Reset, then what the last step did and the run totals. */
+/** Readings sheet: the instant's balance and synthetic event, then what the run has moved since 0 min. */
 @Composable
-private fun TimeControls(s: LabState, r: LabReading, update: (LabState) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        LabSection("Time")
-        OptionRow("Step size", Lab.STEP_CHOICES, s.stepMinutes, label = { stepLabel(it) }) { update(s.copy(stepMinutes = it)) }
-        ActionRow(
-            secondary = { m -> GhostButton("Reset", m, onClick = { update(Lab.reset(s)) }) },
-            primary = { m -> CtaButton("Step +${stepLabel(s.stepMinutes)}", m, status = "Advance virtual time by ${stepLabel(s.stepMinutes)}") { update(Lab.step(s)) } },
-        )
-        Text(
-            "Reset returns the battery to the starting ${s.startSoc}% at 0 min and keeps your settings.",
-            color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp,
-        )
-        if (s.lastStepFromSoc >= 0) {
-            val delta = s.soc - s.lastStepFromSoc
-            val verb = when {
-                delta > 0.0 -> "charged"
-                delta < 0.0 -> "drained"
-                else -> "held"
-            }
-            Text(
-                "Last step (${stepLabel(s.lastStepMinutes)}): battery $verb ${SimView.pct(s.lastStepFromSoc)} → ${SimView.pct(s.soc)}" +
-                    if (s.soc >= 100.0 && delta > 0) ", now full." else if (s.soc <= 0.0 && delta < 0) ", now empty." else ".",
-                color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
+private fun Details(s: LabState, r: LabReading) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LabSection("Power now")
+        Total("Solar", w(r.pvW))
+        Total("From battery", w(r.dischargeW))
+        Total("From grid", w(r.importW))
+        Total("House", w(r.servedW))
+        Total("Into battery", w(r.chargeW))
+        Total("To grid", w(r.exportW))
+        Text("Sources equal uses: solar + battery + grid = house + charge + export.", color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        Total("Event", "${r.event} (synthetic)")
+    }
+    SheetGroup("Since 0 min") {
+        if (s.minutes == 0) Text("Step time to collect totals.", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Total("Solar made", wh(s.solarWh))
+            Total("House used", wh(s.loadWh))
+            Total("Into battery", wh(s.chargeWh))
+            Total("From battery", wh(s.dischargeWh))
+            Total("From grid", wh(s.importWh))
+            Total("To grid", wh(s.exportWh))
+            if (s.unservedWh > 0) Total("Not supplied", wh(s.unservedWh))
         }
-        if (s.minutes > 0) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("SINCE 0 MIN", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
-                Total("Solar made", wh(s.solarWh))
-                Total("House used", wh(s.loadWh))
-                Total("Into battery", wh(s.chargeWh))
-                Total("From battery", wh(s.dischargeWh))
-                Total("From grid", wh(s.importWh))
-                Total("To grid", wh(s.exportWh))
-                if (s.unservedWh > 0) Total("Not supplied", wh(s.unservedWh))
-            }
-        }
-        if (r.unservedW > 0) Text("The house load is not being supplied in this state.", color = Palette.Caution, fontSize = 12.sp, lineHeight = 16.sp)
+        Text("Reset returns the battery to the starting ${s.startSoc}% at 0 min and keeps your settings.", color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 
@@ -285,18 +309,14 @@ internal fun Total(label: String, value: String) {
 
 @Composable
 private fun Conditions(s: LabState, update: (LabState) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        LabSection("Conditions")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         OptionRow("Sunlight", LabSun.entries, s.sun, art = "kit_pv_array", label = { it.label }, sub = { "${it.lightWm2} W/m²" }) { update(s.copy(sun = it)) }
         OptionRow("House load", LabLoad.entries, s.load, art = "kit_meter", label = { it.label }, sub = { w(it.watts) }) { update(s.copy(load = it)) }
         SocStepper(s, update)
         OptionRow("Grid", listOf(true, false), s.gridOn, art = "kit_grid", label = { if (it) "Connected" else "Unavailable" }) { update(s.copy(gridOn = it)) }
         OptionRow("Battery temperature", LabTemp.entries, s.temp, label = { it.label }, sub = { "${it.batteryC} °C" }) { update(s.copy(temp = it)) }
         Text(
-            "Conditions apply from now on; the charge carries over. Charging is held below ${Lab.CHARGE_MIN_C} °C and tapers above ${Lab.TAPER_START.toInt()}%.",
+            "Charging is held below ${Lab.CHARGE_MIN_C} °C and tapers above ${Lab.TAPER_START.toInt()}%.",
             color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp,
         )
     }
