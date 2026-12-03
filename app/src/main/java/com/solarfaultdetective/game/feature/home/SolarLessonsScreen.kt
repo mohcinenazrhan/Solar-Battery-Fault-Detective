@@ -8,6 +8,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -253,10 +256,11 @@ fun SolarLessonsScreen(cases: List<CaseDef>, states: Map<String, MissionState>, 
                 )
             }
             // One column at large text so labels never clip; two on a normal phone.
-            val cols = if (LocalDensity.current.fontScale > 1.3f) 1 else 2
+            val cols = if (LocalDensity.current.fontScale > 1.15f) 1 else 2
+            val titleLines = if (cols == 1) 3 else 2
             SOLAR_LESSONS.chunked(cols).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { l -> LessonTile(l, lessonStatus(l, cases, states)) { openId = l.id } }
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { l -> LessonTile(l, lessonStatus(l, cases, states), titleLines) { openId = l.id } }
                     if (row.size < cols) repeat(cols - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
@@ -269,18 +273,25 @@ fun SolarLessonsScreen(cases: List<CaseDef>, states: Map<String, MissionState>, 
 }
 
 @Composable
-private fun RowScope.LessonTile(l: SolarLesson, status: LessonStatus, onClick: () -> Unit) {
+private fun RowScope.LessonTile(l: SolarLesson, status: LessonStatus, titleMaxLines: Int, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.Large)
     val c = statusColor(status)
     Column(
-        Modifier.weight(1f).clip(shape).background(HomePalette.Card, shape)
+        Modifier.weight(1f).fillMaxHeight().clip(shape).background(HomePalette.Card, shape)
             .border(if (status == LessonStatus.LEARNED) 1.5.dp else 1.dp, if (status == LessonStatus.LEARNED) c else HomePalette.Line, shape)
             .clickable(role = Role.Button, onClickLabel = "Open lesson ${l.title}, ${status.label}", onClick = onClick),
     ) {
         LessonArt(l, Modifier.fillMaxWidth().height(84.dp))
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(l.title, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
-            Text(status.label, color = c, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+            // Shared line budget: every title reserves the same lines so tiles match; the full title stays in semantics and the detail.
+            Text(
+                l.title, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold,
+                minLines = 2, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                status.label, color = c, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
+                minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
