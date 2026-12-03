@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -399,6 +400,16 @@ internal fun StepButton(text: String, description: String, enabled: Boolean, onC
     ) { Text(text, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
 }
 
+/** Shared art well for the Lab and Lab Pro entry cards: one transparent illustration, proportional Fit on a dark enamel well. */
+@Composable
+internal fun LabCardArt(name: String) {
+    ArtImage(
+        name,
+        Modifier.clearAndSetSemantics { }.size(60.dp),
+        ContentScale.Fit,
+    )
+}
+
 /** Home entry below the Casebook: opens the unscored lab. */
 @Composable
 internal fun SolarLabCard(onClick: () -> Unit) {
@@ -408,10 +419,7 @@ internal fun SolarLabCard(onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ArtImage("kit_pv_array", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
-            ArtImage("kit_battery", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
-        }
+        LabCardArt("home_lab")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Solar Lab", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)

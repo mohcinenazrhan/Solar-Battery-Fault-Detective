@@ -587,10 +587,7 @@ internal fun SolarLabProCard(onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ArtImage("kit_inverter", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
-            ArtImage("kit_grid", Modifier.background(HomePalette.Paper, RoundedCornerShape(10.dp)).padding(3.dp).size(34.dp))
-        }
+        LabCardArt("home_lab_pro")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Solar Lab Pro", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
