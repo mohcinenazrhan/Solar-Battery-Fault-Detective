@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import com.solarfaultdetective.game.feature.home.ArtImage
+import com.solarfaultdetective.game.feature.home.BadgeArt
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -94,9 +95,11 @@ private fun RunRewards(case: CaseDef, state: MissionState) {
         if (run.isEmpty()) Text("No badges this run. Replay without slips to earn them.", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         else run.forEach { b ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SolarIcon(IconKind.Check, Palette.Gold, 16.dp)
-                Text(b.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(b.detail, color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+                BadgeArt(b, earned = true, size = 44.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(b.title, color = Palette.Text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(b.detail, color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 17.sp)
+                }
             }
         }
     }

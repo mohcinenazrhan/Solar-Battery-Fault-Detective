@@ -156,7 +156,8 @@ private fun ChapterSelector(chapters: List<RoadmapChapter>, states: Map<String, 
                         .semantics { contentDescription = label },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    ArtImage(ch.art, Modifier.size(40.dp))
+                    // Crop fills the crest box for wide chapter covers; square transparent crests render as before.
+                    ArtImage(ch.art, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)), ContentScale.Crop)
                     Text("Ch ${ch.number}", color = if (on) Palette.Gold else Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -218,6 +219,8 @@ private fun RouteStop(first: Boolean, last: Boolean, prevSolved: Boolean, solved
 private fun PlayableCase(c: RoadmapCase, states: Map<String, MissionState>, activeId: String, onOpenCase: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         c.variants.forEach { v -> CaseArtCard(v, states.getValue(v.id), c.thumb, v.id == activeId) { onOpenCase(v.id) } }
+        // Below the cards so the route dot stays level with the first card's chips.
+        if (c.variants.size > 1) Text(CALLOUT_NOTE, color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 /** Visibly nonplayable: muted, flat row with a PREVIEW tag and no click target. */

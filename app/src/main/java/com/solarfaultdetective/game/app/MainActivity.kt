@@ -33,6 +33,7 @@ import com.solarfaultdetective.game.feature.home.HomeScreen
 import com.solarfaultdetective.game.feature.home.ProfileScreen
 import com.solarfaultdetective.game.feature.home.HowToPlayScreen
 import com.solarfaultdetective.game.feature.home.DrillScreen
+import com.solarfaultdetective.game.feature.home.SolarLabScreen
 import com.solarfaultdetective.game.core.engine.Drill
 import com.solarfaultdetective.game.core.data.DrillStore
 import com.solarfaultdetective.game.feature.mission.MissionScreen
@@ -178,6 +179,7 @@ class MainActivity : ComponentActivity() {
                                             stackRaw = NavStack.encode(listOf(Route.Home, Route.Play))
                                         },
                                         onOpenCasebook = { navigate(Route.Casebook) },
+                                        onOpenLab = { navigate(Route.Lab) },
                                         onOpenProfile = { navigate(Route.Profile) },
                                         onOpenGuide = { navigate(Route.Guide) },
                                         onOpenSettings = { navigate(Route.Settings) },
@@ -242,6 +244,8 @@ class MainActivity : ComponentActivity() {
                                     Route.Privacy -> LegalDocumentScreen("Privacy policy", "PrivacyPolicy", rememberScrollState(), onBack = ::back)
                                     Route.Terms -> LegalDocumentScreen("Terms of use", "Terms", rememberScrollState(), onBack = ::back)
                                     Route.Acknowledgements -> AcknowledgementsScreen(rememberScrollState(), onBack = ::back)
+                                    // Unscored sandbox: its state stays inside the screen and never reaches host, saves or the drill.
+                                    Route.Lab -> SolarLabScreen(rememberScrollState(), onBack = ::back)
                                 }
                             }
                         }

@@ -83,7 +83,7 @@ internal fun MissionTopBar(
         }
         if (onHint != null) IconAction(
             IconKind.Help, if (state.hintText.isNotBlank()) "Hint ${state.hintLevel} of 3, open" else "Hint, costs 1 efficiency point",
-            tint = Palette.Caution, onClick = onHint,
+            tint = Palette.Caution, art = HINT_ART, onClick = onHint,
         )
         IconAction(
             IconKind.Notebook, "Notebook. $req of ${case.requiredClues.size} key clues found, ${state.observations.size} observations",
@@ -319,11 +319,27 @@ internal fun EvidencePanel(case: CaseDef, state: MissionState, guided: Boolean =
 @Composable
 internal fun HintPanel(state: MissionState, onHint: () -> Unit) {
     if (state.hintText.isBlank()) return
-    FeedbackPanel(
-        "Hint ${state.hintLevel} of 3", tone = Tone.Caution, body = state.hintText, icon = IconKind.Help,
-        extra = if (state.hintLevel < 3) ({ GhostButton("More help · 1 point", Modifier.padding(top = 4.dp), minHeight = MissionCtaHeight, onClick = onHint) }) else null,
-    )
+    val art = drawableId(HINT_ART) != 0
+    val big = LocalDensity.current.fontScale >= 1.5f
+    Row(
+        Modifier.fillMaxWidth().panel(Radius.Medium, border = Palette.Caution.copy(alpha = 0.65f)).padding(12.dp),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (art) Image(painterResource(drawableId(HINT_ART)), null, Modifier.size(if (big) 44.dp else 60.dp), contentScale = ContentScale.Fit)
+        else SolarIcon(IconKind.Help, Palette.Caution, 20.dp, Modifier.padding(top = 2.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("FIELD NOTES", color = Palette.Caution, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Hint ${state.hintLevel} of 3", color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text(state.hintText, color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+            if (state.hintLevel < 3) GhostButton("More help · 1 point", Modifier.padding(top = 4.dp), minHeight = MissionCtaHeight, onClick = onHint)
+        }
+    }
 }
+
+/** Hint ladder artwork (a field notebook with a lit bulb); the panel and the top-bar entry fall back to the native Help icon. */
+internal const val HINT_ART = "hint_field_assistant"
 
 @Composable
 private fun MetricDivider() {

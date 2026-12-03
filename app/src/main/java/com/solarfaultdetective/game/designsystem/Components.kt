@@ -161,7 +161,13 @@ fun ActionRow(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IconAction(kind: IconKind, description: String, modifier: Modifier = Modifier, badge: String? = null, tint: Color = Palette.Steel, onClick: () -> Unit) {
+fun IconAction(
+    kind: IconKind, description: String, modifier: Modifier = Modifier, badge: String? = null, tint: Color = Palette.Steel,
+    /** Optional raster art drawn instead of [kind] when bundled; [kind] stays the fallback. */
+    art: String? = null,
+    onClick: () -> Unit,
+) {
+    val artId = if (art != null) drawableId(art) else 0
     Box(
         modifier.size(48.dp).semantics(mergeDescendants = true) { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -171,7 +177,10 @@ fun IconAction(kind: IconKind, description: String, modifier: Modifier = Modifie
                 .background(Palette.Card, CircleShape).border(1.dp, Palette.Line, CircleShape)
                 .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { SolarIcon(kind, tint, 22.dp) }
+        ) {
+            if (artId != 0) Image(painterResource(artId), null, Modifier.size(28.dp), contentScale = ContentScale.Fit)
+            else SolarIcon(kind, tint, 22.dp)
+        }
         if (badge != null) {
             Box(
                 Modifier.align(Alignment.TopEnd).heightIn(min = 18.dp).widthIn(min = 18.dp)

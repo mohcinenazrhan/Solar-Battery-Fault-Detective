@@ -4,13 +4,16 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +39,7 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
     val k = career(cases, states, drill)
 
     SolarScreen("Profile", onBack, scroll = scroll) {
+        ProfileIdentity(k)
         FieldRecordCard(cases, states, drill)
         ProfileHeading("Career")
         Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -63,7 +67,7 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
                 val playable = chapter.cases.filter { it.playable }
                 val completed = playable.count { entry -> entry.variants.any { it in solved } }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ArtImage(chapter.art, Modifier.size(36.dp))
+                    ArtImage(chapter.art, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)), ContentScale.Crop)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(chapter.title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text("$completed of ${playable.size} cases solved", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
@@ -71,6 +75,34 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
                     }
                 }
             }
+        }
+    }
+}
+
+/** Portrait beside the player's identity and current rank. The portrait is decorative; the text carries the meaning. */
+@Composable
+private fun ProfileIdentity(k: Career) {
+    val shape = RoundedCornerShape(Radius.Large)
+    val big = LocalDensity.current.fontScale >= 1.5f
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.verticalGradient(listOf(HomePalette.EnamelHigh, HomePalette.PanelBlue, HomePalette.EnamelDeep)), shape)
+            .border(1.dp, HomePalette.BrassMid, shape)
+            .semantics(mergeDescendants = true) { contentDescription = "Field detective. Level ${k.level}, ${k.rank}. ${k.solved} of ${k.total} callouts solved." },
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        if (drawableId("profile_field_detective") != 0) ArtImage(
+            "profile_field_detective",
+            Modifier.padding(start = 4.dp, top = 8.dp).size(if (big) 88.dp else 112.dp).clearAndSetSemantics { },
+            ContentScale.Crop, Alignment.TopCenter,
+        )
+        Column(
+            Modifier.weight(1f).padding(start = 10.dp, end = 14.dp, top = 14.dp, bottom = 14.dp).align(Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("FIELD DETECTIVE", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            Text(k.rank, color = Color.White, fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Level ${k.level} · ${k.solved} of ${k.total} callouts solved", color = HomePalette.Highlight, fontSize = 12.5.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -97,16 +129,11 @@ private fun BadgeGrid(counts: Map<RunBadge, Int>) {
                     .padding(10.dp).clearAndSetSemantics { contentDescription = "${b.title}. ${b.detail}. " + if (n > 0) "Earned on $n callouts" else "Not earned yet" },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val art = "badge_${b.name.lowercase()}"
-                if (drawableId(art) != 0) ArtImage(art, Modifier.size(56.dp).alpha(if (n > 0) 1f else 0.35f))
-                else Box(
-                    Modifier.size(48.dp).alpha(if (n > 0) 1f else 0.35f).background(if (n > 0) Palette.Gold else Palette.Line, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Text(badgeGlyph(b), color = Palette.NavyDeep, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
-                Text(b.title, color = Palette.Text, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                BadgeArt(b, earned = n > 0, size = 64.dp)
+                Text(b.title, color = if (n > 0) Palette.Text else Palette.Muted, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Text(b.detail, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.weight(1f))
-                Text(if (n > 0) "×$n" else "Not yet", color = if (n > 0) HomePalette.BrassLight else Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (n > 0) "Earned ×$n" else "Locked", color = if (n > 0) HomePalette.BrassLight else Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }) { measurables, constraints ->
@@ -120,7 +147,7 @@ private fun BadgeGrid(counts: Map<RunBadge, Int>) {
         }
     }
 }
-/** Native monogram until dedicated badge art arrives (resource names badge_<name>). */
+/** Native monogram fallback if a badge's art (resource badge_<name>) is ever missing. */
 internal fun badgeGlyph(b: RunBadge): String = when (b) {
     RunBadge.SHARP_EYE -> "E"
     RunBadge.DETECTIVE -> "D"

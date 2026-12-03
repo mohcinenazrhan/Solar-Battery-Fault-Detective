@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -80,10 +82,36 @@ private val SelectedBody = Color(0xFFC9D6E4)
 
 /** Bundled artwork by resource name. Reserves its space and draws nothing if the file is absent. */
 @Composable
-internal fun ArtImage(name: String, modifier: Modifier, scale: ContentScale = ContentScale.Fit, alignment: Alignment = Alignment.Center) {
+internal fun ArtImage(
+    name: String, modifier: Modifier, scale: ContentScale = ContentScale.Fit, alignment: Alignment = Alignment.Center,
+    colorFilter: ColorFilter? = null,
+) {
     val id = drawableId(name)
-    if (id != 0) Image(painterResource(id), null, modifier, contentScale = scale, alignment = alignment)
+    if (id != 0) Image(painterResource(id), null, modifier, contentScale = scale, alignment = alignment, colorFilter = colorFilter)
     else Spacer(modifier)
+}
+
+/** Desaturates locked badge art so "not yet earned" reads by more than opacity alone. */
+internal val LockedArtFilter: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
+/**
+ * One run badge medallion: the badge art in colour when earned, grey and dimmed with a lock when not. Falls back to a native
+ * monogram if the art is absent. Decorative; callers carry the label in text and semantics.
+ */
+@Composable
+internal fun BadgeArt(badge: com.solarfaultdetective.game.core.engine.RunBadge, earned: Boolean, size: Dp) {
+    val art = "badge_${badge.name.lowercase(Locale.US)}"
+    Box(Modifier.size(size).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        if (drawableId(art) != 0) ArtImage(art, Modifier.fillMaxSize().alpha(if (earned) 1f else 0.45f), colorFilter = if (earned) null else LockedArtFilter)
+        else Box(
+            Modifier.size(size * 0.86f).alpha(if (earned) 1f else 0.35f).background(if (earned) Palette.Gold else Palette.Line, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Text(badgeGlyph(badge), color = Palette.NavyDeep, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight.Bold) }
+        if (!earned) Box(
+            Modifier.align(Alignment.BottomEnd).size(size * 0.36f).background(Palette.NavyDeep, CircleShape).border(1.dp, Palette.Line, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { SolarIcon(IconKind.Lock, Palette.Muted, size * 0.2f) }
+    }
 }
 
 /** Brand plus two always-visible 48dp actions: How to play and Settings. */
@@ -338,10 +366,17 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
     }
 }
 
+/** Neutral, spoiler-free note shown wherever a case offers more than one callout (only C03 today). */
+internal const val CALLOUT_NOTE = "Two separate investigations that start with the same symptom. Each callout keeps its own save."
+
 /** Callout A / B as two equal cards (stacked on narrow screens or large text). Each keeps its own saved progress. */
 @Composable
 internal fun CalloutPicker(cases: List<CaseDef>, states: Map<String, MissionState>, activeId: String, onSelect: (String) -> Unit) {
     val fontScale = LocalDensity.current.fontScale
+    Text(
+        CALLOUT_NOTE, color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+    )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stack = maxWidth < 330.dp || fontScale >= 1.3f
         val group = Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = "Choose callout" }
