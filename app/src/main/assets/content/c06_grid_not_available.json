@@ -18,6 +18,33 @@
     "condition": "DAY", "irradianceWm2": 780, "afterPvPowerW": 2900, "afterPvVoltageV": 366,
     "timeLabel": "15:40", "afterTimeLabel": "15:52"
   },
+  "field": {
+    "kind": "GRID_PROBE",
+    "clue": "GRID_UNAVAILABLE",
+    "title": "Grid response station",
+    "intro": "Probe both ports as found and in a stored reference.",
+    "cta": "Open grid station",
+    "instruction": "Open the grid station. Put the probe on the utility feed and on the inverter response as found, and log each. Switch to the utility-present reference and log both again. Then record the comparison and say what it shows.",
+    "question": "In the same {irr} W/m² of light and with the same {loadW} W house, the inverter delivered nothing in one condition and exported in the other. What does the comparison show?",
+    "conditions": [
+      {"id": "found", "label": "As found", "note": "Utility interrupted"},
+      {"id": "reference", "label": "Reference", "note": "Utility present · stored run"}
+    ],
+    "links": [
+      {"id": "feed", "label": "Utility feed"},
+      {"id": "inverter", "label": "Inverter response"}
+    ],
+    "interpretations": [
+      {"id": "ARRAY_FAILED", "label": "The solar array stopped working", "correct": false,
+       "feedback": "Not the array. The light is {irr} W/m² in both conditions and the array holds {pvV} V as found. It has what it needs; the inverter is the one not delivering."},
+      {"id": "INVERTER_FAULT", "label": "The inverter has a fault", "correct": false,
+       "feedback": "Not a fault. As found the inverter reads {inverter} with no warning ({event}), and in the reference the same inverter delivers {afterPvW} W and exports {afterExportW} W. Waiting is what it does with no utility present."},
+      {"id": "SITE_RESTORED", "label": "The reference shows the site is back to normal now", "correct": false,
+       "feedback": "The reference is a stored comparison run. It doesn't change the house: as found, the grid supply still reads {grid} and delivery is {pvW} W."},
+      {"id": "UTILITY_MISSING", "label": "The utility supply was missing, so the inverter waited", "correct": true,
+       "feedback": "Right."}
+    ]
+  },
   "proofClue": "GRID_UNAVAILABLE",
   "requiredClues": ["PV_AVAILABLE", "GRID_UNAVAILABLE", "INVERTER_GRID_WAIT"],
   "clues": [

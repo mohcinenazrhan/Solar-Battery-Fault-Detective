@@ -36,7 +36,20 @@ enum class FieldKind {
     TEMP_LOG,
     /** Move a cursor along a charge-vs-level recorder trace and capture two levels into slots A and B at the same spare solar (C08). */
     CHARGE_TRACE,
+    /** Place a virtual probe on the utility feed and the inverter response in two stored conditions (interrupted as found, utility-present reference) at the same light and load (C06). */
+    GRID_PROBE,
+    /** Set both ends of a range over a step-load chart and read the energy used in it against the battery's fall (C13). */
+    ENERGY_LEDGER,
 }
+
+/**
+ * One stored simulator condition of a grid station (C06). [id] is [Field.COND_FOUND] (the house as inspected, from the
+ * model's inspected state) or [Field.COND_REFERENCE] (a stored utility-present comparison run, from its comparison state).
+ */
+@Serializable data class FieldCondition(val id: String, val label: String, val note: String)
+
+/** One step of the evening ledger (C13): the house drew [watts] from [start] to [end] (clock text). */
+@Serializable data class FieldInterval(val start: String, val end: String, val watts: Int)
 
 /**
  * One moment of a recovery timeline (C17): the house's local state then, and the newest dashboard sample at that moment
@@ -138,6 +151,12 @@ data class FieldDef(
     val cards: List<FieldCard> = emptyList(),
     val temps: List<FieldTemp> = emptyList(),
     val points: List<FieldPoint> = emptyList(),
+    /** C06: the two stored conditions compared. The ports probed are [links] (ids [Field.PORT_FEED] and [Field.PORT_INVERTER]). */
+    val conditions: List<FieldCondition> = emptyList(),
+    /** C13: the evening's load steps, in order and contiguous. The model's inspected state ends the last one. */
+    val intervals: List<FieldInterval> = emptyList(),
+    /** C13: minutes between the places a range end can sit. */
+    val stepMin: Int = 30,
     /** When non-empty, a valid comparison must also be interpreted: the player picks one reading before the clue is recorded. */
     val interpretations: List<FieldChoice> = emptyList(),
     /** The neutral question asked with [interpretations]. */
@@ -168,6 +187,15 @@ object Field {
     /** C08 recorder: the two capture slots (slots reuse [TRAY] to be emptied). */
     const val SLOT_A = "slotA"
     const val SLOT_B = "slotB"
+    /** C06 grid station: the two stored conditions and the two ports the probe sits on. */
+    const val COND_FOUND = "found"
+    const val COND_REFERENCE = "reference"
+    const val PORT_FEED = "feed"
+    const val PORT_INVERTER = "inverter"
+    /** C13 ledger: range-end intent prefixes ("s:t1845" sets the start, "e:t2215" the end), and how close the ledger must be to the battery's fall. */
+    const val START = "s:"
+    const val END = "e:"
+    private const val RECONCILE_WH = 50
 
     /** One reading as the bench shows it. Unused values are -1 / blank for the bench kind. */
     data class Sample(
@@ -243,6 +271,21 @@ object Field {
         val bSoc: Double = -1.0,
         val aW: Int = -1,
         val bW: Int = -1,
+        /** C06: the stored condition and port read, and the array voltage (light available is [lightWm2]; solar delivered is [pvW]). The utility is [localGrid]; the inverter's state is [inverter]. */
+        val cond: String = "",
+        val port: String = "",
+        val arrayV: Int = -1,
+        /** C13: the window's ends, its energy (Wh), the whole ledger's energy and the battery's fall (Wh), the level at each end, and how the window splits over the load steps. */
+        val fromTime: String = "",
+        val toTime: String = "",
+        val energyWh: Int = -1,
+        val ledgerWh: Int = -1,
+        val fallWh: Int = -1,
+        val startPct: Double = -1.0,
+        val endPct: Double = -1.0,
+        val fullWindow: Boolean = false,
+        val reconciled: Boolean = false,
+        val parts: List<Part> = emptyList(),
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -250,6 +293,40 @@ object Field {
     }
 
     data class Verdict(val ok: Boolean, val text: String)
+
+    /** One load step's share of a ledger window: [watts] for [minutes] between [from] and [to] is [wh] watt-hours. */
+    data class Part(val from: String, val to: String, val minutes: Int, val watts: Int, val wh: Int)
+
+    /** A place a ledger range end can sit: [id] "t1845", its minute count and clock text. */
+    data class Tick(val id: String, val min: Int, val time: String)
+
+    /** The places a range end can sit, from the first step's start to the last step's end, [FieldDef.stepMin] apart. */
+    fun ticks(f: FieldDef): List<Tick> {
+        if (f.intervals.isEmpty() || f.stepMin <= 0) return emptyList()
+        val a = minutes(f.intervals.first().start); val b = minutes(f.intervals.last().end)
+        return (a..b step f.stepMin).map { m -> clock(m).let { Tick("t" + it.replace(":", ""), m, it) } }
+    }
+
+    /** Watt-hours for [watts] over [min] minutes. */
+    private fun wh(watts: Int, min: Int) = Math.round(watts * min / 60.0).toInt()
+
+    /** How the window [fromMin]..[toMin] splits over the ledger's load steps; steps the window does not touch are left out. */
+    fun ledgerParts(f: FieldDef, fromMin: Int, toMin: Int): List<Part> = f.intervals.mapNotNull { i ->
+        val a = maxOf(minutes(i.start), fromMin); val b = minOf(minutes(i.end), toMin)
+        if (b > a) Part(clock(a), clock(b), b - a, i.watts, wh(i.watts, b - a)) else null
+    }
+
+    /** Energy of the whole ledger in Wh. */
+    fun ledgerWh(f: FieldDef): Int = f.intervals.sumOf { wh(it.watts, minutes(it.end) - minutes(it.start)) }
+
+    /** How far the battery fell over the ledger, in Wh, from the model's inspected level to full. */
+    fun fallWh(case: CaseDef): Int = Math.round((100.0 - case.sim.socPercent) / 100.0 * case.sim.batteryCapacityWh).toInt()
+
+    /** Text helpers for the ledger: "1.65 kWh", "1.1 kW" (trailing zeros trimmed) and "1.5 h". */
+    fun kwhText(wh: Int) = "%.2f kWh".format(java.util.Locale.US, wh / 1000.0)
+    fun kwText(w: Int) = trimmed("%.2f".format(java.util.Locale.US, w / 1000.0)) + " kW"
+    fun hoursText(min: Int) = trimmed("%.2f".format(java.util.Locale.US, min / 60.0)) + " h"
+    private fun trimmed(s: String) = if ('.' in s) s.trimEnd('0').trimEnd('.') else s
 
     /** True when the case has a bench and this run must earn the bench clue on the bench. */
     fun gated(case: CaseDef, s: MissionState): Boolean = case.field != null && s.fieldGated
@@ -273,6 +350,17 @@ object Field {
                 s.fieldSetting.getOrNull(1).orEmpty().takeIf { id -> f.points.any { it.id == id } }.orEmpty(),
                 s.fieldSetting.getOrNull(2).orEmpty().takeIf { id -> f.points.any { it.id == id } }.orEmpty(),
             )
+            FieldKind.GRID_PROBE -> listOf(
+                s.fieldSetting.getOrNull(0).orEmpty().takeIf { id -> f.conditions.any { it.id == id } } ?: f.conditions.first().id,
+                s.fieldSetting.getOrNull(1).orEmpty().takeIf { id -> f.links.any { it.id == id } } ?: f.links.first().id,
+            )
+            FieldKind.ENERGY_LEDGER -> {
+                val ticks = ticks(f)
+                val a = ticks.indexOfFirst { it.id == s.fieldSetting.getOrNull(0) }
+                val b = ticks.indexOfFirst { it.id == s.fieldSetting.getOrNull(1) }
+                // A saved window that no longer makes sense (unknown or reversed ends) falls back to the opening window.
+                if (a >= 0 && b > a) listOf(ticks[a].id, ticks[b].id) else listOf(ticks.first().id, ticks[minOf(3, ticks.lastIndex)].id)
+            }
             FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
             FieldKind.SHADE_FRAME -> listOf(s.fieldSetting.firstOrNull { id -> f.zones.any { it.id == id } } ?: f.zones.first().id)
             FieldKind.TRIAL_BENCH -> s.fieldSetting.filter { id -> f.factors.any { it.id == id } }.distinct().sorted()
@@ -300,6 +388,8 @@ object Field {
         FieldKind.REQUEST_STEPS -> "pair:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
         FieldKind.PROFILE_MAT -> "mat:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}:${if (setting.getOrNull(2) == EXPORT) 1 else 0}"
         FieldKind.CHARGE_TRACE -> "cmp:${setting.getOrNull(1).orEmpty()}:${setting.getOrNull(2).orEmpty()}"
+        FieldKind.GRID_PROBE -> "gp:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
+        FieldKind.ENERGY_LEDGER -> "win:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
         else -> setting.firstOrNull().orEmpty()
     }
 
@@ -447,6 +537,42 @@ object Field {
                     else -> null
                 }
             }
+            FieldKind.GRID_PROBE -> {
+                if (!key.startsWith("gp:")) return null
+                val (cid, pid) = key.removePrefix("gp:").split(':').let { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } }
+                val c = f.conditions.firstOrNull { it.id == cid } ?: return null
+                val p = f.links.firstOrNull { it.id == pid } ?: return null
+                // As found is the inspected state. The reference is the stored comparison state of the same model: same light and house, utility present.
+                val v = if (c.id == COND_REFERENCE) SimView(sim, faultActive = false, lockout = false, minutes = 0, after = true) else Sim.faulted(case)
+                Sample(
+                    key, "${c.label} · ${p.label}", cond = c.id, port = p.id, localGrid = v.gridConnected, inverter = v.inverterStatus,
+                    pvW = v.pvPowerW, arrayV = v.pvVoltageV, lightWm2 = v.lightWm2, houseW = v.loadW, exportW = v.exportW, event = v.eventCode,
+                )
+            }
+            FieldKind.ENERGY_LEDGER -> {
+                if (!key.startsWith("win:")) return null
+                val ids = key.removePrefix("win:").split(':')
+                if (ids.size != 2) return null
+                val ticks = ticks(f)
+                val a = ticks.firstOrNull { it.id == ids[0] } ?: return null
+                val b = ticks.firstOrNull { it.id == ids[1] } ?: return null
+                if (b.min <= a.min) return null
+                val v = Sim.faulted(case)
+                val cap = sim.batteryCapacityWh.coerceAtLeast(1)
+                val total = ledgerWh(f); val fall = fallWh(case)
+                // The level at the start of the ledger is what the inspected level plus everything used since gives; a window's ends follow from the steps before it.
+                val ledgerStart = sim.socPercent + total * 100.0 / cap
+                val before = ledgerParts(f, minutes(f.intervals.first().start), a.min).sumOf { it.wh }
+                val parts = ledgerParts(f, a.min, b.min)
+                val energy = parts.sumOf { it.wh }
+                val startPct = ledgerStart - before * 100.0 / cap
+                Sample(
+                    key, "${a.time}–${b.time}", time = v.timeLabel, houseW = v.loadW, pvW = v.pvPowerW, lightWm2 = v.lightWm2, batteryW = -v.dischargeW,
+                    fromTime = a.time, toTime = b.time, energyWh = energy, ledgerWh = total, fallWh = fall,
+                    startPct = startPct, endPct = startPct - energy * 100.0 / cap, parts = parts,
+                    fullWindow = a.id == ticks.first().id && b.id == ticks.last().id, reconciled = abs(total - fall) <= RECONCILE_WH,
+                )
+            }
             FieldKind.PATH_TRACE -> {
                 val l = f.links.firstOrNull { it.id == key } ?: return null
                 val v = Sim.faulted(case)
@@ -522,10 +648,74 @@ object Field {
             FieldKind.PROFILE_MAT -> matVerdict(xs)
             FieldKind.TEMP_LOG -> coldVerdict(xs)
             FieldKind.CHARGE_TRACE -> recorderVerdict(xs)
+            FieldKind.GRID_PROBE -> gridVerdict(f, xs)
+            FieldKind.ENERGY_LEDGER -> ledgerVerdict(f, xs)
         }
     }
 
     private fun degrees(c: Int) = "$c °C"
+
+    /**
+     * C06: both ports read in both stored conditions, at the same light and house load, where the utility differs between the
+     * conditions and the array has light and voltage as found. Without that, light, load or the array itself could explain the idle inverter.
+     */
+    private fun gridVerdict(f: FieldDef, xs: List<Sample>): Verdict {
+        if (xs.isEmpty()) return no("Put the probe on a port, log the reading, then switch condition and read again.")
+        val found = xs.filter { it.cond == COND_FOUND }
+        val ref = xs.filter { it.cond == COND_REFERENCE }
+        if (ref.isEmpty()) return no("Everything you logged is from the interrupted condition as found. Switch to the utility-present reference and read the same ports there.")
+        if (found.isEmpty()) return no("Everything you logged is from the reference. Read the same ports in the interrupted condition as found too.")
+        for (l in f.links) {
+            val inFound = found.any { it.port == l.id }; val inRef = ref.any { it.port == l.id }
+            if (!inFound || !inRef) return no(
+                "You haven't read the ${l.label.lowercase()} " +
+                    (if (!inFound && !inRef) "in either condition" else if (!inFound) "as found" else "in the reference") + ". Read it in both conditions to compare.",
+            )
+        }
+        if (xs.map { it.lightWm2 }.distinct().size > 1 || xs.map { it.houseW }.distinct().size > 1)
+            return no("The light or the house load differs between your readings, so the sun or the load could explain the change. Compare readings in the same light and load.")
+        val feedFound = found.firstOrNull { it.port == PORT_FEED }; val feedRef = ref.firstOrNull { it.port == PORT_FEED }
+        val invFound = found.firstOrNull { it.port == PORT_INVERTER }; val invRef = ref.firstOrNull { it.port == PORT_INVERTER }
+        if (feedFound == null || feedRef == null || invFound == null || invRef == null) return no("Read the utility feed and the inverter response in both conditions.")
+        if (feedFound.localGrid || !feedRef.localGrid) return no("The utility reads the same in both conditions, so there is nothing to compare. The interrupted one needs no supply and the reference needs one present.")
+        if (invFound.lightWm2 < DAY_WM2 || invFound.arrayV <= 0)
+            return no("There isn't strong light and array voltage as found, so a quiet inverter could just mean no sun. Compare in real daylight.")
+        if (invRef.pvW <= invFound.pvW) return no("The inverter delivers no more in the reference than as found, so the utility doesn't change what it does here.")
+        return Verdict(
+            true,
+            "Recorded: in the same ${invFound.lightWm2} W/m² of light and with the same ${invFound.houseW} W house, the utility feed read not available as found and present in the reference. " +
+                "As found the inverter read ${invFound.inverter} and delivered ${invFound.pvW} W, exporting ${invFound.exportW} W, while the array held ${invFound.arrayV} V. " +
+                "In the reference it read ${invRef.inverter}, delivered ${invRef.pvW} W and exported ${invRef.exportW} W. Only the utility supply changed.",
+        )
+    }
+
+    /**
+     * C13: the whole ledger logged as one window, and it must add up to the battery's fall from the model. A part of the night
+     * proves only the energy it covers; the other part could hold the rest of the fall.
+     */
+    private fun ledgerVerdict(f: FieldDef, xs: List<Sample>): Verdict {
+        if (xs.isEmpty()) return no("Set both ends of the range over the load steps, then log it. A window shows the energy used inside it.")
+        val full = xs.firstOrNull { it.fullWindow } ?: run {
+            val w = xs.maxBy { it.energyWh }
+            val first = f.intervals.first().start; val last = f.intervals.last().end
+            val share = Math.round(w.energyWh * 100.0 / w.fallWh.coerceAtLeast(1)).toInt()
+            return no(
+                "Your widest window, ${w.fromTime}–${w.toTime}, accounts for ${kwhText(w.energyWh)}: $share% of the ${kwhText(w.fallWh)} the battery fell. " +
+                    "The rest of the fall could be outside it. Log the whole evening, $first–$last, to compare.",
+            )
+        }
+        if (!full.reconciled) return no(
+            "The whole ledger adds up to ${kwhText(full.ledgerWh)}, but the battery fell ${kwhText(full.fallWh)}. They don't match, so this ledger can't explain the fall.",
+        )
+        if (full.pvW > 0 || full.lightWm2 > DARK_WM2) return no("Solar still reads power at the inspected time, so some of the fall could be covered by it. A night ledger needs no solar.")
+        val steps = full.parts.joinToString(", ", limit = 4, truncated = "…") { "${kwhText(it.wh)} (${kwText(it.watts)} for ${hoursText(it.minutes)})" }
+        val sum = full.parts.joinToString(" + ") { "%.2f".format(java.util.Locale.US, it.wh / 1000.0) }
+        return Verdict(
+            true,
+            "Recorded: from ${full.fromTime} to ${full.toTime} the house used $steps. $sum = ${kwhText(full.energyWh)}. " +
+                "The battery went from ${SimView.pct(full.startPct)} to ${SimView.pct(full.endPct)}, a fall of ${kwhText(full.fallWh)}. The energy the house used matches the battery's fall.",
+        )
+    }
 
     /**
      * C07: a blocked sample and a charging sample under the same spare solar, where the charging one was taken while the outdoor
@@ -919,6 +1109,25 @@ object Field {
                     val now = setting(case, s)
                     ok(s.copy(fieldSetting = listOf(p.id, now[1], now[2]), feedback = ""))
                 }
+                FieldKind.GRID_PROBE -> {
+                    val cond = f.conditions.firstOrNull { it.id == intent.id }
+                    val port = f.links.firstOrNull { it.id == intent.id }
+                    if (cond == null && port == null) return reject(Reject.UNKNOWN_ID, "Unknown condition or port.")
+                    val now = setting(case, s)
+                    ok(s.copy(fieldSetting = if (cond != null) listOf(cond.id, now[1]) else listOf(now[0], port!!.id), feedback = ""))
+                }
+                FieldKind.ENERGY_LEDGER -> {
+                    val isStart = intent.id.startsWith(START)
+                    if (!isStart && !intent.id.startsWith(END)) return reject(Reject.UNKNOWN_ID, "Unknown range control.")
+                    val ticks = ticks(f)
+                    val t = ticks.firstOrNull { it.id == intent.id.drop(2) } ?: return reject(Reject.UNKNOWN_ID, "Unknown time.")
+                    val now = setting(case, s)
+                    val start = ticks.first { it.id == now[0] }; val end = ticks.first { it.id == now[1] }
+                    // The ends never cross: a window runs forward in time.
+                    if (isStart && t.min >= end.min) return reject(Reject.INCONCLUSIVE, "The start must be earlier than the end, ${end.time}. Move the end later first.")
+                    if (!isStart && t.min <= start.min) return reject(Reject.INCONCLUSIVE, "The end must be later than the start, ${start.time}. Move the start earlier first.")
+                    ok(s.copy(fieldSetting = if (isStart) listOf(t.id, end.id) else listOf(start.id, t.id), feedback = ""))
+                }
                 FieldKind.PROFILE_MAT -> {
                     if (intent.id != EXPORT) return reject(Reject.UNKNOWN_ID, "Unknown mat control.")
                     val now = setting(case, s)
@@ -1113,6 +1322,12 @@ object Field {
             FieldKind.SHADE_FRAME -> {
                 val all = f.zones.mapNotNull { sampleAt(case, it.id) }
                 listOf(all.maxBy { it.perPanelW }, all.minBy { it.perPanelW }).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.GRID_PROBE -> listOf(COND_FOUND to PORT_FEED, COND_FOUND to PORT_INVERTER, COND_REFERENCE to PORT_INVERTER, COND_REFERENCE to PORT_FEED)
+                .flatMap { (c, p) -> listOf(Intent.FieldAdjust(c), Intent.FieldAdjust(p), Intent.FieldLog) } + Intent.FieldRecord
+            FieldKind.ENERGY_LEDGER -> {
+                val ticks = ticks(f)
+                listOf(Intent.FieldAdjust(START + ticks.first().id), Intent.FieldAdjust(END + ticks.last().id), Intent.FieldLog, Intent.FieldRecord)
             }
             FieldKind.TEMP_LOG -> {
                 val all = f.temps.mapNotNull { sampleAt(case, it.id) }

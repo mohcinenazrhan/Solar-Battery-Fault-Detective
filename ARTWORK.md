@@ -92,3 +92,7 @@ Home reuses the solar emblem, house cutaway, and five mission tools. The caseboo
 ## Bench equipment photographs (C07, C08)
 
 `bench_cold_battery.webp` and `bench_charge_recorder.webp` (both 1536 × 1024, 3:2) are original photoreal images used as the equipment picture in the C07 morning log and C08 charge recorder benches. On narrow widths the app shows a landscape banner crop (C07 1.75:1 starting 1% down, which keeps the upper cabinet, cold daylight and handheld monitor; C08 2.4:1 starting 22% down, which keeps the whole recorder). From 560 dp wide, and at normal text size, the whole picture sits beside the readings. Nothing is drawn over either photo: the screens in them are not used for data, and every reading is native text next to or below the picture.
+
+## Grid and evening benches (C06, C13)
+
+C06 uses original ChatGPT Images artwork in `bench_grid_meter.webp` (1536 × 1024). The sealed meter is shown in a wide crop on phones and in full beside the controls on wider layouts. Its data comes from native readouts. C13 reuses `scene_house_blue_hour.webp` above the evening load chart.

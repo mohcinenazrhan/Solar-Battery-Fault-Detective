@@ -157,7 +157,7 @@ object Drill {
      * Callouts that gained a field bench after the Daily rotation was fixed. The Daily tool round keeps their original
      * one-tap evidence targets (the observations still exist), so the catalog, rotation and every saved pick stay identical.
      */
-    val BENCH_AFTER_DAILY = setOf("C01", "C02", "C03", "C03B", "C04", "C05", "C07", "C08", "C12")
+    val BENCH_AFTER_DAILY = setOf("C01", "C02", "C03", "C03B", "C04", "C05", "C06", "C07", "C08", "C12", "C13")
 
     /** The callouts the Daily job draws on (jobs and decoys alike). */
     fun pool(cases: List<CaseDef>): List<CaseDef> = cases.filterNot { it.id in NOT_IN_DAILY }

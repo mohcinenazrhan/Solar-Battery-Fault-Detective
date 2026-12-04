@@ -104,8 +104,11 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     var last by remember { mutableStateOf<Intent?>(null) }
     // The mat setting just before a card or export action: unchanged afterwards means the engine refused it.
     var before by remember { mutableStateOf<List<String>>(emptyList()) }
-    // One reading is enough on the profile mat and the charge recorder (a reading there is a captured pair); every other bench compares at least two.
-    val needed = if (f.kind == FieldKind.PROFILE_MAT || f.kind == FieldKind.CHARGE_TRACE) 1 else 2
+    val needed = when (f.kind) {
+        FieldKind.PROFILE_MAT, FieldKind.CHARGE_TRACE, FieldKind.ENERGY_LEDGER -> 1
+        FieldKind.GRID_PROBE -> f.conditions.size * f.links.size
+        else -> 2
+    }
     val captureAction = f.kind == FieldKind.CHARGE_TRACE && acted && last is Intent.FieldPlace
     val captureRefused = captureAction && state.feedback.isNotBlank() && state.fieldSetting == before
     fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; dispatch(i) }
@@ -128,6 +131,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.REFERENCE_LOAD -> ReferenceLoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.GRID_PROBE -> GridStationBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.ENERGY_LEDGER -> EnergyLedgerBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.TEMP_LOG -> ColdLogBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.CHARGE_TRACE -> ChargeRecorderBench(
                 case, f, state,
@@ -1002,6 +1007,17 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                 )
                 FieldKind.CHARGE_TRACE -> Quad(
                     r.label, "A ${r.aW} W · B ${r.bW} W", "of ${r.surplusW} W spare", Palette.Gold,
+                )
+                FieldKind.GRID_PROBE -> if (r.port == Field.PORT_FEED) Quad(
+                    r.label, if (r.localGrid) "Supply present" else "Supply unavailable", "${r.lightWm2} W/m²",
+                    if (r.localGrid) Palette.Good else Palette.Caution,
+                ) else Quad(
+                    r.label, r.inverter, "${r.pvW} W delivered · ${r.exportW} W export",
+                    if (r.localGrid) Palette.Good else Palette.Caution,
+                )
+                FieldKind.ENERGY_LEDGER -> Quad(
+                    r.label, Field.kwhText(r.energyWh), if (r.fullWindow) "Whole evening" else "Partial range",
+                    if (r.fullWindow && r.reconciled) Palette.Good else Palette.Gold,
                 )
                 FieldKind.SHADE_FRAME -> Quad("${r.label} · ${r.panels} panels", "${r.lightWm2} W/m² · ${r.pvW} W", "${r.perPanelW} W/panel", Palette.Gold)
                 FieldKind.RECOVERY_TIMELINE -> Quad(

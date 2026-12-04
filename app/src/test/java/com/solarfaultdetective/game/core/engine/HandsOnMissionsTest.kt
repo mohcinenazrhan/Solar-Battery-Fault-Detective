@@ -383,7 +383,7 @@ class HandsOnMissionsTest {
     @Test fun dailyCatalogRotationAndOptionsAreUnchanged() {
         val before = cases.map { if (it.id in all.map { c -> c.id }) it.copy(field = null) else it }
         assertTrue(Drill.BENCH_AFTER_DAILY.containsAll(setOf("C04", "C05")))
-        assertEquals(setOf("C01", "C02", "C03", "C03B", "C04", "C05", "C07", "C08", "C12"), Drill.BENCH_AFTER_DAILY)
+        assertEquals(setOf("C01", "C02", "C03", "C03B", "C04", "C05", "C06", "C07", "C08", "C12", "C13"), Drill.BENCH_AFTER_DAILY)
         assertEquals(setOf("C16", "C17", "C18"), Drill.NOT_IN_DAILY)
         for (c in all) {
             val old = before.first { it.id == c.id }
@@ -407,8 +407,10 @@ class HandsOnMissionsTest {
             "C16" to FieldKind.CLIP_CURVE, "C17" to FieldKind.RECOVERY_TIMELINE, "C18" to FieldKind.FLOW_COMPARE,
             "C04" to FieldKind.REFERENCE_LOAD, "C05" to FieldKind.PROFILE_MAT,
             "C07" to FieldKind.TEMP_LOG, "C08" to FieldKind.CHARGE_TRACE,
+            "C06" to FieldKind.GRID_PROBE, "C13" to FieldKind.ENERGY_LEDGER,
         )
         assertEquals(expected, cases.filter { it.field != null }.associate { it.id to it.field!!.kind })
-        assertNull(cases.first { it.id == "C06" }.field)
+        // Only the C14/C15 callouts are still without a bench.
+        assertEquals(setOf("C14", "C15"), cases.filter { it.field == null }.map { it.id }.toSet())
     }
 }

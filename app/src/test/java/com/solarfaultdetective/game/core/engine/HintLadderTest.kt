@@ -57,7 +57,8 @@ class HintLadderTest {
 
     @Test fun hintsOnlyWhileInspectingAndCostEfficiency() {
         assertEquals(Outcome.Rejected(Reject.WRONG_PHASE), Engine.reduce(c06, MissionState(), Intent.RequestHint).outcome)
-        val facts = arrayOf(Intent.Inspect("pv", "multimeter"), Intent.Inspect("grid", "multimeter"), Intent.Inspect("inverter", "log"))
+        // C06's grid clue now comes from the field bench, so a fresh run does it between the PV and inverter observations.
+        val facts = arrayOf(Intent.Inspect("pv", "multimeter"), *Field.demo(c06).toTypedArray(), Intent.Inspect("inverter", "log"))
         val req = c06.checks.filter { it.role == CheckRole.REQUIRED }.map { Intent.ToggleCheck(it.id) }.toTypedArray()
         val correct = Intent.SubmitHypothesis(c06.hypotheses.first { it.correct }.id)
         val clean = run(c06, started(c06), *facts, correct, Intent.ConfirmResolution, *req, Intent.RunVerification)

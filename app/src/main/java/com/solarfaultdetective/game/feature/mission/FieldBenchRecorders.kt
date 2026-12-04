@@ -82,10 +82,10 @@ import kotlin.math.floor
 // ---- Equipment photo -------------------------------------------------------------------------------
 
 /** Both bench photographs are 3:2. */
-private const val PHOTO_ASPECT = 1.5f
+internal const val PHOTO_ASPECT = 1.5f
 
 /** Width at which the picture sits beside the instruments instead of above them (tablets, landscape phones). */
-private val SideBySide = 560.dp
+internal val SideBySide = 560.dp
 
 /**
  * An original equipment photograph. [aspect] 1.5 shows the whole picture; a wider aspect crops a landscape banner, keeping the
@@ -93,7 +93,7 @@ private val SideBySide = 560.dp
  * or below it, so no legible data ever lands on an angled part of a screen in the photo. Absent artwork shows nothing.
  */
 @Composable
-private fun BenchPhoto(res: String, aspect: Float, cropTop: Float, description: String, modifier: Modifier = Modifier) {
+internal fun BenchPhoto(res: String, aspect: Float, cropTop: Float, description: String, modifier: Modifier = Modifier) {
     val id = drawableId(res)
     if (id == 0) return
     val shape = RoundedCornerShape(Radius.Medium)
@@ -107,7 +107,7 @@ private fun BenchPhoto(res: String, aspect: Float, cropTop: Float, description: 
 
 /** A single panel of native readouts, in rows; stacked one per line at large text. */
 @Composable
-private fun MonitorPanel(desc: String, big: Boolean, vararg rows: List<Triple<String, String, Color>>) {
+internal fun MonitorPanel(desc: String, big: Boolean, vararg rows: List<Triple<String, String, Color>>) {
     Column(
         Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp).clearAndSetSemantics { contentDescription = desc },
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -117,16 +117,16 @@ private fun MonitorPanel(desc: String, big: Boolean, vararg rows: List<Triple<St
     }
 }
 
-private fun DrawScope.label(m: TextMeasurer, s: String, style: TextStyle, x: Float, y: Float, alignX: Float = 0f, alignY: Float = 0f) {
+internal fun DrawScope.label(m: TextMeasurer, s: String, style: TextStyle, x: Float, y: Float, alignX: Float = 0f, alignY: Float = 0f) {
     val r = m.measure(s, style)
     drawText(r, topLeft = Offset(x - r.size.width * alignX, y - r.size.height * alignY))
 }
 
-private fun dash(on: Float = 10f, off: Float = 8f) = PathEffect.dashPathEffect(floatArrayOf(on, off))
+internal fun dash(on: Float = 10f, off: Float = 8f) = PathEffect.dashPathEffect(floatArrayOf(on, off))
 
 /** Sizes the in-canvas axis text to stay legible at large system text without growing past its plot. */
 @Composable
-private fun CappedText(content: @Composable () -> Unit) {
+internal fun CappedText(content: @Composable () -> Unit) {
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f)), content = content)
 }
