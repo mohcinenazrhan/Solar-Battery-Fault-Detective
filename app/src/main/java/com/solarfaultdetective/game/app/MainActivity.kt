@@ -197,7 +197,9 @@ class MainActivity : ComponentActivity() {
                                     // Mission and debrief state is per callout.
                                     Route.Play -> key(case.id) {
                                         if (s.phase == Phase.DEBRIEF) DebriefScreen(case, s, { dispatch(Intent.Replay) }, { goHome() })
-                                        else MissionScreen(case, s, dispatch, onExitToHome = { goHome() })
+                                        else MissionHaptics(settings) {
+                                            MissionScreen(case, s, dispatch, onExitToHome = { goHome() })
+                                        }
                                     }
                                     Route.Profile -> ProfileScreen(host.cases, host.states, drill, today, rememberScrollState(), ::back)
                                     Route.Drill -> DrillScreen(

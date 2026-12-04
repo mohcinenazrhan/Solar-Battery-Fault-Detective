@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,6 +62,26 @@ internal data class CueOutputs(val tone: Boolean, val caption: Boolean, val hapt
  */
 internal fun cueOutputs(sound: Boolean, captions: Boolean, haptics: Boolean, systemHapticsOff: Boolean) =
     CueOutputs(tone = sound, caption = captions, haptic = haptics && !systemHapticsOff)
+
+/** Applies the same opt-in to Compose gestures as to the activity's feedback cues. */
+@Composable
+internal fun MissionHaptics(settings: AppSettings, content: @Composable () -> Unit) {
+    val platform = LocalHapticFeedback.current
+    val gated = remember(settings, platform) {
+        gatedGestureHaptics(platform, { settings.haptics }, settings::systemHapticsOff)
+    }
+    CompositionLocalProvider(LocalHapticFeedback provides gated, content = content)
+}
+
+internal fun gatedGestureHaptics(
+    platform: HapticFeedback,
+    enabled: () -> Boolean,
+    systemOff: () -> Boolean,
+): HapticFeedback = object : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+        if (enabled() && !systemOff()) platform.performHapticFeedback(hapticFeedbackType)
+    }
+}
 
 /** Drops cues closer together than [minGapMs] (rapid taps). Pure so it can be tested with a fake clock. */
 internal class CueDebounce(private val minGapMs: Long) {

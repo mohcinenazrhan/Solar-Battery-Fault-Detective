@@ -1,5 +1,7 @@
 package com.solarfaultdetective.game.app
 
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.core.engine.Phase
 import org.junit.Assert.assertEquals
@@ -24,6 +26,24 @@ class FeedbackCuesTest {
         assertTrue(cueOutputs(false, false, true, systemHapticsOff = false).haptic)
         assertFalse(cueOutputs(false, false, true, systemHapticsOff = true).haptic)
         assertFalse(cueOutputs(false, false, false, systemHapticsOff = false).haptic)
+    }
+
+    @Test fun gestureHapticsOnlyReachThePlatformWhileBothSettingsAllowIt() {
+        val delivered = mutableListOf<HapticFeedbackType>()
+        val platform = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                delivered += hapticFeedbackType
+            }
+        }
+        var enabled = false
+        var systemOff = false
+        val feedback = gatedGestureHaptics(platform, { enabled }, { systemOff })
+        feedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        enabled = true
+        feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        systemOff = true
+        feedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        assertEquals(listOf(HapticFeedbackType.TextHandleMove), delivered)
     }
 
     @Test fun debounceDropsRapidRepeatsOnly() {
