@@ -41,7 +41,7 @@ import com.solarfaultdetective.game.core.engine.Reading
 import com.solarfaultdetective.game.designsystem.*
 
 @Composable
-fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHome: () -> Unit) {
+fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onReturn: () -> Unit, returnLabel: String) {
     val sc = Engine.scoreBreakdown(case, state)
     Column(Modifier.fillMaxSize()) {
         Column(
@@ -69,7 +69,7 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onHo
         }
         ActionRow(
             Modifier.background(Palette.Navy).padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 8.dp),
-            secondary = { m -> GhostButton("Return home", m, onClick = onHome) },
+            secondary = { m -> GhostButton(returnLabel, m, onClick = onReturn) },
             primary = { m -> CtaButton("Replay case", m, onClick = onReplay) },
         )
     }

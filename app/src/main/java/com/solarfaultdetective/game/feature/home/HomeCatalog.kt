@@ -82,6 +82,14 @@ internal fun toolPurpose(toolId: String): String = when (toolId) {
 /** Solved means the callout has a best score or sits at its debrief. */
 internal fun isSolved(s: MissionState) = s.bestScore > 0 || s.phase == Phase.DEBRIEF
 
+/** The one-word action a callout's own save offers: Start, Resume, Results, or Replay once solved and reset to briefing. */
+internal fun calloutAction(s: MissionState): String = when {
+    s.phase == Phase.DEBRIEF -> "Results"
+    s.phase != Phase.BRIEFING -> "Resume"
+    isSolved(s) -> "Replay"
+    else -> "Start"
+}
+
 /** Neutral state text: observation cases never say "repaired". */
 internal fun statusLabel(case: CaseDef, s: MissionState): String = when (s.phase) {
     Phase.BRIEFING -> if (s.bestScore > 0) "Solved · best ${s.bestScore}" else "Not started"

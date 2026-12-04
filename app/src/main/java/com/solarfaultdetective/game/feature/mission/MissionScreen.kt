@@ -36,7 +36,7 @@ private sealed interface Overlay {
  * The middle region scrolls only as a fallback on small screens / large fonts.
  */
 @Composable
-fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit, onExitToHome: () -> Unit) {
+fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit, onExit: () -> Unit, exitLabel: String) {
     var hotspot by rememberSaveable { mutableStateOf<String?>(null) }
     var tool by rememberSaveable { mutableStateOf(case.tools.first().id) }
     var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
@@ -193,6 +193,6 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
             GhostButton("Back to inspecting", Modifier.fillMaxWidth().padding(top = 8.dp), minHeight = MissionCtaHeight) { overlay = Overlay.None }
         }
         Overlay.Field -> FieldBenchSheet(case, state, dispatch, onDiagnose = { guessed = false; overlay = Overlay.Choice }) { overlay = Overlay.None }
-        Overlay.Pause -> PauseDialog(onResume = { overlay = Overlay.None }, onSaveExit = onExitToHome)
+        Overlay.Pause -> PauseDialog(onResume = { overlay = Overlay.None }, onSaveExit = onExit, exitLabel = exitLabel)
     }
 }

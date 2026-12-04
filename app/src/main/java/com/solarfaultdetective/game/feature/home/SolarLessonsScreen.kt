@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
@@ -45,8 +46,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import com.solarfaultdetective.game.core.engine.CaseDef
+import com.solarfaultdetective.game.core.engine.FieldKind
+import com.solarfaultdetective.game.designsystem.GhostButton
 import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.core.engine.Phase
 import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.HomePalette
 import com.solarfaultdetective.game.designsystem.IconKind
@@ -55,6 +62,7 @@ import com.solarfaultdetective.game.designsystem.Radius
 import com.solarfaultdetective.game.designsystem.SolarIcon
 import com.solarfaultdetective.game.designsystem.SolarScreen
 import com.solarfaultdetective.game.designsystem.panel
+import java.util.Locale
 
 /** One-question knowledge check. Display only: nothing here is scored, saved or fed to XP. */
 internal data class LessonCheck(val question: String, val options: List<String>, val answer: Int, val right: String, val wrong: String)
@@ -63,6 +71,8 @@ internal data class LessonCheck(val question: String, val options: List<String>,
 internal data class SolarLesson(
     val id: String, val title: String, val cases: List<Int>,
     val summary: String, val points: List<String>, val watchFor: String, val check: LessonCheck,
+    /** Optional pointer to the unscored Solar Lab Pro sandbox; shown as a link that returns to this lesson. */
+    val labPro: String? = null,
 ) {
     /** Dedicated transparent landscape illustration, resolved by name through ArtImage (for example, lesson_night). */
     val art: String get() = "lesson_$id"
@@ -92,9 +102,9 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         "shade", "Shade vs changing sunlight", listOf(2, 10),
         "Output can drop because light is blocked or because the weather changed. The pattern tells them apart.",
         listOf(
-            "Passing cloud lowers output across the whole array at once, then recovers.",
-            "A fixed shadow lowers output at the same hours day after day.",
-            "Compare time, weather and the shape of the output curve before deciding.",
+            "Passing cloud or haze lowers output across the whole array at once, then recovers.",
+            "A fixed shadow can fall on one group of panels and repeats at the same hours day after day.",
+            "Compare groups and times in the same light. A diffuse change moves every reading.",
         ),
         "Blaming equipment for a dip that repeats at the same time every day.",
         LessonCheck(
@@ -121,7 +131,7 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         ),
     ),
     SolarLesson(
-        "permission", "Charging permission", listOf(3, 14, 15),
+        "permission", "Charging permission", listOf(3, 15),
         "Sun can be strong and the battery can still refuse charge. The battery system decides what it will accept.",
         listOf(
             "Good solar output does not guarantee the battery is charging.",
@@ -173,8 +183,8 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         "Two readings can disagree. A dashboard can lag or lose its link while the local meter still shows the truth.",
         listOf(
             "A dashboard depends on communication; a local meter reads at the source.",
-            "After an outage, compare a fresh local reading with the time on the dashboard’s last sample.",
-            "When readings conflict, find a second independent clue.",
+            "After an outage, compare a fresh local reading with the age of the dashboard’s last sample.",
+            "A steady gap at every load is not the same as an old sample. Compare at two loads.",
         ),
         "Trusting one screen when another says something different.",
         LessonCheck(
@@ -222,7 +232,6 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
         listOf(
             "A missing grid is a condition to read, not automatically a fault.",
             "Some systems can supply the home from solar and battery during an outage; others cannot.",
-            "Optional: try a virtual backup example in Solar Lab Pro. It is unscored practice.",
         ),
         "Expecting backup power from a system that was never set up for it.",
         LessonCheck(
@@ -231,14 +240,15 @@ internal val SOLAR_LESSONS: List<SolarLesson> = listOf(
             "Right. In this simulation, with no other supply, a 0 W home means nothing is supplying it.",
             "Not quite. This example has no other supply, so only the readings here apply; real systems vary.",
         ),
+        labPro = "Optional: try a virtual backup example in Solar Lab Pro. It is unscored practice.",
     ),
     SolarLesson(
-        "clues", "Two independent clues", listOf(12),
+        "clues", "Two independent clues", listOf(12, 14),
         "One reading can mislead. Two clues from different sources make a diagnosis you can defend.",
         listOf(
             "Independent clues come from different tools or parts.",
             "Repeating the same reading adds nothing new.",
-            "Wrong guesses are feedback; use them to narrow the search.",
+            "A written claim is a statement; a time-stamped reading is a measurement. Put them in order.",
         ),
         "Re-checking the same part and calling it two clues.",
         LessonCheck(
@@ -272,13 +282,16 @@ private fun statusColor(s: LessonStatus): Color = when (s) {
 }
 
 @Composable
-fun SolarLessonsScreen(cases: List<CaseDef>, states: Map<String, MissionState>, scroll: ScrollState, onBack: () -> Unit) {
+fun SolarLessonsScreen(
+    cases: List<CaseDef>, states: Map<String, MissionState>, scroll: ScrollState,
+    onOpenCase: (String) -> Unit, onOpenLabPro: () -> Unit, onBack: () -> Unit,
+) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val open = SOLAR_LESSONS.firstOrNull { it.id == openId }
     // Back closes an open lesson first; from the deck it leaves the screen (the activity's handler).
     BackHandler(enabled = open != null) { openId = null }
     if (open != null) {
-        SolarScreen(open.title, onBack = { openId = null }) { LessonDetail(open, cases, states) }
+        SolarScreen(open.title, onBack = { openId = null }) { LessonDetail(open, cases, states, onOpenCase, onOpenLabPro) }
         return
     }
     val learned = lessonsLearned(cases, states)
@@ -354,14 +367,31 @@ private fun LessonArt(l: SolarLesson, modifier: Modifier, pad: androidx.compose.
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun LessonDetail(l: SolarLesson, cases: List<CaseDef>, states: Map<String, MissionState>) {
+private fun LessonDetail(
+    l: SolarLesson, cases: List<CaseDef>, states: Map<String, MissionState>, onOpenCase: (String) -> Unit, onOpenLabPro: () -> Unit,
+) {
     val status = lessonStatus(l, cases, states)
     val road = remember(cases) { roadmap(cases).flatMap { it.cases } }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Test tags double as resource ids: lesson_start_C03, lesson_start_C03B, lesson_labpro.
+    Column(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LessonArt(l, Modifier.fillMaxWidth().aspectRatio(LESSON_ART_RATIO).heightIn(max = 240.dp).clip(RoundedCornerShape(Radius.Large)), pad = 6.dp)
         Text(status.label, color = statusColor(status), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
         Text(l.summary, color = Palette.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+        // Actionable practice sits right after the summary; every bundled callout (C03 A and B included) is its own row.
+        Card("PRACTICE CALLOUTS") {
+            var shown = 0
+            l.cases.forEach { n ->
+                val rc = road.firstOrNull { it.number == n }
+                if (rc == null || !rc.playable) {
+                    Text("Case $n · Coming soon", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+                    shown++
+                } else {
+                    rc.variants.forEach { v -> PracticeRow(v, states[v.id] ?: MissionState(), first = shown++ == 0) { onOpenCase(v.id) } }
+                }
+            }
+        }
         Card("KEY POINTS") {
             l.points.forEach { p ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -369,24 +399,77 @@ private fun LessonDetail(l: SolarLesson, cases: List<CaseDef>, states: Map<Strin
                     Text(p, color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
                 }
             }
-        }
-        Card("COMMON MISTAKE", Palette.Coral) { Text(l.watchFor, color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp) }
-        Card("PRACTISE IN THESE CALLOUTS") {
-            l.cases.forEach { n ->
-                val rc = road.firstOrNull { it.number == n }
-                val solved = rc?.variants?.any { states[it.id]?.let(::isSolved) == true } == true
-                val note = when {
-                    rc == null || !rc.playable -> "Coming soon"
-                    solved -> "Solved"
-                    else -> "Available"
-                }
-                Text(
-                    "Case $n · ${rc?.title ?: "Preview"} — $note", color = if (solved) Palette.Good else Palette.Text,
-                    fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
-                )
+            // Back from Lab Pro pops to this screen, whose open lesson is saved with it.
+            l.labPro?.let { note ->
+                Text(note, color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp)
+                GhostButton("Open Solar Lab Pro", Modifier.fillMaxWidth().testTag("lesson_labpro"), onClick = onOpenLabPro)
             }
         }
+        Card("COMMON MISTAKE", Palette.Coral) { Text(l.watchFor, color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp) }
         QuickCheck(l)
+    }
+}
+
+/** What the player does on a case's authored hands-on bench, in plain words and without naming the answer. */
+internal fun handsOnCue(kind: FieldKind?): String = when (kind) {
+    FieldKind.DAYLIGHT_DIAL -> "Drag the sun along the day to a dark time and a bright time, and log each."
+    FieldKind.SHADE_FRAME -> "Drag the frame over two panel groups in the same light and log each."
+    FieldKind.PATH_TRACE -> "Trace the controller signal, a live branch and the battery branch."
+    FieldKind.REQUEST_STEPS -> "Step Earlier or Later through the charge requests and pair each refusal with its log line."
+    FieldKind.REFERENCE_LOAD -> "Step house demand and compare the live meter and dashboard at both loads."
+    FieldKind.PROFILE_MAT -> "Hold and drag, or tap, each record card into its slot, then check export."
+    FieldKind.GRID_PROBE -> "Probe the feed and inverter port, then compare with the utility-present reference."
+    FieldKind.TEMP_LOG -> "Scrub the morning log and compare charge permission at different samples."
+    FieldKind.CHARGE_TRACE -> "Capture two battery levels in slots A and B, then compare charge power."
+    FieldKind.LOAD_TOGGLE -> "Log the house with every appliance running, pause one, and log again."
+    FieldKind.TIME_SCRUB -> "Drag the time slider on each day and compare the dips in matching light."
+    FieldKind.METER_COMPARE -> "Pick two modelled house loads and log the dashboard and local meter at each."
+    FieldKind.TRIAL_BENCH -> "Switch one change on at a time and log each trial."
+    FieldKind.ENERGY_LEDGER -> "Drag the range handles and compare home energy use with battery drain."
+    FieldKind.CHRONOLOGY -> "Move each time-stamped entry onto the board in order."
+    FieldKind.CONTROLLER_ANALYZER -> "Turn the selector and log the cold-night, incident and reference records."
+    FieldKind.CLIP_CURVE -> "Drag the time slider to two times with clearly different light and log each."
+    FieldKind.RECOVERY_TIMELINE -> "Scrub the outage timeline and compare local power with the latest dashboard sample."
+    FieldKind.FLOW_COMPARE -> "Pick an export point and an import point, log each, then compare the directions."
+    null -> "Inspect the scene and gather two independent clues."
+}
+
+/** One bundled callout with its own save: case label, title, hands-on cue, status and a Start/Resume/Results/Replay button. */
+@Composable
+private fun PracticeRow(case: CaseDef, state: MissionState, first: Boolean, onClick: () -> Unit) {
+    val number = caseNumber(case.id) ?: 0
+    val callout = if (case.callout.isBlank()) "" else ", ${case.callout}"
+    val action = calloutAction(state)
+    val info: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "CASE %02d".format(Locale.US, number) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
+                color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+            )
+            Text(case.shortTitle, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
+            Text(handsOnCue(case.field?.kind), color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp)
+            if (state.phase != Phase.BRIEFING || isSolved(state)) Text(
+                statusLabel(case, state), color = if (isSolved(state)) Palette.Good else Palette.Muted,
+                fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+    val button: @Composable (Modifier) -> Unit = { m ->
+        DispatchButton(
+            HeroAction("$action ${case.shortTitle}, case $number$callout", null), state,
+            m.widthIn(min = 104.dp).testTag("lesson_start_${case.id}"), shortLabel = action, onClick = onClick,
+        )
+    }
+    // No nested panel: rows sit on the outer card, split by a thin separator.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(HomePalette.Line))
+        if (LocalDensity.current.fontScale >= 1.3f) {
+            info(Modifier.fillMaxWidth()); button(Modifier.align(Alignment.End))
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                info(Modifier.weight(1f)); button(Modifier)
+            }
+        }
     }
 }
 

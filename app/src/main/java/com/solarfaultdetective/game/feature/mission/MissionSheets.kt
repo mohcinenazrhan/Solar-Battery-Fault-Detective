@@ -485,7 +485,7 @@ private fun InfoRow(label: String, value: String, color: Color = Palette.Text, l
 }
 
 @Composable
-internal fun PauseDialog(onResume: () -> Unit, onSaveExit: () -> Unit) {
+internal fun PauseDialog(onResume: () -> Unit, onSaveExit: () -> Unit, exitLabel: String) {
     Dialog(onDismissRequest = onResume) {
         DarkSystemBars()
         // Scrollable so 200% text in landscape never clips the buttons.
@@ -498,11 +498,11 @@ internal fun PauseDialog(onResume: () -> Unit, onSaveExit: () -> Unit) {
                 SolarIcon(IconKind.Pause, Palette.Steel, 24.dp)
             }
             Text("Mission paused", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Text("Progress is saved after every action. Exit now and resume later from home.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+            Text("Progress is saved after every action. You can resume this callout later.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             // Same height, radius and type as every other pair; stacked here by design.
             CtaButton("Resume", Modifier.fillMaxWidth(), onClick = onResume)
-            GhostButton("Save and exit to home", Modifier.fillMaxWidth(), onClick = onSaveExit)
+            GhostButton(exitLabel, Modifier.fillMaxWidth(), onClick = onSaveExit)
         }
     }
 }

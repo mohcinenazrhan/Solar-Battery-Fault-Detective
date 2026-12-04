@@ -332,12 +332,7 @@ internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: M
 internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active: Boolean, onClick: () -> Unit) {
     val action = heroAction(case, state)
     val solved = state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))
-    val short = when {
-        state.phase == Phase.DEBRIEF -> "Results"
-        state.phase != Phase.BRIEFING -> "Resume"
-        solved -> "Replay"
-        else -> "Start"
-    }
+    val short = calloutAction(state)
     val label = "$short ${case.shortTitle}" + if (case.callout.isBlank()) "" else ", ${case.callout}"
     val subtitle = action.subtitle ?: if (case.callout.isNotBlank()) "Own save" else null
     val border = if (active) Palette.Gold else HomePalette.Line

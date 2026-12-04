@@ -154,6 +154,17 @@ class MainActivity : ComponentActivity() {
                 // The mission and its dialogs own Back while a callout is in progress; everywhere else Back pops one screen.
                 BackHandler(enabled = stack.size > 1 && !(screen == Route.Play && s.phase != Phase.DEBRIEF)) { back() }
 
+                // Casebook and Lesson Deck rows open one exact callout: briefing starts, progress resumes, a solved one shows results.
+                // A Lesson Deck row stacks the mission on the Lessons screen so Back and the exit buttons return to that lesson.
+                fun openCase(id: String, fromLesson: Boolean = false) {
+                    host.select(id)
+                    player.cue(Cue.Click)
+                    if (host.state.phase == Phase.BRIEFING) dispatch(Intent.Start)
+                    if (fromLesson) navigate(Route.Play) else stackRaw = NavStack.encode(listOf(Route.Home, Route.Play))
+                }
+                // The mission was opened from a lesson when Lessons sits directly beneath Play.
+                val playFromLesson = top == Route.Play && stack.getOrNull(stack.size - 2) == Route.Lessons
+
                 val holder = rememberSaveableStateHolder()
                 Box(Modifier.fillMaxSize()) {
                     Column(
@@ -196,9 +207,17 @@ class MainActivity : ComponentActivity() {
                                     )
                                     // Mission and debrief state is per callout.
                                     Route.Play -> key(case.id) {
-                                        if (s.phase == Phase.DEBRIEF) DebriefScreen(case, s, { dispatch(Intent.Replay) }, { goHome() })
-                                        else MissionHaptics(settings) {
-                                            MissionScreen(case, s, dispatch, onExitToHome = { goHome() })
+                                        val onReturn = if (playFromLesson) ::back else ::goHome
+                                        if (s.phase == Phase.DEBRIEF) {
+                                            DebriefScreen(
+                                                case, s, onReplay = { dispatch(Intent.Replay) }, onReturn = onReturn,
+                                                returnLabel = if (playFromLesson) "Return to lesson" else "Return home",
+                                            )
+                                        } else MissionHaptics(settings) {
+                                            MissionScreen(
+                                                case, s, dispatch, onExit = onReturn,
+                                                exitLabel = if (playFromLesson) "Save and return to lesson" else "Save and exit to home",
+                                            )
                                         }
                                     }
                                     Route.Profile -> ProfileScreen(host.cases, host.states, drill, today, rememberScrollState(), ::back)
@@ -223,11 +242,7 @@ class MainActivity : ComponentActivity() {
                                         host.cases, host.states, case.id, rememberScrollState(),
                                         // A casebook card opens its callout directly (briefing starts, progress resumes,
                                         // a solved one shows its results). Leaving the mission still returns Home.
-                                        onOpenCase = { id ->
-                                            host.select(id); player.cue(Cue.Click)
-                                            if (host.state.phase == Phase.BRIEFING) dispatch(Intent.Start)
-                                            stackRaw = NavStack.encode(listOf(Route.Home, Route.Play))
-                                        },
+                                        onOpenCase = { openCase(it) },
                                         onBack = ::back,
                                     )
                                     Route.Guide -> HowToPlayScreen(
@@ -269,7 +284,11 @@ class MainActivity : ComponentActivity() {
                                     // Pro workshop: same separation as the lab; its board lives in one saveable string.
                                     Route.LabPro -> SolarLabProScreen(rememberScrollState(), onBack = ::back)
                                     // Read-only deck: progress comes from solved callouts; quick checks keep state inside the screen.
-                                    Route.Lessons -> SolarLessonsScreen(host.cases, host.states, rememberScrollState(), onBack = ::back)
+                                    // Start/Resume/Results open the exact callout like the Casebook; Lab Pro's Back returns to the same lesson.
+                                    Route.Lessons -> SolarLessonsScreen(
+                                        host.cases, host.states, rememberScrollState(),
+                                        onOpenCase = { openCase(it, fromLesson = true) }, onOpenLabPro = { navigate(Route.LabPro) }, onBack = ::back,
+                                    )
                                 }
                             }
                         }
