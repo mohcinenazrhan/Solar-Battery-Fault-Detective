@@ -15,6 +15,43 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "PATH_OPEN", "gridConnected": true,
     "condition": "DAY", "irradianceWm2": 840, "timeLabel": "13:20"
   },
+  "field": {
+    "kind": "CHRONOLOGY",
+    "clue": "PATH_OPEN_LOG",
+    "title": "Visit chronology board",
+    "intro": "Rebuild before, during and after the visit from time-stamped evidence.",
+    "cta": "Open chronology board",
+    "instruction": "Open the chronology board. Tap an entry, then tap a slot, or press and hold and drag it there. Fill all five slots in time order, log the board, then record it and say what the readings show.",
+    "question": "The firmware passed its self-test. The closeout says the link was restored. What do the equipment readings at {time} show about the link?",
+    "beats": [
+      {"id": "before1", "phase": "Before the work", "label": "Slot 1"},
+      {"id": "during1", "phase": "During the work", "label": "Slot 2"},
+      {"id": "during2", "phase": "During the work", "label": "Slot 3"},
+      {"id": "after1", "phase": "After the work", "label": "Slot 4"},
+      {"id": "after2", "phase": "After the work", "label": "Slot 5"}
+    ],
+    "events": [
+      {"id": "visit_open", "time": "09:30", "source": "Service record", "title": "Visit opens", "text": "Visit window starts: 09:30 to 10:05, for a virtual inverter update.", "beat": "before1"},
+      {"id": "link_isolated", "time": "09:41", "source": "Battery log", "title": "Charging ceased at isolation", "text": "Charging ceased around 09:41, when the battery link was isolated for the update.", "beat": "during1"},
+      {"id": "self_test", "time": "10:02", "source": "Inverter events", "title": "Firmware passed self-test", "text": "Firmware update finished and its self-test passed.", "beat": "during2"},
+      {"id": "path_open", "time": "10:04", "source": "Inverter events", "title": "Path open reported", "text": "{event}: battery branch path {path}.", "beat": "after1"},
+      {"id": "export_up", "time": "10:05", "source": "Meter log", "title": "Surplus rerouted to grid", "text": "Export jumps from near 0 W to about {exportW} W. The spare solar now leaves for the grid.", "beat": "after2", "link": "path_open"},
+      {"id": "closeout", "time": "10:05", "source": "Service record · closeout", "title": "Closeout: link marked restored", "text": "All checks passed. Battery link marked restored.", "claim": true,
+       "reject": "The closeout shares a time with the meter reading. Use the measured export in the timeline, then compare it with what the closeout claims."},
+      {"id": "homeowner", "time": "", "source": "Homeowner", "title": "Blames the update", "text": "The battery stopped charging after the update.",
+       "reject": "That is an opinion about the cause, with no time stamp. Build the timeline from the logged entries first."}
+    ],
+    "interpretations": [
+      {"id": "TRUST_CLOSEOUT", "label": "The closeout says restored, so the link is restored", "correct": false,
+       "feedback": "A closeout is a statement, not a measurement. The battery link reads {path} now, the battery takes {chargeW} W and {exportW} W of the {surplusW} W spare is exporting. When a record and a reading disagree, the reading wins."},
+      {"id": "FIRMWARE_FAULT", "label": "The firmware update broke the inverter", "correct": false,
+       "feedback": "The firmware passed its self-test at 10:02 and the inverter is still converting power: {pvW} W of solar, with {exportW} W exported. A passed self-test covers the firmware, not the battery link, so it can't clear the link either."},
+      {"id": "CHARGE_NOT_ALLOWED", "label": "The battery controller stopped allowing charging", "correct": false,
+       "feedback": "The battery controller {bms} charging. The spare solar goes to the grid because the link is {path}, not because the controller said no."},
+      {"id": "LINK_OPEN_AFTER_WORK", "label": "The link stayed open after the work, so the readings outrank the closeout and the passed self-test", "correct": true,
+       "feedback": "Right."}
+    ]
+  },
   "permissionClue": "BATT_OK_TO_CHARGE",
   "proofClue": "PATH_OPEN_LOG",
   "requiredClues": ["SURPLUS_EXPORTED", "BATT_OK_TO_CHARGE", "PATH_OPEN_LOG"],

@@ -12,6 +12,35 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true,
     "batteryTempC": 21, "ambientC": 17
   },
+  "field": {
+    "kind": "CONTROLLER_ANALYZER",
+    "clue": "HOLD_OUTLASTED_COLD",
+    "title": "Controller analyzer",
+    "intro": "Turn the mode selector through stored history and two matched warm states.",
+    "cta": "Open controller analyzer",
+    "instruction": "Open the controller analyzer. Turn the selector, or use Previous and Next, to the cold night record, the incident as found and the same-temperature reference. Log each, then record the comparison and say what it shows.",
+    "question": "At {battC} °C with {surplusW} W of spare solar and the path {path}, the incident holds charging and the reference charges {afterChargeW} W. What does the comparison show?",
+    "modes": [
+      {"id": "cold", "label": "Cold night", "note": "Stored history · 02:40", "source": "history", "time": "02:40", "batteryC": 1,
+       "event": "CHG_INHIBIT_COLD", "reason": "Battery below its allowed charge range",
+       "detail": "The controller's own log. Charge permission was withheld at 1 °C for the cold. No solar, charge or path figures were stored with it."},
+      {"id": "clear", "label": "Cold cleared", "note": "Stored history · 07:10", "source": "history", "time": "07:10", "batteryC": 6,
+       "event": "CHG_INHIBIT_COLD cleared", "reason": "Cold reason gone; battery back in range",
+       "detail": "The controller's own log. The cold inhibit cleared at 6 °C. From 07:10 the log shows {event} and charging has stayed withheld."},
+      {"id": "found", "label": "Incident", "note": "As found · inspected state", "source": "found"},
+      {"id": "reference", "label": "Reference", "note": "Stored run · same temperature", "source": "reference"}
+    ],
+    "interpretations": [
+      {"id": "STILL_COLD", "label": "It is still too cold for the battery to charge", "correct": false,
+       "feedback": "Not the cold. The incident battery reads {battC} °C, far above the 6 °C where the cold inhibit cleared at 07:10, and the reference at the same {battC} °C charges {afterChargeW} W."},
+      {"id": "NO_SPARE_SOLAR", "label": "There is not enough spare solar to charge", "correct": false,
+       "feedback": "Not the sun. Both states have {surplusW} W of spare solar. One charges it, the other does not."},
+      {"id": "PATH_OPEN", "label": "The battery path is open", "correct": false,
+       "feedback": "Not the path. It reads {path} in both states, and the inverter's requests reach the controller, which refuses them."},
+      {"id": "HOLD_OUTLASTED_COLD", "label": "The controller still withholds charging at the same temperature, sun and path where a normal one charges", "correct": true,
+       "feedback": "Right."}
+    ]
+  },
   "permissionClue": "BATT_CHARGE_HELD",
   "proofClue": "HOLD_OUTLASTED_COLD",
   "requiredClues": ["PV_AVAILABLE", "BATT_CHARGE_HELD", "HOLD_OUTLASTED_COLD"],

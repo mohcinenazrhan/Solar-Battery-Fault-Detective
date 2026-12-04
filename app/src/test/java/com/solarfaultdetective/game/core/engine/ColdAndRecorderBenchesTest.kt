@@ -434,8 +434,8 @@ class ColdAndRecorderBenchesTest {
             "C09" to FieldKind.LOAD_TOGGLE, "C10" to FieldKind.TIME_SCRUB, "C11" to FieldKind.METER_COMPARE, "C12" to FieldKind.TRIAL_BENCH,
             "C16" to FieldKind.CLIP_CURVE, "C17" to FieldKind.RECOVERY_TIMELINE, "C18" to FieldKind.FLOW_COMPARE,
             "C06" to FieldKind.GRID_PROBE, "C13" to FieldKind.ENERGY_LEDGER,
+            "C14" to FieldKind.CHRONOLOGY, "C15" to FieldKind.CONTROLLER_ANALYZER,
         )
         assertEquals(expected, cases.filter { it.field != null }.associate { it.id to it.field!!.kind })
-        assertEquals(setOf("C14", "C15"), cases.filter { it.field == null }.map { it.id }.toSet())
     }
 }

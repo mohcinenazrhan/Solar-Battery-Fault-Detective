@@ -40,7 +40,37 @@ enum class FieldKind {
     GRID_PROBE,
     /** Set both ends of a range over a step-load chart and read the energy used in it against the battery's fall (C13). */
     ENERGY_LEDGER,
+    /** Place time-stamped evidence entries in before / during / after slots, in order, and contrast the closeout claim with the readings (C14). */
+    CHRONOLOGY,
+    /** Turn a controller analyzer's mode selector through stored history and two matched warm states: the incident as found and a normal reference (C15). */
+    CONTROLLER_ANALYZER,
 }
+
+/** A slot on the C14 chronology board. [phase] is the heading it sits under (several beats may share one); beats run in time order. */
+@Serializable data class FieldBeat(val id: String, val phase: String, val label: String)
+
+/**
+ * A sourced evidence entry for the chronology board (C14). [time] is authored text and shown exactly. [beat] is the slot the entry
+ * belongs in; blank means it is a claim or opinion that can never take a place in the timeline ([reject] says why). [link] names the
+ * entry this one responds to, which must sit directly before it. [claim] marks the written claim the readings are set against
+ * (the visit closeout). [text] and [source] may hold simulation tokens.
+ */
+@Serializable
+data class FieldEvent(
+    val id: String, val time: String, val source: String, val title: String, val text: String,
+    val beat: String = "", val link: String = "", val reject: String = "", val claim: Boolean = false,
+)
+
+/**
+ * One position of the C15 analyzer's mode selector. A [source] of [Field.MODE_HISTORY] is a stored controller-log entry: only the
+ * authored [time], [batteryC], [event], [reason] and [detail] exist, and no charge or solar figure is ever shown for it. Other
+ * sources ([Field.COND_FOUND], [Field.COND_REFERENCE]) read the model, so their values come from [SimView].
+ */
+@Serializable
+data class FieldMode(
+    val id: String, val label: String, val note: String, val source: String,
+    val time: String = "", val batteryC: Int = 0, val event: String = "", val reason: String = "", val detail: String = "",
+)
 
 /**
  * One stored simulator condition of a grid station (C06). [id] is [Field.COND_FOUND] (the house as inspected, from the
@@ -157,6 +187,11 @@ data class FieldDef(
     val intervals: List<FieldInterval> = emptyList(),
     /** C13: minutes between the places a range end can sit. */
     val stepMin: Int = 30,
+    /** C14: the board's slots in time order, and the evidence entries (timeline events and claims) that can be placed on them. */
+    val beats: List<FieldBeat> = emptyList(),
+    val events: List<FieldEvent> = emptyList(),
+    /** C15: the selector positions in dial order: stored history, the incident as found and the same-temperature reference. */
+    val modes: List<FieldMode> = emptyList(),
     /** When non-empty, a valid comparison must also be interpreted: the player picks one reading before the clue is recorded. */
     val interpretations: List<FieldChoice> = emptyList(),
     /** The neutral question asked with [interpretations]. */
@@ -196,6 +231,15 @@ object Field {
     const val START = "s:"
     const val END = "e:"
     private const val RECONCILE_WH = 50
+    /** C14 board: a placed entry moves one slot with "earlier:ID" / "later:ID" (FieldAdjust). */
+    const val EARLIER = "earlier:"
+    const val LATER = "later:"
+    /** C15 analyzer: the selector's stored history positions, its source for history entries, and the turn-one-detent controls. */
+    const val MODE_COLD = "cold"
+    const val MODE_CLEAR = "clear"
+    const val MODE_HISTORY = "history"
+    const val PREV = "prev"
+    const val NEXT = "next"
 
     /** One reading as the bench shows it. Unused values are -1 / blank for the bench kind. */
     data class Sample(
@@ -286,6 +330,13 @@ object Field {
         val fullWindow: Boolean = false,
         val reconciled: Boolean = false,
         val parts: List<Part> = emptyList(),
+        /** C14: the event id on each board slot (blank = empty); [matched] is true when every slot holds its own entry. */
+        val placed: List<String> = emptyList(),
+        /** C15: the selector position, its kind (history, found or reference), whether power figures exist for it (never for history), and the reason the controller gives. */
+        val mode: String = "",
+        val source: String = "",
+        val recorded: Boolean = true,
+        val reason: String = "",
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -361,6 +412,13 @@ object Field {
                 // A saved window that no longer makes sense (unknown or reversed ends) falls back to the opening window.
                 if (a >= 0 && b > a) listOf(ticks[a].id, ticks[b].id) else listOf(ticks.first().id, ticks[minOf(3, ticks.lastIndex)].id)
             }
+            FieldKind.CHRONOLOGY -> {
+                // Only timeline entries can sit on the board, each at most once; a saved board that no longer fits the content drops what it can't place.
+                val timeline = f.events.filter { it.beat.isNotBlank() }.map { it.id }.toSet()
+                val seen = mutableSetOf<String>()
+                f.beats.indices.map { i -> s.fieldSetting.getOrNull(i).orEmpty().takeIf { it in timeline && seen.add(it) }.orEmpty() }
+            }
+            FieldKind.CONTROLLER_ANALYZER -> listOf(s.fieldSetting.firstOrNull { id -> f.modes.any { it.id == id } } ?: (f.modes.firstOrNull { it.id == COND_FOUND } ?: f.modes.first()).id)
             FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
             FieldKind.SHADE_FRAME -> listOf(s.fieldSetting.firstOrNull { id -> f.zones.any { it.id == id } } ?: f.zones.first().id)
             FieldKind.TRIAL_BENCH -> s.fieldSetting.filter { id -> f.factors.any { it.id == id } }.distinct().sorted()
@@ -390,7 +448,9 @@ object Field {
         FieldKind.CHARGE_TRACE -> "cmp:${setting.getOrNull(1).orEmpty()}:${setting.getOrNull(2).orEmpty()}"
         FieldKind.GRID_PROBE -> "gp:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
         FieldKind.ENERGY_LEDGER -> "win:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
-        else -> setting.firstOrNull().orEmpty()
+        FieldKind.CHRONOLOGY -> "tl:" + setting.joinToString(",")
+        FieldKind.CONTROLLER_ANALYZER -> "mode:${setting.firstOrNull().orEmpty()}"
+        else ->setting.firstOrNull().orEmpty()
     }
 
     /** C08: the cursor's own reading on the trace, which is never logged by itself (only a captured pair is). */
@@ -573,6 +633,41 @@ object Field {
                     fullWindow = a.id == ticks.first().id && b.id == ticks.last().id, reconciled = abs(total - fall) <= RECONCILE_WH,
                 )
             }
+            FieldKind.CHRONOLOGY -> {
+                if (!key.startsWith("tl:")) return null
+                val ids = key.removePrefix("tl:").split(',')
+                if (ids.size != f.beats.size) return null
+                val byId = f.events.associateBy { it.id }
+                val filled = ids.filter { it.isNotBlank() }
+                // Unknown entries, claims and an entry in two slots are not boards this bench can show.
+                if (filled.any { byId[it]?.beat.isNullOrBlank() } || filled.size != filled.toSet().size) return null
+                val v = Sim.faulted(case)
+                Sample(
+                    key, "Board · ${filled.size} of ${f.beats.size} placed", time = v.timeLabel, pvW = v.pvPowerW, houseW = v.loadW,
+                    surplusW = v.surplusW, exportW = v.exportW, batteryW = v.chargeW, permitted = v.bmsPermits, pathClosed = v.pathClosed,
+                    event = v.eventCode, inverter = v.inverterStatus, placed = ids,
+                    matched = filled.size == f.beats.size && f.beats.indices.all { byId[ids[it]]?.beat == f.beats[it].id },
+                )
+            }
+            FieldKind.CONTROLLER_ANALYZER -> {
+                if (!key.startsWith("mode:")) return null
+                val m = f.modes.firstOrNull { it.id == key.removePrefix("mode:") } ?: return null
+                val clearC = f.modes.firstOrNull { it.id == MODE_CLEAR }?.batteryC ?: 0
+                if (m.source == MODE_HISTORY) {
+                    // A stored log entry: only what the controller wrote down. No charge, solar or path figure is invented for it.
+                    return Sample(
+                        key, "${m.time} · ${m.label}", time = m.time, mode = m.id, source = m.source, recorded = false, battC = m.batteryC,
+                        limitC = clearC, permitted = false, event = m.event, reason = m.reason,
+                    )
+                }
+                // The incident is the inspected state. The reference is a stored run of the same model with the controller behaving normally.
+                val v = if (m.source == COND_REFERENCE) SimView(sim, faultActive = false, lockout = false, minutes = 0) else Sim.faulted(case)
+                Sample(
+                    key, m.label, time = v.timeLabel, mode = m.id, source = m.source, battC = v.batteryTempC ?: 0, ambC = v.ambientC ?: 0, limitC = clearC,
+                    pvW = v.pvPowerW, houseW = v.loadW, surplusW = v.surplusW, batteryW = v.chargeW, permitted = v.bmsPermits, pathClosed = v.pathClosed,
+                    event = v.eventCode, stage = v.chargeStage, reason = liveReason(v),
+                )
+            }
             FieldKind.PATH_TRACE -> {
                 val l = f.links.firstOrNull { it.id == key } ?: return null
                 val v = Sim.faulted(case)
@@ -650,7 +745,92 @@ object Field {
             FieldKind.CHARGE_TRACE -> recorderVerdict(xs)
             FieldKind.GRID_PROBE -> gridVerdict(f, xs)
             FieldKind.ENERGY_LEDGER -> ledgerVerdict(f, xs)
+            FieldKind.CHRONOLOGY -> chronologyVerdict(f, xs)
+            FieldKind.CONTROLLER_ANALYZER -> analyzerVerdict(f, xs)
         }
+    }
+
+    /** What the controller says is the reason for a live analyzer state, computed from the model: cold range, a hold, or no restriction. */
+    private fun liveReason(v: SimView) = when {
+        v.bmsPermits -> "No restriction · charging allowed"
+        !v.tempOk -> "Battery below its allowed charge range"
+        else -> "Charge hold still set · temperature is in range"
+    }
+
+    /**
+     * C14: a full board, logged, where every entry sits in its own slot and each response sits directly after the entry that
+     * caused it, while the model reads the battery link open with spare solar going to the grid. A partial or misordered board
+     * is explained by its times and phases, never accepted.
+     */
+    private fun chronologyVerdict(f: FieldDef, xs: List<Sample>): Verdict {
+        if (xs.isEmpty()) return no("Place the evidence entries on the board in time order, then log the board.")
+        val full = xs.filter { x -> x.placed.all { it.isNotBlank() } }
+        if (full.isEmpty()) {
+            val n = xs.maxOf { x -> x.placed.count { it.isNotBlank() } }
+            return no("Your fullest board has $n of ${f.beats.size} entries. A chronology needs every slot filled, so nothing in the sequence is guessed. Place the rest and log again.")
+        }
+        val byId = f.events.associateBy { it.id }
+        val good = full.firstOrNull { it.matched } ?: return no(sequenceFault(f, byId, full.last()))
+        for (e in f.events.filter { it.link.isNotBlank() && it.beat.isNotBlank() }) {
+            val cause = good.placed.indexOf(e.link)
+            if (cause < 0 || good.placed.indexOf(e.id) != cause + 1) return no("The ${e.time} entry answers the ${byId[e.link]?.time.orEmpty()} entry, so it has to sit directly after it.")
+        }
+        if (good.pathClosed || good.exportW <= 0) return no("The model doesn't read the battery link open with spare solar going to the grid at this inspection, so this board can't show what happened.")
+        val line = good.placed.joinToString(", ") { id -> byId.getValue(id).let { "${it.time} ${it.title.replaceFirstChar { c -> c.lowercase() }}" } }
+        val resp = f.events.first { it.link.isNotBlank() && it.beat.isNotBlank() }
+        val cause = byId.getValue(resp.link)
+        return Verdict(
+            true,
+            "Recorded: the board reads $line. The ${cause.time} report is followed at ${resp.time} by its response: ${good.exportW} W of the ${good.surplusW} W of spare solar goes to the grid while the battery takes ${good.batteryW} W. " +
+                "The closeout marked the battery link restored, but the ${good.time} readings still show the link open and the controller ${if (good.permitted) "permitting" else "withholding"} charging. " +
+                "The firmware's self-test passed before the open-path report and did not check the battery link. The readings, not the closeout or the self-test, show the link stayed open after the work.",
+        )
+    }
+
+    /** Why a full board is wrong: an entry in the wrong phase, a response before its cause, or two entries out of order inside a phase. */
+    private fun sequenceFault(f: FieldDef, byId: Map<String, FieldEvent>, x: Sample): String {
+        val beatOf = f.beats.associateBy { it.id }
+        for (e in f.events.filter { it.link.isNotBlank() && it.beat.isNotBlank() }) {
+            val cause = x.placed.indexOf(e.link); val at = x.placed.indexOf(e.id)
+            if (at in 0..cause && f.beats[at].phase == f.beats[cause].phase) return "The ${e.time} entry is a response to the ${byId[e.link]?.time.orEmpty()} entry. A response can't come before the thing it answers."
+        }
+        for ((i, id) in x.placed.withIndex()) {
+            val e = byId.getValue(id)
+            val right = beatOf.getValue(e.beat)
+            if (right.phase != f.beats[i].phase) return "The ${e.time} entry, ${e.title.replaceFirstChar { it.lowercase() }}, doesn't belong under ${f.beats[i].phase.lowercase()}. Check its time against the entries around it."
+        }
+        val i = x.placed.indices.first { byId.getValue(x.placed[it]).beat != f.beats[it].id }
+        val e = byId.getValue(x.placed[i])
+        val j = f.beats.indexOfFirst { it.id == e.beat }
+        return "Under ${f.beats[i].phase.lowercase()} the entries are out of order: the ${e.time} entry belongs ${if (j < i) "earlier" else "later"}. Compare the times and reorder."
+    }
+
+    /**
+     * C15: the cold night history, the incident as found and the same-temperature reference, all logged, where the incident and the
+     * reference share the battery temperature, the spare solar and a closed path, are warmer than where the cold inhibit cleared, and
+     * differ only in whether charge permission is active. Without that, cold, sun or the path could explain the idle battery.
+     */
+    private fun analyzerVerdict(f: FieldDef, xs: List<Sample>): Verdict {
+        if (xs.isEmpty()) return no("Turn the selector to a state and log it. Read the cold night, the incident as found, and a same-temperature reference.")
+        val cold = xs.firstOrNull { it.mode == MODE_COLD }
+        val found = xs.firstOrNull { it.source == COND_FOUND }
+        val ref = xs.firstOrNull { it.source == COND_REFERENCE }
+        if (cold == null) return no("You haven't logged the cold night history. Turn the selector to the 02:40 record and log it, so you know what a real cold inhibit looks like.")
+        if (found == null) return no("You haven't logged the incident as found. Turn the selector to it and log its reading.")
+        if (ref == null) return no("One warm reading can't say whether the hold is the cause. Turn to the same-temperature reference and log it, to see what a normal controller does at this temperature.")
+        if (found.battC != ref.battC) return no("The incident and the reference read different battery temperatures, so temperature could explain the difference. Compare states at the same temperature.")
+        if (found.surplusW != ref.surplusW || found.surplusW <= 0) return no("The spare solar differs between the incident and the reference, or there is none, so the sun could explain the difference.")
+        if (!found.pathClosed || !ref.pathClosed) return no("The charge path doesn't read closed in both states, so the path could explain the difference.")
+        if (found.battC <= cold.battC || found.battC < found.limitC) return no("The incident isn't clearly warmer than the cold night, or than where the cold inhibit cleared, so the cold could still be the reason.")
+        if (found.permitted) return no("Charge permission reads active in the incident, so there is no hold to explain.")
+        if (!ref.permitted || ref.batteryW <= 0) return no("The reference isn't charging, so it can't show what a normal controller does at this temperature.")
+        return Verdict(
+            true,
+            "Recorded: at ${cold.time} the battery read ${degrees(cold.battC)} and the controller logged ${cold.event.lowercase().replace('_', ' ')}, with charge permission withheld and no charge or solar figures stored. " +
+                "${f.modes.firstOrNull { it.id == MODE_CLEAR }?.let { "The log shows the cold inhibit clearing at ${it.time} at ${degrees(it.batteryC)}. " }.orEmpty()}In the incident the battery reads ${degrees(found.battC)} with ${found.surplusW} W of spare solar and the charge path closed, " +
+                "yet permission is withheld (${found.event}) and ${found.batteryW} W charges. In the reference at the same ${degrees(ref.battC)}, the same ${ref.surplusW} W and the same closed path, " +
+                "permission is active and ${ref.batteryW} W charges. Same temperature, same sun, same path: the controller's hold outlasted the cold.",
+        )
     }
 
     private fun degrees(c: Int) = "$c °C"
@@ -1128,6 +1308,27 @@ object Field {
                     if (!isStart && t.min <= start.min) return reject(Reject.INCONCLUSIVE, "The end must be later than the start, ${start.time}. Move the start earlier first.")
                     ok(s.copy(fieldSetting = if (isStart) listOf(t.id, end.id) else listOf(start.id, t.id), feedback = ""))
                 }
+                FieldKind.CHRONOLOGY -> {
+                    val earlier = intent.id.startsWith(EARLIER)
+                    if (!earlier && !intent.id.startsWith(LATER)) return reject(Reject.UNKNOWN_ID, "Unknown board control.")
+                    val e = f.events.firstOrNull { it.id == intent.id.substringAfter(':') && it.beat.isNotBlank() } ?: return reject(Reject.UNKNOWN_ID, "Unknown entry.")
+                    val now = setting(case, s)
+                    val at = now.indexOf(e.id)
+                    if (at < 0) return reject(Reject.INCONCLUSIVE, "Place ${e.title} on the board before moving it.")
+                    val to = if (earlier) at - 1 else at + 1
+                    if (to !in now.indices) return reject(Reject.INCONCLUSIVE, "The ${e.time} entry is already in the ${if (earlier) "first" else "last"} slot.")
+                    val next = now.toMutableList().also { it[at] = now[to]; it[to] = e.id }
+                    ok(s.copy(fieldSetting = next, feedback = "Moved the ${e.time} entry ${if (earlier) "earlier" else "later"}."))
+                }
+                FieldKind.CONTROLLER_ANALYZER -> {
+                    val idx = f.modes.indexOfFirst { it.id == setting(case, s).first() }
+                    val target = when (intent.id) {
+                        PREV -> f.modes.getOrNull(idx - 1) ?: return reject(Reject.INCONCLUSIVE, "The selector is already at its first position, ${f.modes.first().label}.")
+                        NEXT -> f.modes.getOrNull(idx + 1) ?: return reject(Reject.INCONCLUSIVE, "The selector is already at its last position, ${f.modes.last().label}.")
+                        else -> f.modes.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown selector position.")
+                    }
+                    ok(s.copy(fieldSetting = listOf(target.id), feedback = ""))
+                }
                 FieldKind.PROFILE_MAT -> {
                     if (intent.id != EXPORT) return reject(Reject.UNKNOWN_ID, "Unknown mat control.")
                     val now = setting(case, s)
@@ -1152,6 +1353,8 @@ object Field {
                     return reject(Reject.INCONCLUSIVE, "Place a card in both slots first. A reading needs a Commissioned card and a Loaded now card.")
                 if (f.kind == FieldKind.CHARGE_TRACE && setting(case, s).drop(1).any { it.isBlank() })
                     return reject(Reject.INCONCLUSIVE, "Capture a level in both slot A and slot B first. A reading is the pair.")
+                if (f.kind == FieldKind.CHRONOLOGY && setting(case, s).all { it.isBlank() })
+                    return reject(Reject.INCONCLUSIVE, "Place at least one evidence entry on the board first. A reading is the board as you have set it.")
                 val k = key(case, setting(case, s))
                 val v = sampleAt(case, k)!!
                 if (k in s.fieldSamples) ok(s.copy(feedback = "Already logged: ${v.label}. Change the setting to log a new reading."))
@@ -1213,8 +1416,33 @@ object Field {
         return Step(s.copy(fieldSetting = next, feedback = "Captured $pct in slot $name: charging ${v.batteryW} W of ${v.surplusW} W spare."), Outcome.Accepted)
     }
 
+    /**
+     * C14: put an evidence entry in a board slot (a beat id), or back on the tray. An entry dropped on an occupied slot swaps places with
+     * what was there, so a placed entry can be reordered by dropping it on another slot. Claims and opinions are refused with the reason.
+     * The order is never judged here: the board is judged when it is logged and recorded.
+     */
+    private fun placeEvent(case: CaseDef, f: FieldDef, s: MissionState, i: Intent.FieldPlace): Step {
+        val e = f.events.firstOrNull { it.id == i.cardId } ?: return Step(s.copy(feedback = "Unknown entry."), Outcome.Rejected(Reject.UNKNOWN_ID))
+        val now = setting(case, s)
+        val at = now.indexOf(e.id)
+        if (i.slotId == TRAY) {
+            if (at < 0) return Step(s.copy(feedback = ""), Outcome.Accepted)
+            return Step(s.copy(fieldSetting = now.toMutableList().also { it[at] = "" }, feedback = "Put the ${e.time} entry back on the tray."), Outcome.Accepted)
+        }
+        val to = f.beats.indexOfFirst { it.id == i.slotId }
+        if (to < 0) return Step(s.copy(feedback = "Unknown slot."), Outcome.Rejected(Reject.UNKNOWN_ID))
+        if (e.beat.isBlank()) return Step(s.copy(feedback = Engine.render(case, e.reject.ifBlank { "${e.title} is a claim, not a time-stamped reading, so it can't take a place in the timeline." })), Outcome.Rejected(Reject.MISREAD))
+        if (at == to) return Step(s.copy(feedback = ""), Outcome.Accepted)
+        val next = now.toMutableList()
+        // Dropping on an occupied slot swaps with it when the entry came from another slot; from the tray, the occupant returns to the tray.
+        if (at >= 0) next[at] = now[to]
+        next[to] = e.id
+        return Step(s.copy(fieldSetting = next, feedback = "Placed the ${e.time} entry in ${f.beats[to].phase.lowercase()}, slot ${to + 1}."), Outcome.Accepted)
+    }
+
     private fun place(case: CaseDef, f: FieldDef, s: MissionState, i: Intent.FieldPlace): Step {
         fun reject(msg: String) = Step(s.copy(feedback = msg), Outcome.Rejected(Reject.MISREAD))
+        if (f.kind == FieldKind.CHRONOLOGY) return placeEvent(case, f, s, i)
         if (f.kind == FieldKind.CHARGE_TRACE) return capture(case, f, s, i)
         if (f.kind != FieldKind.PROFILE_MAT) return Step(s.copy(feedback = "This bench has no card slots."), Outcome.Rejected(Reject.NOT_APPLICABLE))
         val card = f.cards.firstOrNull { it.id == i.cardId } ?: return Step(s.copy(feedback = "Unknown card."), Outcome.Rejected(Reject.UNKNOWN_ID))
@@ -1329,6 +1557,10 @@ object Field {
                 val ticks = ticks(f)
                 listOf(Intent.FieldAdjust(START + ticks.first().id), Intent.FieldAdjust(END + ticks.last().id), Intent.FieldLog, Intent.FieldRecord)
             }
+            FieldKind.CHRONOLOGY ->
+                f.beats.map { b -> Intent.FieldPlace(f.events.first { it.beat == b.id }.id, b.id) } + Intent.FieldLog + Intent.FieldRecord
+            FieldKind.CONTROLLER_ANALYZER ->
+                listOf(MODE_COLD, COND_FOUND, COND_REFERENCE).flatMap { listOf(Intent.FieldAdjust(it), Intent.FieldLog) } + Intent.FieldRecord
             FieldKind.TEMP_LOG -> {
                 val all = f.temps.mapNotNull { sampleAt(case, it.id) }
                 val pick = listOf(all.first { !it.permitted }, all.first { it.permitted && it.ambC < it.limitC })

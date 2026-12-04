@@ -96,3 +96,7 @@ Home reuses the solar emblem, house cutaway, and five mission tools. The caseboo
 ## Grid and evening benches (C06, C13)
 
 C06 uses original ChatGPT Images artwork in `bench_grid_meter.webp` (1536 × 1024). The sealed meter is shown in a wide crop on phones and in full beside the controls on wider layouts. Its data comes from native readouts. C13 reuses `scene_house_blue_hour.webp` above the evening load chart.
+
+## Final service benches (C14, C15)
+
+The original ChatGPT Images assets `bench_service_record.webp` and `bench_bms_analyzer.webp` are 1536 × 1024. C14 uses the workbench photo as a banner above the chronology board. C15 uses the analyzer photo beside or above the native selector and readouts.

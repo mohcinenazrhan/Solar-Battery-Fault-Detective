@@ -105,10 +105,15 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     // The mat setting just before a card or export action: unchanged afterwards means the engine refused it.
     var before by remember { mutableStateOf<List<String>>(emptyList()) }
     val needed = when (f.kind) {
-        FieldKind.PROFILE_MAT, FieldKind.CHARGE_TRACE, FieldKind.ENERGY_LEDGER -> 1
+        FieldKind.PROFILE_MAT, FieldKind.CHARGE_TRACE, FieldKind.ENERGY_LEDGER, FieldKind.CHRONOLOGY -> 1
         FieldKind.GRID_PROBE -> f.conditions.size * f.links.size
+        // The cold night, the incident as found and the reference: the three states the comparison needs.
+        FieldKind.CONTROLLER_ANALYZER -> 3
         else -> 2
     }
+    // Board actions: the engine leaves the board untouched when it refuses an entry (a claim, or a move off either end).
+    val boardAction = f.kind == FieldKind.CHRONOLOGY && acted && (last is Intent.FieldPlace || last is Intent.FieldAdjust)
+    val boardRefused = boardAction && state.feedback.isNotBlank() && state.fieldSetting == before
     val captureAction = f.kind == FieldKind.CHARGE_TRACE && acted && last is Intent.FieldPlace
     val captureRefused = captureAction && state.feedback.isNotBlank() && state.fieldSetting == before
     fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; dispatch(i) }
@@ -133,6 +138,13 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.REFERENCE_LOAD -> ReferenceLoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.GRID_PROBE -> GridStationBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.ENERGY_LEDGER -> EnergyLedgerBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.CHRONOLOGY -> ChronologyBench(
+                case, f, state, rejection = if (boardRefused) state.feedback else null,
+                onPlace = { entry, slot -> before = state.fieldSetting; act(Intent.FieldPlace(entry, slot)) },
+                onMove = { id -> before = state.fieldSetting; act(Intent.FieldAdjust(id)) },
+                onLog = { act(Intent.FieldLog) },
+            )
+            FieldKind.CONTROLLER_ANALYZER -> AnalyzerBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.TEMP_LOG -> ColdLogBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.CHARGE_TRACE -> ChargeRecorderBench(
                 case, f, state,
@@ -162,19 +174,20 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.
         if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question), f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
         // A refused mat action is shown inline under the slots instead.
-        if (acted && state.feedback.isNotBlank() && !matRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
+        if (acted && state.feedback.isNotBlank() && !matRefused && !boardRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord
             FeedbackPanel(
                 when {
                     recorded -> "New clue recorded"
                     last is Intent.FieldInterpret -> "Not quite"
                     matAction -> if (last is Intent.FieldPlace) "Card placed" else "Export checked"
+                    boardAction -> "Board updated"
                     captureAction -> if (captureRefused) "Not captured" else "Level captured"
                     tone == Tone.Caution -> "Not conclusive yet"
                     else -> "Bench"
                 },
                 Modifier.padding(top = 10.dp),
-                tone = if (recorded) Tone.Success else if (captureRefused) Tone.Caution else if (matAction || captureAction) Tone.Neutral else tone,
+                tone = if (recorded) Tone.Success else if (captureRefused) Tone.Caution else if (matAction || captureAction || boardAction) Tone.Neutral else tone,
                 body = state.feedback,
             )
         } else if (done && state.fieldRecord.isNotBlank()) {
@@ -1018,6 +1031,19 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                 FieldKind.ENERGY_LEDGER -> Quad(
                     r.label, Field.kwhText(r.energyWh), if (r.fullWindow) "Whole evening" else "Partial range",
                     if (r.fullWindow && r.reconciled) Palette.Good else Palette.Gold,
+                )
+                FieldKind.CHRONOLOGY -> {
+                    val n = r.placed.count { it.isNotBlank() }
+                    val times = r.placed.filter { it.isNotBlank() }.joinToString(" → ") { id -> f.events.first { e -> e.id == id }.time }
+                    Quad(
+                        r.label, times.ifBlank { "Empty" },
+                        when { r.matched -> "In order"; n < r.placed.size -> "Incomplete"; else -> "Out of order" }, if (r.matched) Palette.Good else Palette.Caution,
+                    )
+                }
+                FieldKind.CONTROLLER_ANALYZER -> Quad(
+                    r.label, "${r.battC} °C · permission ${if (r.permitted) "active" else "withheld"}",
+                    if (r.recorded) "${r.batteryW} W of ${r.surplusW} W" else "Log entry",
+                    if (r.permitted) Palette.Good else Palette.Coral,
                 )
                 FieldKind.SHADE_FRAME -> Quad("${r.label} · ${r.panels} panels", "${r.lightWm2} W/m² · ${r.pvW} W", "${r.perPanelW} W/panel", Palette.Gold)
                 FieldKind.RECOVERY_TIMELINE -> Quad(
