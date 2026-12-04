@@ -21,7 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.serialization.json.Json
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -78,7 +80,12 @@ fun DrillScreen(
     val practiceOnly = rememberSaveable(today, key) { Drill.doneToday(record, today) }
     // The clock is offered once the player has completed enough jobs; practice after unlock always offers it.
     val target = DailyChallenge.targetSeconds(maxOf(daily.tier, if (practiceOnly) DailyChallenge.tier(record.daysPlayed) else 0))
-    var practice by remember(today, key) { mutableStateOf(Drill.fresh(today, daily)) }
+    // Practice never touches the saved record, so it survives Activity recreation here instead (guarded by day and job).
+    val practiceSaver = Saver<DailyProgress, String>(
+        save = { Json.encodeToString(DailyProgress.serializer(), it) },
+        restore = { s -> Drill.restorePractice(runCatching { Json.decodeFromString(DailyProgress.serializer(), s) }.getOrNull(), today, daily) },
+    )
+    var practice by rememberSaveable(today, key, stateSaver = practiceSaver) { mutableStateOf(Drill.fresh(today, daily)) }
     var completedScore by rememberSaveable(today, key) { mutableIntStateOf(-1) }
     var completedMs by rememberSaveable(today, key) { mutableLongStateOf(-1L) }
     var saveFailed by rememberSaveable(today, key) { mutableStateOf(false) }
@@ -169,6 +176,7 @@ fun DrillScreen(
             DailyHeader(daily, practiceOnly, stage, progress.solved, slot)
             if (!progress.started) ModeChooser(progress.timed, target, Drill.completedBefore(record, today), practiceOnly) { on ->
                 val next = Drill.setTimed(progress, on)
+                if (next == progress) return@ModeChooser
                 liveMs = 0
                 update(next)
             }
@@ -223,22 +231,27 @@ private fun ModeChooser(timed: Boolean, target: Int, completed: Int, practice: B
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModeChip("Standard", "No clock · $xp", !timed, Modifier.weight(1f).fillMaxHeight()) { onChange(false) }
+            ModeChip("Standard", "No clock · $xp", !timed, Modifier.weight(1f).fillMaxHeight(), enabled = !timed) { onChange(false) }
             ModeChip("Timed", "Target ${DailyTimer.clock(target * 1000L)} · $timedXp", timed, Modifier.weight(1f).fillMaxHeight()) { onChange(true) }
         }
+        Text(
+            if (timed) "Timed run locked: the clock is running and can't be switched off. It pauses when you leave."
+            else "Choosing Timed starts the clock right away and locks it in for this job.",
+            color = Palette.Gold, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
+        )
         Text("$xpNote The clock pauses when you leave and you can still finish after it runs out.",
             color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 
 @Composable
-private fun ModeChip(title: String, detail: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ModeChip(title: String, detail: String, on: Boolean, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier.heightIn(min = 56.dp).clip(shape)
             .background(if (on) Palette.Gold.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f), shape)
             .border(if (on) 2.dp else 1.dp, if (on) Palette.Gold else Palette.Line, shape)
-            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {

@@ -261,6 +261,64 @@ private fun ProPresets(p: ProState, update: (ProState) -> Unit) {
     }
 }
 
+/** Measured board layout in content pixels, so unsupported-link routes follow the real tile size and gap at any phone width. */
+internal data class SchematicGeometry(
+    val centers: Map<ProBlock, Offset> = emptyMap(), val tileW: Float = 0f, val gap: Float = 0f, val midH: Float = 0f,
+    val width: Float = 0f, val height: Float = 0f,
+)
+
+/** Dash rhythms in dp, one per unsupported pair, so crossing coral links can still be told apart. */
+private val UNSUPPORTED_DASHES = listOf(
+    floatArrayOf(14f, 10f), floatArrayOf(4f, 6f), floatArrayOf(20f, 6f, 4f, 6f),
+    floatArrayOf(8f, 5f), floatArrayOf(2f, 5f), floatArrayOf(24f, 8f),
+).map { it.toList() }
+
+/** Stable slot 0..5 for each of the six unsupported pairs (every pair not touching the inverter). */
+internal fun unsupportedSlot(a: ProBlock, b: ProBlock): Int {
+    val pair = setOf(a, b)
+    return UNSUPPORTED_PAIRS.indexOf(pair).coerceAtLeast(0)
+}
+
+private val UNSUPPORTED_PAIRS = listOf(
+    setOf(ProBlock.SOLAR, ProBlock.GRID), setOf(ProBlock.SOLAR, ProBlock.HOUSE), setOf(ProBlock.SOLAR, ProBlock.BATTERY),
+    setOf(ProBlock.GRID, ProBlock.HOUSE), setOf(ProBlock.GRID, ProBlock.BATTERY), setOf(ProBlock.HOUSE, ProBlock.BATTERY),
+)
+
+/**
+ * Cubic control points (drawn from a to b, either order of arguments gives the same curve) for an unsupported link.
+ * Opposite pairs would run straight through the inverter, so Grid-House arcs over the top gap and Solar-Battery runs down
+ * the gap left of the inverter; corner pairs bow outward, away from the hub. Pure geometry: no wiring meaning.
+ */
+internal fun unsupportedRoute(x: ProBlock, y: ProBlock, g: SchematicGeometry): Pair<Offset, Offset> {
+    // Canonical order so the curve is identical whichever way the link stores its ends.
+    val (a, b) = if (x.ordinal <= y.ordinal) x to y else y to x
+    val pa = g.centers[a] ?: return Offset.Zero to Offset.Zero
+    val pb = g.centers[b] ?: return Offset.Zero to Offset.Zero
+    val hub = g.centers[ProBlock.INVERTER] ?: return pa to pb
+    val pair = setOf(a, b)
+    val route = when (pair) {
+        setOf(ProBlock.GRID, ProBlock.HOUSE) -> {
+            // Peak of a symmetric cubic sits 3/4 of the way to the controls: aim it at the middle of the gap above the middle row.
+            val lane = hub.y - g.midH / 2 - g.gap / 2
+            val cy = (lane - 0.25f * pa.y) / 0.75f
+            Offset(pa.x, cy) to Offset(pb.x, cy)
+        }
+        setOf(ProBlock.SOLAR, ProBlock.BATTERY) -> {
+            val lane = hub.x - g.tileW / 2 - g.gap / 2
+            val cx = (lane - 0.25f * hub.x) / 0.75f
+            Offset(cx, pa.y) to Offset(cx, pb.y)
+        }
+        else -> {
+            val mid = Offset((pa.x + pb.x) / 2, (pa.y + pb.y) / 2)
+            val d = mid - hub
+            val away = if (d.getDistance() < 1f) Offset(0f, -1f) else d / d.getDistance()
+            val q = mid + away * (g.gap * 1.8f)
+            (pa + (q - pa) * (2f / 3f)) to (pb + (q - pb) * (2f / 3f))
+        }
+    }
+    return route
+}
+
 /**
  * The board: solar above, grid left, inverter centre, house right, battery below. Links are drawn behind the tiles: gold when
  * carrying power (with a direction marker), cyan when linked and idle, dashed grey when inactive, dashed coral when unsupported.
@@ -268,7 +326,8 @@ private fun ProPresets(p: ProState, update: (ProState) -> Unit) {
  */
 @Composable
 private fun Schematic(p: ProState, r: ProReading, selected: ProBlock, onSelect: (ProBlock) -> Unit) {
-    var centers by remember { mutableStateOf(emptyMap<ProBlock, Offset>()) }
+    var geo by remember { mutableStateOf(SchematicGeometry()) }
+    val centers = geo.centers
     val order = listOf(ProBlock.SOLAR, ProBlock.GRID, ProBlock.INVERTER, ProBlock.HOUSE, ProBlock.BATTERY)
     // Narrower link gaps at large text so tiles get the width their labels need.
     val gapDp = if (LocalDensity.current.fontScale >= 1.3f) 14.dp else 30.dp
@@ -282,13 +341,12 @@ private fun Schematic(p: ProState, r: ProReading, selected: ProBlock, onSelect: 
                     val b = centers[l.b] ?: continue
                     val active = l.a in p.placed && l.b in p.placed
                     if (!l.supported) {
-                        // Bow unsupported links away from the hub so they never hide a real path.
-                        val mid = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
-                        val hub = centers[ProBlock.INVERTER] ?: mid
-                        val away = (mid - hub).let { if (it.getDistance() < 1f) Offset(0f, -1f) else it / it.getDistance() }
-                        val ctrl = mid + away * (size.minDimension * 0.22f)
-                        val path = Path().apply { moveTo(a.x, a.y); quadraticBezierTo(ctrl.x, ctrl.y, b.x, b.y) }
-                        drawPath(path, Palette.Coral.copy(alpha = if (active) 0.9f else 0.4f), style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
+                        // Each unsupported pair gets its own fixed lane around the tiles and its own dash rhythm.
+                        val (c1, c2) = unsupportedRoute(l.a, l.b, geo)
+                        val (s, e) = if (l.a.ordinal <= l.b.ordinal) a to b else b to a // routes are defined in canonical order
+                        val path = Path().apply { moveTo(s.x, s.y); cubicTo(c1.x, c1.y, c2.x, c2.y, e.x, e.y) }
+                        val dash = UNSUPPORTED_DASHES[unsupportedSlot(l.a, l.b)].map { it * density }.toFloatArray()
+                        drawPath(path, Palette.Coral.copy(alpha = if (active) 0.9f else 0.4f), style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(dash)))
                         continue
                     }
                     val block = l.other(ProBlock.INVERTER)
@@ -335,7 +393,8 @@ private fun Schematic(p: ProState, r: ProReading, selected: ProBlock, onSelect: 
         )
         layout(width, height) {
             // drawBehind sits inside the padding, so it shares these content coordinates.
-            if (centers != pos) centers = pos
+            val next = SchematicGeometry(pos, tileW.toFloat(), gap.toFloat(), midH.toFloat(), width.toFloat(), height.toFloat())
+            if (geo != next) geo = next
             order.zip(ps).forEach { (b, pl) ->
                 val c = pos.getValue(b)
                 pl.place((c.x - pl.width / 2f).toInt(), (c.y - pl.height / 2f).toInt())

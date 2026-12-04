@@ -161,6 +161,37 @@ class DailyJobsTest {
         assertEquals(p, Drill.answer(p, job, p.tried.first(), 50_000))
     }
 
+    @Test fun timedChoiceLocksBeforeFirstAnswerAndSurvivesSave() {
+        val day = 21_500L
+        val r0 = DrillRecord(lastDay = day - 1, daysPlayed = 5, streak = 1)
+        val job = checkNotNull(Drill.jobFor(r0, day, cases))
+        val timed = Drill.setTimed(Drill.fresh(day, job), true)
+        assertTrue(timed.timed)
+        // A running clock is never reset by switching back to Standard.
+        val ticking = DailyTimer.tick(timed, 7_000)
+        assertEquals(ticking, Drill.setTimed(ticking, false))
+        assertTrue(Drill.setTimed(ticking, false).elapsedMs > 0)
+        // Standard can still be changed before Timed is chosen.
+        assertTrue(Drill.setTimed(Drill.setTimed(Drill.fresh(day, job), false), true).timed)
+        // Saved before any answer: resumes timed with the elapsed time.
+        val restored = Json.decodeFromString<DrillRecord>(Json.encodeToString(Drill.keep(r0, ticking)))
+        assertEquals(ticking, Drill.resume(restored, day, job))
+        // An old save without a timed flag stays Standard and can still choose Timed.
+        val old = Json.decodeFromString<DailyProgress>("""{"day":$day,"caseId":"${job.caseId}","jobId":"${job.id}"}""")
+        assertFalse(old.timed)
+        assertTrue(Drill.setTimed(old, true).timed)
+    }
+
+    @Test fun practiceRestoreIsGuardedByDayAndJob() {
+        val day = 21_500L
+        val job = checkNotNull(Drill.jobFor(DrillRecord(), day, cases))
+        val p = Drill.answer(Drill.fresh(day, job), job, job.job.options.first { !it.correct }.id, 0)
+        assertEquals(p, Drill.restorePractice(p, day, job))
+        assertEquals(Drill.fresh(day + 1, job), Drill.restorePractice(p, day + 1, job))
+        assertEquals(Drill.fresh(day, job), Drill.restorePractice(p.copy(jobId = "C99:NOPE"), day, job))
+        assertEquals(Drill.fresh(day, job), Drill.restorePractice(null, day, job))
+    }
+
     @Test fun timerMathAndRewardRules() {
         assertEquals(0, DailyChallenge.targetSeconds(0)); assertFalse(DailyChallenge.timerUnlocked(0))
         assertEquals(120, DailyChallenge.targetSeconds(1)); assertTrue(DailyChallenge.targetSeconds(3) < DailyChallenge.targetSeconds(2))

@@ -466,8 +466,16 @@ object Drill {
         return (p.tried + listOfNotNull(p.last)).all { it in ids } && p.tried.none { id -> job.question(p.round).options.first { it.id == id }.correct }
     }
 
-    /** Switches an untouched attempt to (or from) the optional clock; once an answer is in, the mode is fixed. */
-    fun setTimed(p: DailyProgress, timed: Boolean): DailyProgress = if (p.started) p else p.copy(timed = timed, elapsedMs = 0)
+    /**
+     * Chooses the clock for an untouched attempt. Timed commits at once and locks: the clock is already running, so neither
+     * an answer nor a switch back to Standard changes the mode or resets elapsed time. Standard stays switchable until then.
+     */
+    fun setTimed(p: DailyProgress, timed: Boolean): DailyProgress =
+        if (p.started || p.timed) p else p.copy(timed = timed, elapsedMs = 0)
+
+    /** Practice progress restored after Activity recreation: only if it is for this day and job and is internally consistent. */
+    fun restorePractice(p: DailyProgress?, day: Long, job: DailyJob): DailyProgress =
+        p?.takeIf { it.day == day && it.caseId == job.caseId && it.jobId == job.id && valid(it, job) } ?: fresh(day, job)
 
     /**
      * Applies one answer. A wrong pick stays marked and costs this round's first-try credit; a repeated or post-solve pick
