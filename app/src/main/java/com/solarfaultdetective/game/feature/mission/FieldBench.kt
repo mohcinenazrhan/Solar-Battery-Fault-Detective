@@ -46,7 +46,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -462,10 +464,10 @@ private fun CurveBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
     val cur = Field.current(case, state) ?: return
     val slots = f.slots
     val idx = slots.indexOfFirst { it.id == cur.key }.coerceAtLeast(0)
-    // Only what the player has looked at: the logged readings and the time on screen, at their place on the day axis.
-    val shown = slots.withIndex().filter { (_, sl) -> sl.id == cur.key || sl.id in state.fieldSamples }
-        .mapNotNull { (i, sl) -> Field.sampleAt(case, sl.id)?.let { ChartPoint(i, it, sl.id in state.fieldSamples) } }
-    CurveChart(shown, slots.size, idx, cur.ratingW)
+    val readings = slots.mapNotNull { slot -> Field.sampleAt(case, slot.id) }
+    val topW = readings.maxOf { maxOf(it.expectedPvW, it.pvW, cur.ratingW) }
+    val shown = readings.filter { it.key == cur.key || it.key in state.fieldSamples }
+    CurveChart(shown, state.fieldSamples, readings.first().time, readings.last().time, cur, topW)
     Spacer(Modifier.height(6.dp))
     var drag by rememberSaveable { mutableStateOf<Float?>(null) }
     Slider(
@@ -485,60 +487,75 @@ private fun CurveBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
         slots.forEach { s -> Chip(s.time, s.id == cur.key, Modifier.widthIn(min = 64.dp), "${s.day} ${s.time}") { onSelect(s.id) } }
     }
     Spacer(Modifier.height(8.dp))
-    Row(
-        Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp)
-            .clearAndSetSemantics {
-                contentDescription = "${cur.label}: light ${cur.lightWm2} watts per square metre, the light could give about ${cur.expectedPvW} watts, " +
-                    "output ${cur.pvW} watts. Inverter rating ${cur.ratingW} watts."
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier.weight(1f))
-        BigValue("COULD GIVE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier.weight(1f))
-        BigValue("OUTPUT", kw(cur.pvW), Palette.Gold, Modifier.weight(1f))
-    }
+    Text(cur.time, color = Palette.Steel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+    MonitorPanel(
+        "${cur.label}: light ${cur.lightWm2} watts per square metre, the light could give about ${cur.expectedPvW} watts, " +
+            "output ${cur.pvW} watts. Inverter rating ${cur.ratingW} watts.",
+        LocalDensity.current.fontScale > 1.3f,
+        listOf(
+            Triple("LIGHT", "${cur.lightWm2} W/m²", Palette.Text),
+            Triple("POTENTIAL", "≈ ${kw(cur.expectedPvW)}", Palette.Muted),
+            Triple("OUTPUT", kw(cur.pvW), Palette.Gold),
+        ),
+    )
 }
 
-private data class ChartPoint(val slot: Int, val s: Field.Sample, val logged: Boolean)
-
-/**
- * Output (solid gold) and what the light could give (hollow) at the logged times and the time on screen only, placed on a
- * fixed day axis, with the inverter's nameplate rating line. Nothing is drawn for times the player has not looked at, and
- * no point is marked as meaning anything: reading the chart is the player's job.
- */
+/** Plots only the current and logged samples on a fixed power and time scale. */
 @Composable
-private fun CurveChart(points: List<ChartPoint>, slotCount: Int, selected: Int, ratingW: Int) {
-    if (points.isEmpty()) return
-    val top = (points.maxOf { maxOf(it.s.expectedPvW, it.s.pvW) }.coerceAtLeast(ratingW) * 1.15f).coerceAtLeast(1f)
-    val logged = points.filter { it.logged }
+private fun CurveChart(
+    shown: List<Field.Sample>, loggedKeys: List<String>, start: String, end: String, current: Field.Sample, topW: Int,
+) {
+    val logged = shown.filter { it.key in loggedKeys }
+    val startMin = Field.minutes(start)
+    val endMin = Field.minutes(end)
+    val spanMin = (endMin - startMin).coerceAtLeast(1)
+    val topKw = (topW / 1000 + 1).coerceAtLeast(2)
     val spoken = if (logged.isEmpty()) "No readings logged yet." else
-        "${logged.size} logged: " + logged.joinToString("; ") { "${it.s.time}, light ${it.s.lightWm2}, could give about ${it.s.expectedPvW} watts, output ${it.s.pvW} watts" } + "."
-    Box(
-        Modifier.fillMaxWidth().height(150.dp).panel(Radius.Medium, fill = Palette.NavyDeep).padding(10.dp)
-            .clearAndSetSemantics { contentDescription = "Output chart. Inverter rating line at $ratingW watts. $spoken" },
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height
-            val pad = 8.dp.toPx()
-            fun x(i: Int) = if (slotCount < 2) w / 2 else pad + (w - 2 * pad) * i / (slotCount - 1)
-            fun y(v: Int) = h - h * v / top
-            val ry = y(ratingW)
-            drawLine(Palette.Steel.copy(alpha = 0.8f), Offset(0f, ry), Offset(w, ry), strokeWidth = 1.5.dp.toPx(),
-                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-            val sx = x(selected.coerceIn(0, (slotCount - 1).coerceAtLeast(0)))
-            drawLine(Palette.Text.copy(alpha = 0.5f), Offset(sx, 0f), Offset(sx, h), strokeWidth = 1.dp.toPx())
-            if (logged.size >= 2) {
-                val out = Path().apply { logged.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.slot), y(p.s.pvW)) else lineTo(x(p.slot), y(p.s.pvW)) } }
-                drawPath(out, Palette.Gold.copy(alpha = 0.7f), style = Stroke(width = 2.dp.toPx()))
-            }
-            points.forEach { p ->
-                drawCircle(Palette.Muted, radius = 4.dp.toPx(), center = Offset(x(p.slot), y(p.s.expectedPvW)), style = Stroke(width = 1.5.dp.toPx()))
-                drawCircle(Palette.Gold, radius = if (p.logged) 5.dp.toPx() else 4.dp.toPx(), center = Offset(x(p.slot), y(p.s.pvW)),
-                    style = if (p.logged) androidx.compose.ui.graphics.drawscope.Fill else Stroke(width = 2.dp.toPx()))
+        "${logged.size} logged: " + logged.joinToString(". ") {
+            "${it.time}, light ${it.lightWm2} watts per square metre, potential ${it.expectedPvW} watts, output ${it.pvW} watts"
+        } + "."
+    Column(Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.NavyDeep).padding(8.dp)) {
+        CappedText {
+            val m = rememberTextMeasurer()
+            Canvas(Modifier.fillMaxWidth().height(156.dp).clearAndSetSemantics {
+                contentDescription = "Output chart, $start to $end. Inverter rating ${current.ratingW} watts. $spoken"
+            }) {
+                val left = 28.dp.toPx()
+                val right = size.width - 19.dp.toPx()
+                val top = 23.dp.toPx()
+                val bottom = size.height - 21.dp.toPx()
+                fun x(minute: Int) = left + (right - left) * (minute - startMin) / spanMin
+                fun y(watts: Int) = bottom - (bottom - top) * watts / (topKw * 1000)
+                val tick = TextStyle(color = Palette.Muted, fontSize = 10.sp, fontFamily = SolarFonts.Mono)
+                val caption = tick.copy(color = Palette.Steel, fontWeight = FontWeight.SemiBold)
+                label(m, "POWER, kW", caption, left, 0f)
+                label(m, "Rating ${kw(current.ratingW)}", caption, right, 0f, alignX = 1f)
+                for (level in 0..topKw step (topKw / 3).coerceAtLeast(1)) {
+                    val lineY = y(level * 1000)
+                    drawLine(Palette.LineSoft, Offset(left, lineY), Offset(right, lineY), strokeWidth = 1.dp.toPx())
+                    label(m, "$level", tick, left - 6.dp.toPx(), lineY, alignX = 1f, alignY = 0.5f)
+                }
+                val ratingY = y(current.ratingW)
+                drawLine(Palette.Steel, Offset(left, ratingY), Offset(right, ratingY), strokeWidth = 1.5.dp.toPx(), pathEffect = dash())
+                val selectedX = x(Field.minutes(current.time))
+                drawLine(Palette.Text.copy(alpha = 0.45f), Offset(selectedX, top), Offset(selectedX, bottom), strokeWidth = 1.dp.toPx())
+                val mid = ((startMin + spanMin / 2 + 30) / 60 * 60).coerceIn(startMin, endMin)
+                for ((minute, time) in listOf(startMin to start, mid to Field.clock(mid), endMin to end)) {
+                    label(m, time, tick, x(minute), bottom + 5.dp.toPx(), alignX = 0.5f)
+                }
+                logged.zipWithNext().forEach { (a, b) ->
+                    drawLine(Palette.Gold.copy(alpha = 0.7f), Offset(x(Field.minutes(a.time)), y(a.pvW)),
+                        Offset(x(Field.minutes(b.time)), y(b.pvW)), strokeWidth = 2.dp.toPx())
+                }
+                shown.forEach { sample ->
+                    val sampleX = x(Field.minutes(sample.time))
+                    drawCircle(Palette.Muted, 6.dp.toPx(), Offset(sampleX, y(sample.expectedPvW)), style = Stroke(1.5.dp.toPx()))
+                    drawCircle(Palette.Gold, 4.dp.toPx(), Offset(sampleX, y(sample.pvW)),
+                        style = if (sample.key in loggedKeys) androidx.compose.ui.graphics.drawscope.Fill else Stroke(2.dp.toPx()))
+                }
             }
         }
-        Text("Rating ${kw(ratingW)}", color = Palette.Steel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.TopEnd))
-        Text("● output   ○ light could give", color = Palette.Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart))
+        Text("● Output   ○ Potential", color = Palette.Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp))
     }
 }
 

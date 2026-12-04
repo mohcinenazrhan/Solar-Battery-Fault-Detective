@@ -21,7 +21,7 @@
     "kind": "CLIP_CURVE",
     "clue": "CEILING_FLAT",
     "title": "Output curve",
-    "intro": "Scrub today's clear-sky curve and log the light beside the output. The model shows what the light could give and the inverter's rating line. Nothing at the real house is switched.",
+    "intro": "Scrub the day. Log the potential and measured output.",
     "cta": "Open output curve",
     "instruction": "Open the output curve. Log times across the day with clearly different light, record the comparison, then say what your readings show.",
     "question": "Compare output with the light in your readings. What do they show?",
