@@ -19,6 +19,30 @@
     "timeLabel": "14:20", "afterTimeLabel": "14:30",
     "staleAgeMin": 195, "staleLoadW": 450
   },
+  "field": {
+    "kind": "REFERENCE_LOAD",
+    "clue": "SNAPSHOT_AGE",
+    "title": "Reference load bench",
+    "intro": "Step the modelled house demand and compare the live local meter with the dashboard's saved sample. Nothing at a real house is switched.",
+    "cta": "Open reference load bench",
+    "instruction": "Open the reference load bench. Log the house at one demand, step to a demand at least 0.5 kW away and log that too, then record the comparison and say why the dashboard did or did not move.",
+    "question": "The local meter followed the demand, but the dashboard kept the same value and the same stamp. What does that show?",
+    "levels": [
+      {"id": "ref900", "label": "Light demand", "loadW": 900},
+      {"id": "ref1800", "label": "Typical demand", "loadW": 1800},
+      {"id": "ref2700", "label": "Heavy demand", "loadW": 2700}
+    ],
+    "interpretations": [
+      {"id": "FIXED_ERROR", "label": "A fixed error: the dashboard is always off by the same amount", "correct": false,
+       "feedback": "A fixed error would move with the load, keeping the same gap to the meter. The dashboard stayed at {gwLoadW} W while the local meter moved, so the gap kept changing."},
+      {"id": "FROZEN_FEED", "label": "The dashboard is frozen on an old sample and is not following the house", "correct": true,
+       "feedback": "Right: the stamp and the value never moved."},
+      {"id": "LOAD_FELL", "label": "The house is really using less power now", "correct": false,
+       "feedback": "A real fall would show on the local meter too. It follows the modelled demand and reads {loadW} W at the inspected level; only the dashboard stays at {gwLoadW} W, a {gwAge}-old sample."},
+      {"id": "METER_WRONG", "label": "The local meter is the one that is wrong", "correct": false,
+       "feedback": "The local meter moved with every demand you set and agrees with solar less battery charge. The reading that never changed is the dashboard's."}
+    ]
+  },
   "proofClue": "GW_LOG_STALE",
   "requiredClues": ["SNAPSHOT_AGE", "GW_LOG_STALE", "LOCAL_STEADY"],
   "clues": [

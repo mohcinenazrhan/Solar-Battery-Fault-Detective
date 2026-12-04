@@ -7,8 +7,9 @@ import org.junit.Test
 
 /** C04 / C05 / C06 driven through the real bundled JSON: inspection, wrong choices, gates, verification, snapshots. */
 class UtilityCasesTest {
-    private val c04 = loadCase("c04_sensor_gone_silent.json")
-    private val c05 = loadCase("c05_the_inverter_warning.json")
+    // The original one-tap evidence paths: C04 and C05 gained benches later (see HandsOnMissionsTest for the gated paths).
+    private val c04 = loadLegacyCase("c04_sensor_gone_silent.json")
+    private val c05 = loadLegacyCase("c05_the_inverter_warning.json")
     private val c06 = loadCase("c06_grid_not_available.json")
     private val c03 = loadLegacyCase("c03_battery_not_charging.json")
 

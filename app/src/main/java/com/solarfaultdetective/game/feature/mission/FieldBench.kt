@@ -102,7 +102,15 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     var acted by remember { mutableStateOf(false) }
     var tone by remember { mutableStateOf(Tone.Neutral) }
     var last by remember { mutableStateOf<Intent?>(null) }
+    // The mat setting just before a card or export action: unchanged afterwards means the engine refused it.
+    var before by remember { mutableStateOf<List<String>>(emptyList()) }
+    // One reading is enough on the profile mat; every other bench compares at least two.
+    val needed = if (f.kind == FieldKind.PROFILE_MAT) 1 else 2
     fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; dispatch(i) }
+    // Mat actions: the engine leaves the setting untouched when it refuses a card; a repeated export check is not a refusal.
+    val matAction = f.kind == FieldKind.PROFILE_MAT && acted && (last is Intent.FieldPlace || last == Intent.FieldAdjust(Field.EXPORT))
+    val matRefused = matAction && state.feedback.isNotBlank() && state.fieldSetting == before &&
+        (last is Intent.FieldPlace || before.getOrNull(2) != Field.EXPORT)
     SolarSheet(onDismiss = onClose) {
         SheetTitle(f.title, f.intro) { Pill(if (done) "RECORDED" else "VIRTUAL", if (done) Palette.Good else Palette.Steel) }
         when (f.kind) {
@@ -117,6 +125,12 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.DAYLIGHT_DIAL -> DialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.REFERENCE_LOAD -> ReferenceLoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.PROFILE_MAT -> ProfileMatBench(
+                case, f, state, rejection = if (matRefused) state.feedback else null,
+                onPlace ={ card, slot -> before = state.fieldSetting; act(Intent.FieldPlace(card, slot)) },
+                onExport = { before = state.fieldSetting; act(Intent.FieldAdjust(Field.EXPORT)) },
+            )
         }
         Spacer(Modifier.height(10.dp))
         val current = Field.current(case, state)
@@ -128,23 +142,25 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
                 else if (done) CtaButton("Back to inspecting", m, minHeight = MissionCtaHeight, onClick = onClose)
                 else CtaButton(
                     if (state.fieldAsk) "Comparison ready" else "Record comparison", m, status = "${state.fieldSamples.size} readings logged",
-                    locked = state.fieldSamples.size < 2 || state.fieldAsk, minHeight = MissionCtaHeight,
+                    locked = state.fieldSamples.size < needed || state.fieldAsk, minHeight = MissionCtaHeight,
                 ) { act(Intent.FieldRecord, Tone.Caution) }
             },
         )
         // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.
-        if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
-        if (acted && state.feedback.isNotBlank() && !(state.fieldAsk && last == Intent.FieldRecord)) {
+        if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question), f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
+        // A refused mat action is shown inline under the slots instead.
+        if (acted && state.feedback.isNotBlank() && !matRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord
             FeedbackPanel(
                 when {
                     recorded -> "New clue recorded"
                     last is Intent.FieldInterpret -> "Not quite"
+                    matAction -> if (last is Intent.FieldPlace) "Card placed" else "Export checked"
                     tone == Tone.Caution -> "Not conclusive yet"
                     else -> "Bench"
                 },
                 Modifier.padding(top = 10.dp),
-                tone = if (recorded) Tone.Success else tone,
+                tone = if (recorded) Tone.Success else if (matAction) Tone.Neutral else tone,
                 body = state.feedback,
             )
         } else if (done && state.fieldRecord.isNotBlank()) {
@@ -903,13 +919,13 @@ private fun TrialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: (
 
 /** Asked once the logged readings make a valid comparison. Each option is a 48 dp radio row; wrong picks stay marked. */
 @Composable
-private fun InterpretPanel(f: FieldDef, state: MissionState, onPick: (String) -> Unit) {
+private fun InterpretPanel(question: String, f: FieldDef, state: MissionState, onPick: (String) -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(top = 10.dp).panel(Radius.Large, border = Palette.Accent.copy(alpha = 0.8f)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("YOUR READING", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
-        Text(f.question.ifBlank { "What do your readings show?" }, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(question.ifBlank { "What do your readings show?" }, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
         Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             f.interpretations.forEach { c ->
                 val ruled = c.id in state.fieldWrong
@@ -962,6 +978,14 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                     r.label, if (r.logId.isBlank()) "No log line chosen" else "${r.logTime} ${r.logCode}",
                     when { r.logId.isBlank() -> "Unpaired"; !r.holdLogged -> "Not a hold"; r.matched -> "Same moment" else -> "Other moment" },
                     if (r.matched && r.holdLogged) Palette.Good else Palette.Caution,
+                )
+                FieldKind.REFERENCE_LOAD -> Quad(
+                    "${r.label} · meter ${r.houseW} W", "Dashboard ${r.dashboardW} W · ${r.feedTime}", "Gap ${signed(r.offsetW)}",
+                    if (r.offsetW != 0) Palette.Caution else Palette.Good,
+                )
+                FieldKind.PROFILE_MAT -> Quad(
+                    r.label, "${r.commissionedProfile} vs ${r.loadedProfile}", if (r.exportObserved) "Export ${r.exportW} W" else "No export check",
+                    if (r.cardsOk && r.exportObserved) Palette.Good else Palette.Caution,
                 )
                 FieldKind.SHADE_FRAME -> Quad("${r.label} · ${r.panels} panels", "${r.lightWm2} W/m² · ${r.pvW} W", "${r.perPanelW} W/panel", Palette.Gold)
                 FieldKind.RECOVERY_TIMELINE -> Quad(

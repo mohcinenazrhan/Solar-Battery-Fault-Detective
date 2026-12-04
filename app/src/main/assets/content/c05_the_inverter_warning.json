@@ -16,6 +16,35 @@
     "condition": "DAY", "irradianceWm2": 820, "timeLabel": "13:05",
     "profileLoaded": "Profile A · export held", "profileCommissioned": "Profile B · export allowed"
   },
+  "field": {
+    "kind": "PROFILE_MAT",
+    "clue": "PROFILE_DIFF",
+    "title": "Profile comparison mat",
+    "intro": "Sort the evidence cards into Commissioned and Loaded now, then check export for that pair. Virtual only.",
+    "cta": "Open comparison mat",
+    "instruction": "Open the comparison mat. Put the saved commissioning record in Commissioned and the inverter's own report in Loaded now, check export for that pair, log the reading and record the comparison.",
+    "question": "The record and the inverter report name different profiles, and export reads {exportW} W with {curtailW} W held back. What does that show?",
+    "cards": [
+      {"id": "report", "source": "Inverter · control block, {time}", "title": "Inverter report", "role": "LOADED", "text": "The control profile the inverter is running now."},
+      {"id": "event", "source": "Inverter · event log", "title": "Inverter event", "role": "OTHER", "text": "Latest event {event}: a control profile disagreement.",
+       "reject": "The event log says a profile disagreement exists, but it names neither profile. Use the card that states a profile itself."},
+      {"id": "record", "source": "Gateway · saved at commissioning", "title": "Commissioning record", "role": "COMMISSIONED", "text": "The control profile this system was commissioned with."},
+      {"id": "grid", "source": "Local meter", "title": "Grid status", "role": "OTHER", "text": "Grid {grid} and normal at the meter.",
+       "reject": "Grid status is normal and says nothing about which control profile was saved or is loaded. Look for the cards that state a profile."},
+      {"id": "battery", "source": "Battery · state of charge", "title": "Battery report", "role": "OTHER", "text": "State of charge {soc}: full, taking no charge.",
+       "reject": "The battery report explains why it is not charging, not which profile is loaded. Look for the cards that state a profile."}
+    ],
+    "interpretations": [
+      {"id": "BATTERY_FULL", "label": "Export is zero only because the battery is full", "correct": false,
+       "feedback": "A full battery takes no charge, so the spare solar should go to the grid. Here {curtailW} W of surplus is held back while export reads {exportW} W, and the two profiles differ."},
+      {"id": "PROFILES_MATCH", "label": "Both cards describe the same profile, so profiles are not the issue", "correct": false,
+       "feedback": "Read the slots again: the record says {commissionedProfile} and the inverter reports {loadedProfile}. They are different."},
+      {"id": "PROFILE_DIFFERS", "label": "The inverter is running a different profile from the commissioned one, and surplus is being held back", "correct": true,
+       "feedback": "Right: the loaded profile is not the commissioned one."},
+      {"id": "RECORD_STALE", "label": "The commissioning record is just out of date", "correct": false,
+       "feedback": "Nothing in your cards says the saved record changed. It is the inverter's own report that differs from it."}
+    ]
+  },
   "proofClue": "PROFILE_DIFF",
   "requiredClues": ["PROFILE_EVENT", "PROFILE_DIFF", "EXPORT_HELD"],
   "clues": [

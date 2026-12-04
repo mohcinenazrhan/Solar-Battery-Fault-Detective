@@ -28,6 +28,10 @@ enum class FieldKind {
     PATH_TRACE,
     /** Step through charge requests and controller responses and pair a refused request with its logged hold while the path is closed (C03 Callout B). */
     REQUEST_STEPS,
+    /** Step the modelled house demand through reference levels and compare the live local meter with a dashboard sample that never moves (C04). */
+    REFERENCE_LOAD,
+    /** Sort sourced evidence cards into Commissioned and Loaded now slots, then observe export at fixed modelled conditions (C05). */
+    PROFILE_MAT,
 }
 
 /**
@@ -76,6 +80,21 @@ data class FieldZone(
 /** One controller log line (C03B). [requestId] names the request a hold entry answers; blank for unrelated lines. */
 @Serializable data class FieldLogLine(val id: String, val time: String, val code: String, val text: String, val hold: Boolean, val requestId: String = "")
 
+/** What an evidence card on the profile mat states. Only one card per case states each profile; the rest are context. */
+@Serializable
+enum class FieldCardRole { COMMISSIONED, LOADED, OTHER }
+
+/**
+ * A sourced evidence card for the profile mat (C05). A [FieldCardRole.COMMISSIONED] or [FieldCardRole.LOADED] card shows the
+ * case's own profile text for that role ([SimParams.profileCommissioned] / [SimParams.profileLoaded]); nothing is parsed out of
+ * free text. [text] and [source] may hold simulation tokens. [reject] explains why a context card does not belong in a slot.
+ */
+@Serializable
+data class FieldCard(
+    val id: String, val source: String, val title: String, val text: String,
+    val role: FieldCardRole = FieldCardRole.OTHER, val reject: String = "",
+)
+
 /** One way to read a bench comparison; the clue is recorded only when the correct reading is chosen for a valid comparison. */
 @Serializable data class FieldChoice(val id: String, val label: String, val correct: Boolean, val feedback: String)
 
@@ -103,6 +122,7 @@ data class FieldDef(
     val links: List<FieldLink> = emptyList(),
     val requests: List<FieldRequest> = emptyList(),
     val logLines: List<FieldLogLine> = emptyList(),
+    val cards: List<FieldCard> = emptyList(),
     /** When non-empty, a valid comparison must also be interpreted: the player picks one reading before the clue is recorded. */
     val interpretations: List<FieldChoice> = emptyList(),
     /** The neutral question asked with [interpretations]. */
@@ -125,6 +145,11 @@ object Field {
     const val DAY_WM2 = 300
     /** C17: a dashboard sample older than this while the house has changed state counts as stale. */
     private const val STALE_MIN = 15
+    /** C05 mat: the two drop targets, the tray they return to, and the setting token for "export observed for this pair". */
+    const val SLOT_COMMISSIONED = "commissioned"
+    const val SLOT_LOADED = "loaded"
+    const val TRAY = "tray"
+    const val EXPORT = "export"
 
     /** One reading as the bench shows it. Unused values are -1 / blank for the bench kind. */
     data class Sample(
@@ -174,6 +199,16 @@ object Field {
         val holdLogged: Boolean = false,
         val matched: Boolean = false,
         val pathClosed: Boolean = true,
+        /** C05: card ids in the Commissioned and Loaded now slots (blank = empty), the profile text each card states, whether the pair is right, and the export observed for it. */
+        val commissionedCard: String = "",
+        val loadedCard: String = "",
+        val commissionedProfile: String = "",
+        val loadedProfile: String = "",
+        val cardsOk: Boolean = false,
+        val exportObserved: Boolean = false,
+        val surplusW: Int = -1,
+        val exportW: Int = -1,
+        val heldW: Int = -1,
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -192,6 +227,12 @@ object Field {
             FieldKind.LOAD_TOGGLE -> s.fieldSetting.filter { id -> f.loads.any { it.id == id } }.sorted()
             FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE, FieldKind.DAYLIGHT_DIAL -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
             FieldKind.METER_COMPARE, FieldKind.FLOW_COMPARE -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: f.levels.first().id)
+            FieldKind.REFERENCE_LOAD -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: defaultLevel(case).id)
+            FieldKind.PROFILE_MAT -> listOf(
+                s.fieldSetting.getOrNull(0).orEmpty().takeIf { id -> f.cards.any { it.id == id } }.orEmpty(),
+                s.fieldSetting.getOrNull(1).orEmpty().takeIf { id -> f.cards.any { it.id == id } }.orEmpty(),
+                if (s.fieldSetting.getOrNull(2) == EXPORT) EXPORT else "",
+            )
             FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
             FieldKind.SHADE_FRAME -> listOf(s.fieldSetting.firstOrNull { id -> f.zones.any { it.id == id } } ?: f.zones.first().id)
             FieldKind.TRIAL_BENCH -> s.fieldSetting.filter { id -> f.factors.any { it.id == id } }.distinct().sorted()
@@ -202,6 +243,9 @@ object Field {
             )
         }
     }
+
+    /** The reference level matching the inspected house load (C04), else the first. */
+    fun defaultLevel(case: CaseDef): FieldLevel = case.field!!.levels.let { ls -> ls.firstOrNull { it.loadW == case.sim.loadW } ?: ls.first() }
 
     /** The slot matching the inspected sample (last day at the case's time), else the last slot. */
     fun defaultSlot(case: CaseDef): FieldSlot {
@@ -214,6 +258,7 @@ object Field {
         FieldKind.LOAD_TOGGLE -> "off:" + setting.sorted().joinToString(",")
         FieldKind.TRIAL_BENCH -> "trial:" + setting.sorted().joinToString(",")
         FieldKind.REQUEST_STEPS -> "pair:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
+        FieldKind.PROFILE_MAT -> "mat:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}:${if (setting.getOrNull(2) == EXPORT) 1 else 0}"
         else -> setting.firstOrNull().orEmpty()
     }
 
@@ -297,6 +342,31 @@ object Field {
                     lightWm2 = slot.lightWm2, day = slot.day, time = slot.time,
                 )
             }
+            FieldKind.REFERENCE_LOAD -> {
+                val level = f.levels.firstOrNull { it.id == key } ?: return null
+                // The local meter follows the modelled demand; the dashboard keeps the authored snapshot, with the stamp it was taken at.
+                val v = SimView(sim.copy(loadW = level.loadW), faultActive = true, lockout = false, minutes = 0)
+                Sample(
+                    key, level.label, houseW = v.loadW, pvW = v.pvPowerW, dashboardW = v.gatewayLoadW,
+                    time = v.timeLabel, feedTime = clock(minutes(v.timeLabel) - v.feedAgeMin), feedAgeMin = v.feedAgeMin,
+                )
+            }
+            FieldKind.PROFILE_MAT -> {
+                val parts = key.removePrefix("mat:").split(':')
+                if (!key.startsWith("mat:") || parts.size != 3) return null
+                val a = parts[0].takeIf { it.isNotBlank() }?.let { id -> f.cards.firstOrNull { it.id == id } ?: return null }
+                val b = parts[1].takeIf { it.isNotBlank() }?.let { id -> f.cards.firstOrNull { it.id == id } ?: return null }
+                val exp = parts[2] == "1"
+                val v = Sim.faulted(case)
+                Sample(
+                    key, "${a?.title ?: "Empty"} + ${b?.title ?: "Empty"}${if (exp) " · export checked" else ""}",
+                    houseW = v.loadW, pvW = v.pvPowerW, time = v.timeLabel,
+                    commissionedCard = a?.id.orEmpty(), loadedCard = b?.id.orEmpty(),
+                    commissionedProfile = a?.let { cardProfile(case, it) }.orEmpty(), loadedProfile = b?.let { cardProfile(case, it) }.orEmpty(),
+                    cardsOk = a != null && b != null && a.id != b.id && a.role == FieldCardRole.COMMISSIONED && b.role == FieldCardRole.LOADED,
+                    exportObserved = exp, surplusW = v.surplusW, exportW = v.exportW, heldW = v.curtailedW,
+                )
+            }
             FieldKind.PATH_TRACE -> {
                 val l = f.links.firstOrNull { it.id == key } ?: return null
                 val v = Sim.faulted(case)
@@ -340,6 +410,16 @@ object Field {
         return Math.round((case.sim.pvPowerW - clearW).coerceAtLeast(0).toDouble() * z.panels / shadedPanels).toInt()
     }
 
+    /** "14:20" style clock text for a minute count (wraps past midnight). */
+    fun clock(min: Int): String = (((min % 1440) + 1440) % 1440).let { "%02d:%02d".format(java.util.Locale.US, it / 60, it % 60) }
+
+    /** The profile text a card states, taken from the case's own fields by role; context cards state none. */
+    fun cardProfile(case: CaseDef, c: FieldCard): String = when (c.role) {
+        FieldCardRole.COMMISSIONED -> case.sim.profileCommissioned
+        FieldCardRole.LOADED -> case.sim.profileLoaded
+        FieldCardRole.OTHER -> ""
+    }
+
     private fun no(text: String) = Verdict(false, text)
 
     /** Whether the logged readings prove the bench clue, with player-facing feedback either way. */
@@ -358,7 +438,44 @@ object Field {
             FieldKind.DAYLIGHT_DIAL -> dialVerdict(xs)
             FieldKind.PATH_TRACE -> traceVerdict(xs)
             FieldKind.REQUEST_STEPS -> requestVerdict(xs)
+            FieldKind.REFERENCE_LOAD -> referenceVerdict(xs)
+            FieldKind.PROFILE_MAT -> matVerdict(xs)
         }
+    }
+
+    private fun referenceVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log the house at one demand, step the demand to another level, then log again. One reading can't show whether the dashboard follows the house.")
+        val lo = xs.minBy { it.houseW }; val hi = xs.maxBy { it.houseW }
+        if (hi.houseW - lo.houseW < LEVEL_STEP_W) return no("Those demands are too close together to tell. Log levels at least 0.5 kW apart.")
+        if (xs.any { it.feedAgeMin <= STALE_MIN }) return no("The dashboard sample is fresh at these readings, so there is no old snapshot to explain. Check the stamp against the model time.")
+        if (xs.map { it.dashboardW }.distinct().size > 1 || xs.map { it.feedTime }.distinct().size > 1)
+            return no("The dashboard value or its stamp changed between your readings, so it is following the house. Compare readings where both stay the same.")
+        if (xs.all { abs(it.dashboardW - it.houseW) <= MATCH_W }) return no("The dashboard and the local meter agree at these demands. There is nothing to record.")
+        val d = lo.dashboardW
+        return Verdict(
+            true,
+            "Recorded: the local meter followed the modelled demand, ${lo.houseW} W then ${hi.houseW} W, while the dashboard stayed at $d W with the same ${lo.feedTime} stamp " +
+                "against model time ${lo.time} (${SimView.age(lo.feedAgeMin)} old). The gap changed from ${signedW(d - lo.houseW)} to ${signedW(d - hi.houseW)}, so it is not a fixed error, " +
+                "and the local meter shows the house did not really fall to $d W. The dashboard is frozen on an old sample.",
+        )
+    }
+
+    private fun signedW(w: Int) = (if (w > 0) "+" else "") + "$w W"
+
+    private fun matVerdict(xs: List<Sample>): Verdict {
+        if (xs.isEmpty()) return no("Place the commissioning record and the inverter report in their slots, check export, then log the reading.")
+        val full = xs.filter { it.commissionedCard.isNotBlank() && it.loadedCard.isNotBlank() }
+        if (full.isEmpty()) return no("A reading needs a card in both slots. Fill Commissioned and Loaded now before you log.")
+        val right = full.filter { it.cardsOk }
+        if (right.isEmpty()) return no("The cards you logged do not make the comparison: Commissioned needs the saved record and Loaded now needs the inverter's own report.")
+        val seen = right.firstOrNull { it.exportObserved }
+            ?: return no("The cards are right, but you have not observed export for this pair. Tap Check export at the modelled conditions, then log the reading again.")
+        if (seen.commissionedProfile == seen.loadedProfile) return no("The two cards state the same profile, so there is nothing to compare.")
+        return Verdict(
+            true,
+            "Recorded: the commissioning record says ${seen.commissionedProfile}, but the inverter reports ${seen.loadedProfile} now. In the same modelled conditions, with solar " +
+                "${seen.pvW} W, house ${seen.houseW} W and ${seen.surplusW} W of surplus, export read ${seen.exportW} W with ${seen.heldW} W held back. The loaded profile is not the commissioned one.",
+        )
     }
 
     private fun dialVerdict(xs: List<Sample>): Verdict {
@@ -631,6 +748,18 @@ object Field {
                     val l = f.links.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown branch.")
                     ok(s.copy(fieldSetting = listOf(l.id), feedback = ""))
                 }
+                FieldKind.REFERENCE_LOAD -> {
+                    val level = f.levels.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown demand level.")
+                    val v = sampleAt(case, level.id)!!
+                    ok(s.copy(fieldSetting = listOf(level.id), feedback = "Model: house demand ${level.loadW} W. Local meter ${v.houseW} W; dashboard still ${v.dashboardW} W, stamped ${v.feedTime}."))
+                }
+                FieldKind.PROFILE_MAT -> {
+                    if (intent.id != EXPORT) return reject(Reject.UNKNOWN_ID, "Unknown mat control.")
+                    val now = setting(case, s)
+                    if (now[0].isBlank() || now[1].isBlank()) return reject(Reject.INCONCLUSIVE, "Place a card in both slots first. Export is checked for the pair you have placed.")
+                    val v = sampleAt(case, key(case, now.take(2) + EXPORT))!!
+                    ok(s.copy(fieldSetting = now.take(2) + EXPORT, feedback = "Export checked for this pair: solar ${v.pvW} W, house ${v.houseW} W, ${v.surplusW} W spare. Export reads ${v.exportW} W with ${v.heldW} W held back."))
+                }
                 FieldKind.REQUEST_STEPS -> {
                     val now = setting(case, s)
                     val next = when {
@@ -642,7 +771,10 @@ object Field {
                     ok(s.copy(fieldSetting = next, feedback = ""))
                 }
             }
+            is Intent.FieldPlace -> place(case, f, s, intent)
             Intent.FieldLog -> {
+                if (f.kind == FieldKind.PROFILE_MAT && setting(case, s).take(2).any { it.isBlank() })
+                    return reject(Reject.INCONCLUSIVE, "Place a card in both slots first. A reading needs a Commissioned card and a Loaded now card.")
                 val k = key(case, setting(case, s))
                 val v = sampleAt(case, k)!!
                 if (k in s.fieldSamples) ok(s.copy(feedback = "Already logged: ${v.label}. Change the setting to log a new reading."))
@@ -655,7 +787,7 @@ object Field {
                 val v = verdict(case, s)
                 if (!v.ok) return reject(Reject.INCONCLUSIVE, v.text)
                 // The comparison is valid; benches with interpretations ask what it shows before anything is recorded.
-                if (f.interpretations.isNotEmpty()) return ok(s.copy(fieldAsk = true, feedback = f.question.ifBlank { "What do your readings show?" }))
+                if (f.interpretations.isNotEmpty()) return ok(s.copy(fieldAsk = true, feedback = Engine.render(case, f.question.ifBlank { "What do your readings show?" })))
                 record(case, f, s, v)
             }
             is Intent.FieldInterpret -> {
@@ -673,6 +805,35 @@ object Field {
             }
             else -> reject(Reject.NOT_APPLICABLE, "Not a field bench action.")
         }
+    }
+
+    /** C05: drop a card on a slot, or back on the tray. A wrong, duplicate or unrelated card is refused with the reason and nothing is placed. */
+    private fun place(case: CaseDef, f: FieldDef, s: MissionState, i: Intent.FieldPlace): Step {
+        fun reject(msg: String) = Step(s.copy(feedback = msg), Outcome.Rejected(Reject.MISREAD))
+        if (f.kind != FieldKind.PROFILE_MAT) return Step(s.copy(feedback = "This bench has no card slots."), Outcome.Rejected(Reject.NOT_APPLICABLE))
+        val card = f.cards.firstOrNull { it.id == i.cardId } ?: return Step(s.copy(feedback = "Unknown card."), Outcome.Rejected(Reject.UNKNOWN_ID))
+        val now = setting(case, s)
+        val idx = when (i.slotId) {
+            SLOT_COMMISSIONED -> 0
+            SLOT_LOADED -> 1
+            TRAY -> -1
+            else -> return Step(s.copy(feedback = "Unknown slot."), Outcome.Rejected(Reject.UNKNOWN_ID))
+        }
+        // A changed pair needs its own export check.
+        fun done(a: String, b: String, msg: String) = Step(s.copy(fieldSetting = listOf(a, b, ""), feedback = msg), Outcome.Accepted)
+        if (idx < 0) return if (card.id !in now.take(2)) Step(s.copy(feedback = ""), Outcome.Accepted)
+            else done(now[0].takeIf { it != card.id }.orEmpty(), now[1].takeIf { it != card.id }.orEmpty(), "Put ${card.title} back on the tray.")
+        val slotName = if (idx == 0) "Commissioned" else "Loaded now"
+        if (now[idx] == card.id) return Step(s.copy(feedback = ""), Outcome.Accepted)
+        if (now[1 - idx] == card.id) return reject("Duplicate: ${card.title} is already in ${if (idx == 0) "Loaded now" else "Commissioned"}. Each slot needs its own card.")
+        if (card.role == FieldCardRole.OTHER) return reject(Engine.render(case, card.reject.ifBlank { "${card.title} names neither profile, so it can't go in a slot." }))
+        val wanted = if (idx == 0) FieldCardRole.COMMISSIONED else FieldCardRole.LOADED
+        if (card.role != wanted) return reject(
+            if (idx == 0) "Swapped: ${card.title} shows what the inverter has loaded now, not what was commissioned. Put it in Loaded now, and put the saved commissioning record here."
+            else "Swapped: ${card.title} shows the commissioned profile, not what the inverter has loaded now. Put it in Commissioned, and put the inverter's own report here.",
+        )
+        val next = if (idx == 0) card.id to now[1] else now[0] to card.id
+        return done(next.first, next.second, "Placed ${card.title} in $slotName.")
     }
 
     private fun record(case: CaseDef, f: FieldDef, s: MissionState, v: Verdict): Step = Step(
@@ -743,6 +904,15 @@ object Field {
             FieldKind.PATH_TRACE -> listOf("permit", "pv", "battery").flatMap { listOf(Intent.FieldAdjust(it), Intent.FieldLog) } + Intent.FieldRecord
             FieldKind.REQUEST_STEPS -> f.logLines.filter { it.hold && it.requestId.isNotBlank() }.take(2)
                 .flatMap { listOf(Intent.FieldAdjust(it.requestId), Intent.FieldAdjust(it.id), Intent.FieldLog) } + Intent.FieldRecord
+            FieldKind.REFERENCE_LOAD -> {
+                val lo = f.levels.minBy { it.loadW }; val hi = f.levels.maxBy { it.loadW }
+                listOf(Intent.FieldAdjust(lo.id), Intent.FieldLog, Intent.FieldAdjust(hi.id), Intent.FieldLog, Intent.FieldRecord)
+            }
+            FieldKind.PROFILE_MAT -> listOf(
+                Intent.FieldPlace(f.cards.first { it.role == FieldCardRole.COMMISSIONED }.id, SLOT_COMMISSIONED),
+                Intent.FieldPlace(f.cards.first { it.role == FieldCardRole.LOADED }.id, SLOT_LOADED),
+                Intent.FieldAdjust(EXPORT), Intent.FieldLog, Intent.FieldRecord,
+            )
             FieldKind.SHADE_FRAME -> {
                 val all = f.zones.mapNotNull { sampleAt(case, it.id) }
                 listOf(all.maxBy { it.perPanelW }, all.minBy { it.perPanelW }).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord

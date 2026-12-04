@@ -87,7 +87,7 @@ object Engine {
                 else ok(s.copy(observations = s.observations + obs.id, feedback = text, hintText = if (clueOf(case, s, obs) == s.hintTarget) "" else s.hintText))
             }
 
-            is Intent.FieldAdjust, Intent.FieldLog, Intent.FieldRecord, Intent.FieldClear, is Intent.FieldInterpret -> Field.reduce(case, s, intent)
+            is Intent.FieldAdjust, is Intent.FieldPlace, Intent.FieldLog, Intent.FieldRecord, Intent.FieldClear, is Intent.FieldInterpret -> Field.reduce(case, s, intent)
 
             is Intent.SubmitHypothesis -> {
                 if (s.phase != Phase.INSPECT) return reject(Reject.WRONG_PHASE, "Diagnosis is already made or not yet open.")
