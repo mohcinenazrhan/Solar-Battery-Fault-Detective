@@ -9,6 +9,31 @@
     "pvVoltageV": 380, "pvPowerW": 2500, "loadW": 800, "socPercent": 12.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "PATH_OPEN", "gridConnected": true
   },
+  "field": {
+    "kind": "PATH_TRACE",
+    "clue": "VIRTUAL_BATT_PATH_OPEN",
+    "title": "Charge-path trace",
+    "intro": "A symbolic block diagram of the virtual system. Tap or drag across the diagram, or use the branch buttons, to highlight one branch at a time and read what it carries. Nothing at the real house is touched.",
+    "cta": "Open charge-path trace",
+    "instruction": "Open the charge-path trace. Highlight and log the controller signal, a branch that carries power, and the battery branch. Record the comparison, then say what the trace shows.",
+    "question": "The controller grants charging, yet the battery branch carries nothing. What does your trace show?",
+    "links": [
+      {"id": "pv", "label": "Solar to inverter"},
+      {"id": "permit", "label": "Controller signal"},
+      {"id": "house", "label": "Inverter to house"},
+      {"id": "grid", "label": "Inverter to grid"},
+      {"id": "battery", "label": "Inverter to battery"}
+    ],
+    "interpretations": [
+      {"id": "BRANCH_OPEN", "label": "Charging is permitted, but the battery branch is open, so nothing reaches the battery", "correct": true, "feedback": "Right."},
+      {"id": "CONTROLLER_REFUSING", "label": "The controller is refusing to let the battery charge", "correct": false,
+       "feedback": "Check the controller signal in your trace: the battery controller {bms} charging. The block that is wrong is the battery branch."},
+      {"id": "NO_SURPLUS", "label": "There is no spare solar to send to the battery", "correct": false,
+       "feedback": "Solar carried {pvKw} against a {loadW} W house, so {surplusKw} was spare. Look at where it could not go."},
+      {"id": "BATTERY_FULL", "label": "The battery is full, so it takes nothing", "correct": false,
+       "feedback": "State of charge is only {soc}. A nearly empty battery is waiting for charge."}
+    ]
+  },
   "permissionClue": "BATT_OK_TO_CHARGE",
   "proofClue": "VIRTUAL_BATT_PATH_OPEN",
   "requiredClues": ["PV_AVAILABLE", "BATT_OK_TO_CHARGE", "VIRTUAL_BATT_PATH_OPEN"],

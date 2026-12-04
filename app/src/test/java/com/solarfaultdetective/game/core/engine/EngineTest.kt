@@ -10,9 +10,15 @@ internal fun loadCase(name: String): CaseDef = Json { ignoreUnknownKeys = true }
     listOf("src/main/assets/content/$name", "app/src/main/assets/content/$name").map(::File).first { it.exists() }.readText(),
 )
 
+/**
+ * A callout as an older save plays it: without the hands-on bench, so one-tap readings credit the clue (fieldGated is false for
+ * runs saved before the benches). Tests of the observation-level rules use it; the benches have their own tests.
+ */
+internal fun loadLegacyCase(name: String): CaseDef = loadCase(name).copy(field = null)
+
 class EngineTest {
-    private val a = loadCase("c03_battery_not_charging.json")
-    private val b = loadCase("c03b_battery_not_charging.json")
+    private val a = loadLegacyCase("c03_battery_not_charging.json")
+    private val b = loadLegacyCase("c03b_battery_not_charging.json")
 
     private fun run(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c, st, intent).state }
     private fun started(c: CaseDef) = run(c, MissionState(), Intent.Start)

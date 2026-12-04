@@ -22,6 +22,12 @@ enum class FieldKind {
     SHADE_FRAME,
     /** Vary simulated shade and battery charge path one at a time from the as-found baseline and compare what each changes (C12). */
     TRIAL_BENCH,
+    /** Drag a sun across the day and compare a dark sample with a daylight one: solar output follows the light, the system is healthy (C01). */
+    DAYLIGHT_DIAL,
+    /** Trace the branches of a symbolic block diagram: the controller grants charge, yet one branch is open (C03 Callout A). */
+    PATH_TRACE,
+    /** Step through charge requests and controller responses and pair a refused request with its logged hold while the path is closed (C03 Callout B). */
+    REQUEST_STEPS,
 }
 
 /**
@@ -61,6 +67,15 @@ data class FieldZone(
  */
 @Serializable data class FieldFactor(val id: String, val label: String, val offLabel: String, val onLabel: String)
 
+/** A branch or signal of the symbolic block diagram a path trace can highlight (C03A). [id] is one of pv, permit, house, grid, battery. */
+@Serializable data class FieldLink(val id: String, val label: String)
+
+/** One charge request the battery controller was sent, and what it answered (C03B). Whether the path was closed comes from the model. */
+@Serializable data class FieldRequest(val id: String, val time: String, val watts: Int, val granted: Boolean, val response: String)
+
+/** One controller log line (C03B). [requestId] names the request a hold entry answers; blank for unrelated lines. */
+@Serializable data class FieldLogLine(val id: String, val time: String, val code: String, val text: String, val hold: Boolean, val requestId: String = "")
+
 /** One way to read a bench comparison; the clue is recorded only when the correct reading is chosen for a valid comparison. */
 @Serializable data class FieldChoice(val id: String, val label: String, val correct: Boolean, val feedback: String)
 
@@ -85,6 +100,9 @@ data class FieldDef(
     val moments: List<FieldMoment> = emptyList(),
     val zones: List<FieldZone> = emptyList(),
     val factors: List<FieldFactor> = emptyList(),
+    val links: List<FieldLink> = emptyList(),
+    val requests: List<FieldRequest> = emptyList(),
+    val logLines: List<FieldLogLine> = emptyList(),
     /** When non-empty, a valid comparison must also be interpreted: the player picks one reading before the clue is recorded. */
     val interpretations: List<FieldChoice> = emptyList(),
     /** The neutral question asked with [interpretations]. */
@@ -102,6 +120,9 @@ object Field {
     private const val LEVEL_STEP_W = 500
     /** C16: two at-rating samples must differ in light by at least this much to show output ignores the light. */
     const val CLIP_LIGHT_STEP = 60
+    /** C01: a sample at or below this light is dark; at or above [DAY_WM2] it is real daylight. Dawn and dusk count as neither. */
+    const val DARK_WM2 = 10
+    const val DAY_WM2 = 300
     /** C17: a dashboard sample older than this while the house has changed state counts as stale. */
     private const val STALE_MIN = 15
 
@@ -138,6 +159,21 @@ object Field {
         val perPanelW: Int = -1,
         /** C12: the factors changed from the as-found baseline in this trial (sorted ids). */
         val changed: List<String> = emptyList(),
+        /** C03A: the traced branch, what it reads, the power on it (-1 for a signal) and whether it is carrying / granting. */
+        val link: String = "",
+        val linkState: String = "",
+        val linkW: Int = -1,
+        val linkOk: Boolean = true,
+        /** C03B: the request answered, the log line paired with it (blank when none chosen) and how the pair lines up. */
+        val response: String = "",
+        val granted: Boolean = false,
+        val requestW: Int = -1,
+        val logId: String = "",
+        val logTime: String = "",
+        val logCode: String = "",
+        val holdLogged: Boolean = false,
+        val matched: Boolean = false,
+        val pathClosed: Boolean = true,
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -154,11 +190,16 @@ object Field {
         val f = case.field ?: return emptyList()
         return when (f.kind) {
             FieldKind.LOAD_TOGGLE -> s.fieldSetting.filter { id -> f.loads.any { it.id == id } }.sorted()
-            FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
+            FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE, FieldKind.DAYLIGHT_DIAL -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
             FieldKind.METER_COMPARE, FieldKind.FLOW_COMPARE -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: f.levels.first().id)
             FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
             FieldKind.SHADE_FRAME -> listOf(s.fieldSetting.firstOrNull { id -> f.zones.any { it.id == id } } ?: f.zones.first().id)
             FieldKind.TRIAL_BENCH -> s.fieldSetting.filter { id -> f.factors.any { it.id == id } }.distinct().sorted()
+            FieldKind.PATH_TRACE -> listOf(s.fieldSetting.firstOrNull { id -> f.links.any { it.id == id } } ?: f.links.first().id)
+            FieldKind.REQUEST_STEPS -> listOfNotNull(
+                s.fieldSetting.firstOrNull { id -> f.requests.any { it.id == id } } ?: f.requests.first().id,
+                s.fieldSetting.firstOrNull { id -> f.logLines.any { it.id == id } },
+            )
         }
     }
 
@@ -172,6 +213,7 @@ object Field {
     fun key(case: CaseDef, setting: List<String>): String = when (case.field?.kind) {
         FieldKind.LOAD_TOGGLE -> "off:" + setting.sorted().joinToString(",")
         FieldKind.TRIAL_BENCH -> "trial:" + setting.sorted().joinToString(",")
+        FieldKind.REQUEST_STEPS -> "pair:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
         else -> setting.firstOrNull().orEmpty()
     }
 
@@ -247,6 +289,40 @@ object Field {
                     expectedPvW = avail, changed = on.sorted(),
                 )
             }
+            FieldKind.DAYLIGHT_DIAL -> {
+                val slot = f.slots.firstOrNull { it.id == key } ?: return null
+                // The house keeps its load; the battery covers any shortfall and takes any spare solar. Same model as the HUD.
+                Sample(
+                    key, slot.time, houseW = sim.loadW, pvW = slot.pvPowerW, batteryW = slot.pvPowerW - sim.loadW,
+                    lightWm2 = slot.lightWm2, day = slot.day, time = slot.time,
+                )
+            }
+            FieldKind.PATH_TRACE -> {
+                val l = f.links.firstOrNull { it.id == key } ?: return null
+                val v = Sim.faulted(case)
+                when (l.id) {
+                    "pv" -> Sample(key, l.label, link = l.id, linkState = "Carrying ${v.pvPowerW} W", linkW = v.pvPowerW, linkOk = v.pvPowerW > 0, pvW = v.pvPowerW)
+                    "permit" -> Sample(key, l.label, link = l.id, linkState = if (v.bmsPermits) "Charge granted" else "Charge withheld", linkOk = v.bmsPermits)
+                    "house" -> Sample(key, l.label, link = l.id, linkState = "Carrying ${minOf(v.loadW, v.pvPowerW)} W", linkW = minOf(v.loadW, v.pvPowerW), linkOk = true, houseW = v.loadW)
+                    "grid" -> Sample(key, l.label, link = l.id, linkState = "Carrying ${v.exportW} W", linkW = v.exportW, linkOk = true)
+                    else -> Sample(
+                        key, l.label, link = l.id, pathClosed = v.pathClosed, linkW = v.chargeW, batteryW = v.chargeW, linkOk = v.pathClosed,
+                        linkState = if (v.pathClosed) "Closed · carrying ${v.chargeW} W" else "OPEN · carrying ${v.chargeW} W", houseW = v.surplusW,
+                    )
+                }
+            }
+            FieldKind.REQUEST_STEPS -> {
+                if (!key.startsWith("pair:")) return null
+                val (rid, lid) = key.removePrefix("pair:").split(':').let { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } }
+                val r = f.requests.firstOrNull { it.id == rid } ?: return null
+                val line = if (lid.isBlank()) null else f.logLines.firstOrNull { it.id == lid } ?: return null
+                val v = Sim.faulted(case)
+                Sample(
+                    key, "${r.time} request · ${r.response}", time = r.time, requestW = r.watts, granted = r.granted, response = r.response,
+                    logId = line?.id.orEmpty(), logTime = line?.time.orEmpty(), logCode = line?.code.orEmpty(), holdLogged = line?.hold == true,
+                    matched = line != null && line.requestId == r.id, pathClosed = v.pathClosed,
+                )
+            }
         }
     }
 
@@ -279,7 +355,60 @@ object Field {
             FieldKind.FLOW_COMPARE -> flowVerdict(xs)
             FieldKind.SHADE_FRAME -> frameVerdict(xs)
             FieldKind.TRIAL_BENCH -> trialVerdict(xs)
+            FieldKind.DAYLIGHT_DIAL -> dialVerdict(xs)
+            FieldKind.PATH_TRACE -> traceVerdict(xs)
+            FieldKind.REQUEST_STEPS -> requestVerdict(xs)
         }
+    }
+
+    private fun dialVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log at least two times. One sample can't show what changes between dark and daylight.")
+        val dark = xs.filter { it.lightWm2 <= DARK_WM2 }
+        val day = xs.filter { it.lightWm2 >= DAY_WM2 }
+        if (dark.isEmpty()) return no("None of your samples is dark yet. Slide the sun below the horizon (night) and log that time too.")
+        if (day.isEmpty()) return no("None of your samples is in real daylight yet. Slide to a time with strong light and log it. Dawn and dusk are too dim to compare.")
+        val d = dark.first(); val l = day.maxBy { it.lightWm2 }
+        return Verdict(
+            true,
+            "Recorded: at ${d.time} the light was ${d.lightWm2} W/m², solar made ${d.pvW} W and the battery was ${flow(d.batteryW)}. At ${l.time} the light was " +
+                "${l.lightWm2} W/m², solar made ${l.pvW} W and the battery was ${flow(l.batteryW)}. The house load stayed ${d.houseW} W in both; only the light changed.",
+        )
+    }
+
+    private fun traceVerdict(xs: List<Sample>): Verdict {
+        val permit = xs.firstOrNull { it.link == "permit" }
+        val batt = xs.firstOrNull { it.link == "battery" }
+        val working = xs.filter { it.link in setOf("pv", "house", "grid") && it.linkW > 0 }
+        if (permit == null) return no("Trace the controller's permission signal too. The branch alone can't tell you whether charging was allowed.")
+        if (batt == null) return no("You haven't traced the battery branch yet. Select it on the diagram and log it.")
+        if (!permit.linkOk) return no("The controller is withholding charge permission here, so a closed or open branch isn't the question. Re-check what the signal says.")
+        if (batt.linkOk) return no("The battery branch reads closed at this point, so nothing stops power reaching the battery. Re-check which branch you traced.")
+        if (working.isEmpty()) return no("Trace a branch that is carrying power (solar, house or grid) too, so there is something to compare the battery branch with.")
+        val w = working.first()
+        return Verdict(
+            true,
+            "Recorded: the controller signal read \"${permit.linkState.lowercase()}\" and the ${w.label.lowercase()} branch carried ${w.linkW} W, yet the battery branch read OPEN " +
+                "and carried ${batt.linkW} W while ${batt.houseW} W of solar was spare. Permission was granted but one branch was open, so nothing reached the battery.",
+        )
+    }
+
+    private fun requestVerdict(xs: List<Sample>): Verdict {
+        val paired = xs.filter { it.logId.isNotBlank() }
+        if (paired.isEmpty()) return no("Choose a log line to match with a request, then log the pair. A request on its own has nothing to compare with.")
+        val refusedPaired = paired.filter { !it.granted }
+        if (refusedPaired.isEmpty()) return no("That request was granted, so there is no refusal to explain. Step to a refused request and match it.")
+        val holds = refusedPaired.filter { it.holdLogged }
+        if (holds.isEmpty()) return no("${refusedPaired.first().logCode} is not a hold entry. Look for the log line that says the charge hold was active.")
+        val good = holds.filter { it.matched }.distinctBy { it.time }
+        if (good.isEmpty()) return no("That hold entry is stamped ${holds.first().logTime}, but the request was at ${holds.first().time}. Pair each refusal with the entry from the same moment.")
+        if (good.any { !it.pathClosed }) return no("The path doesn't read closed at these requests, so a hold isn't the explanation. Re-check the path lane.")
+        if (good.size < 2) return no("One refusal could be a one-off. Match a second refused request to its own hold entry.")
+        val a = good[0]; val b = good[1]
+        return Verdict(
+            true,
+            "Recorded: the ${a.time} and ${b.time} charge requests were both ${a.response.lowercase()}, and each lines up with a ${a.logCode} log entry stamped at the same time, " +
+                "while the charge path read closed. The controller was holding charge back; the path was not what refused it.",
+        )
     }
 
     /** C12: the model's spare solar for a trial reading (solar the house is not using). */
@@ -494,6 +623,24 @@ object Field {
                     val state = if (fac.id in next) fac.onLabel else fac.offLabel
                     ok(s.copy(fieldSetting = next, feedback = "Model: ${fac.label.lowercase()} ${state.lowercase()}. Solar ${v.pvW} W, battery ${flow(v.batteryW)}."))
                 }
+                FieldKind.DAYLIGHT_DIAL -> {
+                    val slot = f.slots.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown time.")
+                    ok(s.copy(fieldSetting = listOf(slot.id), feedback = ""))
+                }
+                FieldKind.PATH_TRACE -> {
+                    val l = f.links.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown branch.")
+                    ok(s.copy(fieldSetting = listOf(l.id), feedback = ""))
+                }
+                FieldKind.REQUEST_STEPS -> {
+                    val now = setting(case, s)
+                    val next = when {
+                        f.requests.any { it.id == intent.id } -> listOfNotNull(intent.id, now.getOrNull(1))
+                        // Choosing the chosen log line again clears it.
+                        f.logLines.any { it.id == intent.id } -> listOfNotNull(now[0], intent.id.takeUnless { it == now.getOrNull(1) })
+                        else -> return reject(Reject.UNKNOWN_ID, "Unknown request or log line.")
+                    }
+                    ok(s.copy(fieldSetting = next, feedback = ""))
+                }
             }
             Intent.FieldLog -> {
                 val k = key(case, setting(case, s))
@@ -589,6 +736,13 @@ object Field {
                 val ids = f.factors.map { it.id }
                 listOf(Intent.FieldLog) + ids.flatMap { listOf(Intent.FieldAdjust(it), Intent.FieldLog, Intent.FieldAdjust(it)) } + Intent.FieldRecord
             }
+            FieldKind.DAYLIGHT_DIAL -> {
+                val all = f.slots.mapNotNull { sampleAt(case, it.id) }
+                listOf(all.first { it.lightWm2 <= DARK_WM2 }, all.maxBy { it.lightWm2 }).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.PATH_TRACE -> listOf("permit", "pv", "battery").flatMap { listOf(Intent.FieldAdjust(it), Intent.FieldLog) } + Intent.FieldRecord
+            FieldKind.REQUEST_STEPS -> f.logLines.filter { it.hold && it.requestId.isNotBlank() }.take(2)
+                .flatMap { listOf(Intent.FieldAdjust(it.requestId), Intent.FieldAdjust(it.id), Intent.FieldLog) } + Intent.FieldRecord
             FieldKind.SHADE_FRAME -> {
                 val all = f.zones.mapNotNull { sampleAt(case, it.id) }
                 listOf(all.maxBy { it.perPanelW }, all.minBy { it.perPanelW }).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord

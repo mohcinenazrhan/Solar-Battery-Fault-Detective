@@ -19,6 +19,33 @@
     "afterPvPowerW": 3100, "afterPvVoltageV": 372,
     "timeLabel": "02:10", "afterTimeLabel": "10:30"
   },
+  "field": {
+    "kind": "DAYLIGHT_DIAL",
+    "clue": "NIGHT_TIME",
+    "title": "Daylight dial",
+    "intro": "Slide the sun across the day and watch what the virtual solar array and battery do. Log one dark time and one daylight time, then say what changed. Nothing at the real house is touched.",
+    "cta": "Open daylight dial",
+    "instruction": "Open the daylight dial. Slide to a dark time and log it, then slide to a bright daytime hour and log that too. Record the comparison, then say what changed.",
+    "question": "You logged a dark sample and a daylight sample. What changed between them?",
+    "slots": [
+      {"id": "s0210", "day": "Today", "time": "02:10", "lightWm2": 0, "pvPowerW": 0},
+      {"id": "s0630", "day": "Today", "time": "06:30", "lightWm2": 70, "pvPowerW": 340},
+      {"id": "s0830", "day": "Today", "time": "08:30", "lightWm2": 330, "pvPowerW": 1600},
+      {"id": "s1030", "day": "Today", "time": "10:30", "lightWm2": 640, "pvPowerW": 3100},
+      {"id": "s1300", "day": "Today", "time": "13:00", "lightWm2": 880, "pvPowerW": 4260},
+      {"id": "s1700", "day": "Today", "time": "17:00", "lightWm2": 410, "pvPowerW": 1980},
+      {"id": "s2045", "day": "Today", "time": "20:45", "lightWm2": 0, "pvPowerW": 0}
+    ],
+    "interpretations": [
+      {"id": "SUN_ONLY", "label": "Only the light changed, and the solar output followed it", "correct": true, "feedback": "Right."},
+      {"id": "INVERTER_RECOVERED", "label": "The inverter was faulty at night and recovered by day", "correct": false,
+       "feedback": "Look at your readings again: the house used the same {loadW} W in both, and the only thing that moved was the light, from {irr} W/m² to {afterIrr} W/m². Nothing in them points at the inverter."},
+      {"id": "BATTERY_BROKEN", "label": "The battery stopped working at night", "correct": false,
+       "feedback": "At night the battery supplied the house; by day it took the spare solar. It worked in both samples."},
+      {"id": "PANELS_DISCONNECTED", "label": "The panels were disconnected at night", "correct": false,
+       "feedback": "A disconnected array would still read 0 W in daylight. This one gave {afterPvKw} at {afterIrr} W/m²."}
+    ]
+  },
   "proofClue": "NIGHT_TIME",
   "requiredClues": ["NIGHT_TIME", "INVERTER_NORMAL_HISTORY"],
   "clues": [

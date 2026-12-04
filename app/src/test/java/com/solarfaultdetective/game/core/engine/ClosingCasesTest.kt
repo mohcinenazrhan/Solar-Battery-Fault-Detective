@@ -13,7 +13,7 @@ class ClosingCasesTest {
     private val c11 = loadCase("c11_conflicting_readings.json")
     private val c12 = loadCase("c12_the_double_clue.json")
     private val c02 = loadCase("c02_the_shaded_roof.json")
-    private val c03 = loadCase("c03_battery_not_charging.json")
+    private val c03 = loadLegacyCase("c03_battery_not_charging.json")
     private val c04 = loadCase("c04_sensor_gone_silent.json")
     private val all = listOf(c10, c11, c12)
 

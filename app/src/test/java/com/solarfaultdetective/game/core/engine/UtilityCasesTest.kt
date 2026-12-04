@@ -10,7 +10,7 @@ class UtilityCasesTest {
     private val c04 = loadCase("c04_sensor_gone_silent.json")
     private val c05 = loadCase("c05_the_inverter_warning.json")
     private val c06 = loadCase("c06_grid_not_available.json")
-    private val c03 = loadCase("c03_battery_not_charging.json")
+    private val c03 = loadLegacyCase("c03_battery_not_charging.json")
 
     private fun run(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c, st, intent).state }
     private fun started(c: CaseDef) = run(c, MissionState(), Intent.Start)

@@ -6,9 +6,9 @@ import org.junit.Test
 
 /** C01 / C02 (observation outcomes, no repair) against the real bundled JSON, plus the C03 regression. */
 class ObservationCasesTest {
-    private val c01 = loadCase("c01_no_sun_no_solar.json")
+    private val c01 = loadLegacyCase("c01_no_sun_no_solar.json")
     private val c02 = loadCase("c02_the_shaded_roof.json")
-    private val c03 = loadCase("c03_battery_not_charging.json")
+    private val c03 = loadLegacyCase("c03_battery_not_charging.json")
 
     private fun run(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c, st, intent).state }
     private fun started(c: CaseDef) = run(c, MissionState(), Intent.Start)

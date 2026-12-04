@@ -114,6 +114,9 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.FLOW_COMPARE -> FlowBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.SHADE_FRAME -> FrameBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.TRIAL_BENCH -> TrialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.DAYLIGHT_DIAL -> DialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
         }
         Spacer(Modifier.height(10.dp))
         val current = Field.current(case, state)
@@ -236,7 +239,7 @@ private fun FlowReadout(houseW: Int, pvW: Int, batteryW: Int) {
 }
 
 @Composable
-private fun BigValue(label: String, value: String, color: Color, modifier: Modifier) {
+internal fun BigValue(label: String, value: String, color: Color, modifier: Modifier) {
     Column(modifier.padding(end = 6.dp)) {
         Text(label, color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
         Text(value, color = color, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono)
@@ -302,7 +305,7 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect:
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, modifier: Modifier, description: String, onClick: () -> Unit) {
+internal fun Chip(text: String, selected: Boolean, modifier: Modifier, description: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.Medium)
     Box(
         modifier.heightIn(min = 48.dp).clip(shape)
@@ -682,7 +685,7 @@ private val ROOF_TL = Offset(0.23f, 0.17f)
 private val ROOF_TR = Offset(0.53f, 0.08f)
 private val ROOF_BR = Offset(0.43f, 0.275f)
 private val ROOF_BL = Offset(0.08f, 0.35f)
-private val FrameCyan = Color(0xFF5FD8EE)
+internal val FrameCyan = Color(0xFF5FD8EE)
 
 /** Point at (u along the array, v down it) inside the roof outline, in normalised art coordinates. */
 private fun roofAt(u: Float, v: Float): Offset {
@@ -834,7 +837,7 @@ private fun FrameBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
 
 /** Three big values side by side; stacked at large text so nothing truncates. One spoken summary for TalkBack. */
 @Composable
-private fun ReadoutRow(desc: String, big: Boolean, vararg cells: Triple<String, String, Color>) {
+internal fun ReadoutRow(desc: String, big: Boolean, vararg cells: Triple<String, String, Color>) {
     val m = Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp).clearAndSetSemantics { contentDescription = desc }
     if (big) Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) { cells.forEach { (l, v, c) -> BigValue(l, v, c, Modifier) } }
     else Row(m, verticalAlignment = Alignment.CenterVertically) { cells.forEach { (l, v, c) -> BigValue(l, v, c, Modifier.weight(1f)) } }
@@ -949,6 +952,16 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                 FieldKind.TRIAL_BENCH -> Quad(
                     r.label, "Solar ${r.pvW} W · spare ${Field.spareW(r)} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() },
                     if (r.batteryW > 0) Palette.Good else Palette.Coral,
+                )
+                FieldKind.DAYLIGHT_DIAL -> Quad(
+                    "${r.time} · ${r.lightWm2} W/m²", "Solar ${r.pvW} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() },
+                    if (r.lightWm2 <= Field.DARK_WM2) Palette.Steel else Palette.Gold,
+                )
+                FieldKind.PATH_TRACE -> Quad(r.label, r.linkState, if (r.linkOk) "OK" else "OPEN", if (r.linkOk) Palette.Good else Palette.Coral)
+                FieldKind.REQUEST_STEPS -> Quad(
+                    r.label, if (r.logId.isBlank()) "No log line chosen" else "${r.logTime} ${r.logCode}",
+                    when { r.logId.isBlank() -> "Unpaired"; !r.holdLogged -> "Not a hold"; r.matched -> "Same moment" else -> "Other moment" },
+                    if (r.matched && r.holdLogged) Palette.Good else Palette.Caution,
                 )
                 FieldKind.SHADE_FRAME -> Quad("${r.label} · ${r.panels} panels", "${r.lightWm2} W/m² · ${r.pvW} W", "${r.perPanelW} W/panel", Palette.Gold)
                 FieldKind.RECOVERY_TIMELINE -> Quad(

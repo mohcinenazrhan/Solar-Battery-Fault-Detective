@@ -9,10 +9,8 @@ class SnapshotCodecTest {
     private val a = load("c03_battery_not_charging.json")
     private val b = load("c03b_battery_not_charging.json")
 
-    private fun load(name: String): CaseDef = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
-        CaseDef.serializer(),
-        listOf("src/main/assets/content/$name", "app/src/main/assets/content/$name").map(::File).first { it.exists() }.readText(),
-    )
+    // Callouts as older saves play them (no hands-on bench), so one-tap readings still credit the clue.
+    private fun load(name: String): CaseDef = com.solarfaultdetective.game.core.engine.loadLegacyCase(name)
 
     private fun v1(state: String, best: Int = 0) =
         """{"version":1,"caseId":"C03","state":{"phase":"$state","observations":["pv_multimeter","inverter_log"],"duplicateTaps":0,"wrongGuesses":[],"feedback":"x","bestScore":$best}}"""

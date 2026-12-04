@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GuideTest {
-    private val cases = listOf(loadCase("c03_battery_not_charging.json"), loadCase("c03b_battery_not_charging.json"))
+    private val cases = listOf(loadLegacyCase("c03_battery_not_charging.json"), loadLegacyCase("c03b_battery_not_charging.json"))
 
     private fun started(c: CaseDef) = Engine.reduce(c, MissionState(), Intent.Start).state
     private fun after(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, x -> Engine.reduce(c, st, x).state }

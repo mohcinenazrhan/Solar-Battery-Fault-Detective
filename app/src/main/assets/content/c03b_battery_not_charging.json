@@ -8,6 +8,38 @@
     "pvVoltageV": 376, "pvPowerW": 2600, "loadW": 900, "socPercent": 12.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true
   },
+  "field": {
+    "kind": "REQUEST_STEPS",
+    "clue": "CTRL_HOLD_LOG",
+    "title": "Charge requests",
+    "intro": "A short virtual log of charge requests and the controller's answers. Step or scrub through the requests, then pair a refused one with the log line stamped at the same moment. Nothing at the real house is touched.",
+    "cta": "Open charge requests",
+    "instruction": "Open the charge requests. Step to a refused request, pick the log line from the same moment, and log the pair. Do it for a second refusal, record the comparison, then say what it shows.",
+    "question": "Each refused request lines up with a hold entry while the path reads closed. What does that show?",
+    "requests": [
+      {"id": "q1", "time": "10:00", "watts": 1500, "granted": false, "response": "Refused"},
+      {"id": "q2", "time": "10:05", "watts": 1800, "granted": false, "response": "Refused"},
+      {"id": "q3", "time": "10:10", "watts": 1700, "granted": false, "response": "Refused"},
+      {"id": "q4", "time": "10:15", "watts": 1600, "granted": false, "response": "Refused"}
+    ],
+    "logLines": [
+      {"id": "l1", "time": "10:00", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q1"},
+      {"id": "l2", "time": "10:03", "code": "PV_OK", "text": "Solar surplus available", "hold": false},
+      {"id": "l3", "time": "10:05", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q2"},
+      {"id": "l4", "time": "10:08", "code": "PATH_CHECK", "text": "Battery link continuity check: closed", "hold": false},
+      {"id": "l5", "time": "10:10", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q3"},
+      {"id": "l6", "time": "10:15", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q4"}
+    ],
+    "interpretations": [
+      {"id": "HOLD_NOT_PATH", "label": "The controller is holding charge back while the path is closed", "correct": true, "feedback": "Right."},
+      {"id": "PATH_OPEN", "label": "The charge path is open, so the requests cannot get through", "correct": false,
+       "feedback": "Check the path in your pairs: it reads {path} at every request, and the log line says the path is closed. A hold entry is the controller's own answer."},
+      {"id": "NO_SOLAR", "label": "There was not enough solar to charge", "correct": false,
+       "feedback": "Solar was {pvKw} against a {loadW} W house, so {surplusKw} was spare. The request was refused anyway."},
+      {"id": "BATTERY_FULL", "label": "The battery is full, so it refuses charge", "correct": false,
+       "feedback": "State of charge is only {soc}. A nearly empty battery is not refusing because it is full."}
+    ]
+  },
   "permissionClue": "BATT_CHARGE_HELD",
   "proofClue": "CTRL_HOLD_LOG",
   "requiredClues": ["PV_AVAILABLE", "BATT_CHARGE_HELD", "CTRL_HOLD_LOG"],

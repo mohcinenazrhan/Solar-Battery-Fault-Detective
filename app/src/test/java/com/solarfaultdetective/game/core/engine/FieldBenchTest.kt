@@ -16,7 +16,7 @@ class FieldBenchTest {
     private val c09 = loadCase("c09_unexpected_house_load.json")
     private val c10 = loadCase("c10_the_hidden_shade.json")
     private val c11 = loadCase("c11_conflicting_readings.json")
-    private val c03 = loadCase("c03_battery_not_charging.json")
+    private val c03 = loadLegacyCase("c03_battery_not_charging.json")
     private val all = listOf(c09, c10, c11)
 
     private fun run(c: CaseDef, s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c, st, intent).state }

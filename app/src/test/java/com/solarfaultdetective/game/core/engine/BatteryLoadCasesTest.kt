@@ -13,7 +13,7 @@ class BatteryLoadCasesTest {
     private val c07 = loadCase("c07_cold_battery_morning.json")
     private val c08 = loadCase("c08_battery_nearly_full.json")
     private val c09 = loadCase("c09_unexpected_house_load.json")
-    private val c03 = loadCase("c03_battery_not_charging.json")
+    private val c03 = loadLegacyCase("c03_battery_not_charging.json")
     private val c06 = loadCase("c06_grid_not_available.json")
     private val all = listOf(c07, c08, c09)
 
