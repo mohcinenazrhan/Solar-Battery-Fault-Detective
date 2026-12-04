@@ -83,8 +83,12 @@ Home reuses the solar emblem, house cutaway, and five mission tools. The caseboo
 
 ## Unexpected House Load scene (C09)
 
-`scene_house_load.webp` (1536 × 1024) is original ChatGPT Images art: a closed-equipment utility-room cutaway with a separate dryer, wall-mounted household monitor and battery, framed to read on a phone, with a built-in image tool and no text. Marker anchors (full source coordinates): dryer (0.23, 0.59), household monitor (0.54, 0.40), battery (0.80, 0.56), optional PV view through the window (0.73, 0.145). C07 and C08 have no dedicated art and reuse `scene_utility_bay.webp` with its existing anchors. Scenes at least 1.8:1 wide (the utility bay) are drawn whole (Fit) with markers on the identical transform.
+`scene_house_load.webp` (1536 × 1024) is original ChatGPT Images art: a closed-equipment utility-room cutaway with a separate dryer, wall-mounted household monitor and battery, framed to read on a phone, with a built-in image tool and no text. Marker anchors (full source coordinates): dryer (0.23, 0.59), household monitor (0.54, 0.40), battery (0.80, 0.56), optional PV view through the window (0.73, 0.145). C07 and C08 reuse `scene_utility_bay.webp` with its existing anchors. Scenes at least 1.8:1 wide (the utility bay) are drawn whole (Fit) with markers on the identical transform.
 
 ## Utility bay and grid outlook scenes
 
 `scene_utility_bay.webp` (1774x887) and `scene_grid_outlook.webp` (1536x1024) are original images generated with ChatGPT Images and staged with the future-assets pack. They are used by C04–C06. Marker anchors are normalised: utility bay inverter (0.25, 0.45), battery (0.47, 0.58), gateway (0.645, 0.48), meter (0.80, 0.48); grid outlook PV (0.28, 0.24), inverter (0.47, 0.64), grid pole (0.875, 0.25).
+
+## Bench equipment photographs (C07, C08)
+
+`bench_cold_battery.webp` and `bench_charge_recorder.webp` (both 1536 × 1024, 3:2) are original photoreal images used as the equipment picture in the C07 morning log and C08 charge recorder benches. On narrow widths the app shows a landscape banner crop (C07 1.75:1 starting 1% down, which keeps the upper cabinet, cold daylight and handheld monitor; C08 2.4:1 starting 22% down, which keeps the whole recorder). From 560 dp wide, and at normal text size, the whole picture sits beside the readings. Nothing is drawn over either photo: the screens in them are not used for data, and every reading is native text next to or below the picture.

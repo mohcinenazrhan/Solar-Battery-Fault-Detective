@@ -291,7 +291,10 @@ sealed interface Intent {
     data object RunVerification : Intent
     /** Field bench (inspection only): pause/resume a modelled load, or select a time slot / load level. */
     data class FieldAdjust(val id: String) : Intent
-    /** Profile mat: put a card in the Commissioned or Loaded now slot ([Field.SLOT_COMMISSIONED] / [Field.SLOT_LOADED]), or back on the tray ([Field.TRAY]). */
+    /**
+     * Profile mat: put a card in the Commissioned or Loaded now slot ([Field.SLOT_COMMISSIONED] / [Field.SLOT_LOADED]), or back on the tray ([Field.TRAY]).
+     * Charge recorder: capture the level with that point id into slot A or B ([Field.SLOT_A] / [Field.SLOT_B]), or empty its slot ([Field.TRAY]).
+     */
     data class FieldPlace(val cardId: String, val slotId: String) : Intent
     /** Field bench: log a reading at the current setting. */
     data object FieldLog : Intent

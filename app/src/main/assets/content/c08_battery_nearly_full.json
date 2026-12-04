@@ -19,6 +19,36 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 860,
     "timeLabel": "13:20", "afterSocPercent": 62.0, "taperStartPercent": 90.0, "taperChargeW": 400
   },
+  "field": {
+    "kind": "CHARGE_TRACE",
+    "clue": "SOC_HIGH",
+    "title": "Charge recorder",
+    "intro": "Capture two battery levels and compare charge power.",
+    "cta": "Open charge recorder",
+    "instruction": "Open the charge recorder. Move the cursor to one level and capture it in slot A, then move to a different level and capture it in slot B. Log the pair, record the comparison and say what the battery level does to the charge.",
+    "question": "At the same {surplusW} W of spare solar, one level took all of it and the other took only part. What does that show?",
+    "points": [
+      {"id": "p50", "socPercent": 50.0},
+      {"id": "p62", "socPercent": 62.0},
+      {"id": "p75", "socPercent": 75.0},
+      {"id": "p85", "socPercent": 85.0},
+      {"id": "p90", "socPercent": 90.0},
+      {"id": "p94", "socPercent": 94.0},
+      {"id": "p97", "socPercent": 97.0},
+      {"id": "p99", "socPercent": 99.0},
+      {"id": "p100", "socPercent": 100.0}
+    ],
+    "interpretations": [
+      {"id": "SURPLUS_FELL", "label": "The spare solar fell between the two readings", "correct": false,
+       "feedback": "Both readings use the same {surplusW} W of spare solar ({pvW} W solar, {loadW} W house). The surplus did not change; only the battery's level did."},
+      {"id": "PATH_PARTIAL", "label": "The charge path is partly blocked near the top", "correct": false,
+       "feedback": "The same path took the whole surplus at the lower level. The path reads {path} and no path event is logged, so the path is not what limits it."},
+      {"id": "HOLD_ACTIVE", "label": "A controller hold is stopping the charge", "correct": false,
+       "feedback": "A hold would log CHG_HOLD_ACTIVE and charge 0 W at every level. The battery is still charging at the higher level, so nothing is holding it."},
+      {"id": "LEVEL_LIMITS", "label": "At a high level the battery accepts less of the same surplus", "correct": true,
+       "feedback": "Right: the level changed and the charge followed it."}
+    ]
+  },
   "proofClue": "SOC_HIGH",
   "requiredClues": ["SOC_HIGH", "TAPER_STAGE", "SURPLUS_NO_WARNING"],
   "clues": [

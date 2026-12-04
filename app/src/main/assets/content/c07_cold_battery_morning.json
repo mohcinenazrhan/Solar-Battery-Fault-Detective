@@ -20,6 +20,34 @@
     "timeLabel": "07:40", "afterTimeLabel": "09:10",
     "batteryTempC": 2, "afterBatteryTempC": 11, "ambientC": 0, "afterAmbientC": 6, "chargeMinTempC": 5
   },
+  "field": {
+    "kind": "TEMP_LOG",
+    "clue": "PERMISSION_COLD",
+    "title": "Cold morning log",
+    "intro": "Compare charge permission across the morning.",
+    "cta": "Open morning log",
+    "instruction": "Open the morning log. Scrub to a sample where charge permission is withheld and log it. Scrub to a later sample where the battery is charging while the outdoor air is still below the limit, and log that too. Then record the comparison and say what permission follows.",
+    "question": "With the same {surplusW} W of spare solar, charge permission was withheld in one sample and active in the other. What does that show?",
+    "temps": [
+      {"id": "t0740", "time": "07:40", "batteryC": 2, "ambientC": 0},
+      {"id": "t0755", "time": "07:55", "batteryC": 3, "ambientC": 1},
+      {"id": "t0810", "time": "08:10", "batteryC": 4, "ambientC": 2},
+      {"id": "t0825", "time": "08:25", "batteryC": 5, "ambientC": 3},
+      {"id": "t0840", "time": "08:40", "batteryC": 7, "ambientC": 4},
+      {"id": "t0855", "time": "08:55", "batteryC": 9, "ambientC": 5},
+      {"id": "t0910", "time": "09:10", "batteryC": 11, "ambientC": 6}
+    ],
+    "interpretations": [
+      {"id": "OUTDOOR_AIR", "label": "Charging is blocked while the outdoor air is below the limit", "correct": false,
+       "feedback": "Not the outdoor air. At 08:25 the air read 3 °C, still below the {tempMin} °C limit, yet charging ran because the battery itself had reached {tempMin} °C. Compare the battery column, not the air."},
+      {"id": "SPARE_SOLAR", "label": "The spare solar changed between the samples", "correct": false,
+       "feedback": "Solar and house load are the same in every sample of this log: {surplusW} W of spare solar each time. Only the temperatures changed."},
+      {"id": "HOLD_UNTIL_RESET", "label": "A controller hold is stopping charge until it is reset", "correct": false,
+       "feedback": "A hold that stays on would not release by itself. Here permission came back on its own once the battery reached {tempMin} °C, and the inspected log reads {event}, not CHG_HOLD_ACTIVE."},
+      {"id": "BATTERY_TEMP", "label": "Charge permission follows the battery's own temperature reaching its minimum", "correct": true,
+       "feedback": "Right: permission switched on when the battery reached its minimum."}
+    ]
+  },
   "proofClue": "PERMISSION_COLD",
   "requiredClues": ["BATT_COLD", "AMBIENT_COLD", "PERMISSION_COLD", "PATH_CLOSED"],
   "clues": [

@@ -21,8 +21,9 @@ class BatteryLoadCasesTest {
     private fun started(c: CaseDef) = run(c, MissionState(), Intent.Start)
 
     private val facts = mapOf(
-        "C07" to arrayOf(Intent.Inspect("battery", "thermal"), Intent.Inspect("gateway", "log"), Intent.Inspect("battery", "log"), Intent.Inspect("inverter", "clamp")),
-        "C08" to arrayOf(Intent.Inspect("battery", "multimeter"), Intent.Inspect("battery", "log"), Intent.Inspect("inverter", "clamp")),
+        // C07's permission clue and C08's level clue are earned on the morning log and the charge recorder on fresh runs; the other facts are one-tap readings.
+        "C07" to arrayOf(Intent.Inspect("battery", "thermal"), Intent.Inspect("gateway", "log"), Intent.Inspect("inverter", "clamp"), *Field.demo(c07).toTypedArray()),
+        "C08" to arrayOf(Intent.Inspect("battery", "log"), Intent.Inspect("inverter", "clamp"), *Field.demo(c08).toTypedArray()),
         // C09's load clue is earned on the load bench on fresh runs.
         "C09" to arrayOf(Intent.Inspect("pv", "multimeter"), Intent.Inspect("battery", "clamp"), *Field.demo(c09).toTypedArray()),
     )

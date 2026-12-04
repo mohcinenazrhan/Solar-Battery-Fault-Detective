@@ -32,6 +32,10 @@ enum class FieldKind {
     REFERENCE_LOAD,
     /** Sort sourced evidence cards into Commissioned and Loaded now slots, then observe export at fixed modelled conditions (C05). */
     PROFILE_MAT,
+    /** Scrub a recorded morning of battery temperature, outdoor air, charge permission and charge power; log a blocked and a charging sample (C07). */
+    TEMP_LOG,
+    /** Move a cursor along a charge-vs-level recorder trace and capture two levels into slots A and B at the same spare solar (C08). */
+    CHARGE_TRACE,
 }
 
 /**
@@ -95,6 +99,15 @@ data class FieldCard(
     val role: FieldCardRole = FieldCardRole.OTHER, val reject: String = "",
 )
 
+/**
+ * One recorded sample of the cold-morning log (C07): the battery's own temperature and the outdoor air, both in °C. Charge
+ * permission and charge power are never authored here: they are computed from these temperatures through [SimView].
+ */
+@Serializable data class FieldTemp(val id: String, val time: String, val batteryC: Int, val ambientC: Int)
+
+/** One level on the charge recorder's trace (C08), as a battery state of charge in percent. Charge power is computed through [SimView]. */
+@Serializable data class FieldPoint(val id: String, val socPercent: Double)
+
 /** One way to read a bench comparison; the clue is recorded only when the correct reading is chosen for a valid comparison. */
 @Serializable data class FieldChoice(val id: String, val label: String, val correct: Boolean, val feedback: String)
 
@@ -123,6 +136,8 @@ data class FieldDef(
     val requests: List<FieldRequest> = emptyList(),
     val logLines: List<FieldLogLine> = emptyList(),
     val cards: List<FieldCard> = emptyList(),
+    val temps: List<FieldTemp> = emptyList(),
+    val points: List<FieldPoint> = emptyList(),
     /** When non-empty, a valid comparison must also be interpreted: the player picks one reading before the clue is recorded. */
     val interpretations: List<FieldChoice> = emptyList(),
     /** The neutral question asked with [interpretations]. */
@@ -150,6 +165,9 @@ object Field {
     const val SLOT_LOADED = "loaded"
     const val TRAY = "tray"
     const val EXPORT = "export"
+    /** C08 recorder: the two capture slots (slots reuse [TRAY] to be emptied). */
+    const val SLOT_A = "slotA"
+    const val SLOT_B = "slotB"
 
     /** One reading as the bench shows it. Unused values are -1 / blank for the bench kind. */
     data class Sample(
@@ -209,6 +227,22 @@ object Field {
         val surplusW: Int = -1,
         val exportW: Int = -1,
         val heldW: Int = -1,
+        /** C07: battery and outdoor temperature (°C), the model's charge minimum, whether charge permission is active, the charge stage and the logged event. */
+        val battC: Int = 0,
+        val ambC: Int = 0,
+        val limitC: Int = 0,
+        val permitted: Boolean = false,
+        val stage: String = "",
+        val event: String = "",
+        /** C08: the level (%) of a single trace reading, the level where the model starts limiting charge, and the two captured levels with the charge each took. */
+        val soc: Double = -1.0,
+        val taperStart: Double = -1.0,
+        val aPoint: String = "",
+        val bPoint: String = "",
+        val aSoc: Double = -1.0,
+        val bSoc: Double = -1.0,
+        val aW: Int = -1,
+        val bW: Int = -1,
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -232,6 +266,12 @@ object Field {
                 s.fieldSetting.getOrNull(0).orEmpty().takeIf { id -> f.cards.any { it.id == id } }.orEmpty(),
                 s.fieldSetting.getOrNull(1).orEmpty().takeIf { id -> f.cards.any { it.id == id } }.orEmpty(),
                 if (s.fieldSetting.getOrNull(2) == EXPORT) EXPORT else "",
+            )
+            FieldKind.TEMP_LOG -> listOf(s.fieldSetting.firstOrNull { id -> f.temps.any { it.id == id } } ?: f.temps.first().id)
+            FieldKind.CHARGE_TRACE -> listOf(
+                s.fieldSetting.getOrNull(0).orEmpty().takeIf { id -> f.points.any { it.id == id } } ?: f.points.first().id,
+                s.fieldSetting.getOrNull(1).orEmpty().takeIf { id -> f.points.any { it.id == id } }.orEmpty(),
+                s.fieldSetting.getOrNull(2).orEmpty().takeIf { id -> f.points.any { it.id == id } }.orEmpty(),
             )
             FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
             FieldKind.SHADE_FRAME -> listOf(s.fieldSetting.firstOrNull { id -> f.zones.any { it.id == id } } ?: f.zones.first().id)
@@ -259,8 +299,12 @@ object Field {
         FieldKind.TRIAL_BENCH -> "trial:" + setting.sorted().joinToString(",")
         FieldKind.REQUEST_STEPS -> "pair:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}"
         FieldKind.PROFILE_MAT -> "mat:${setting.getOrNull(0).orEmpty()}:${setting.getOrNull(1).orEmpty()}:${if (setting.getOrNull(2) == EXPORT) 1 else 0}"
+        FieldKind.CHARGE_TRACE -> "cmp:${setting.getOrNull(1).orEmpty()}:${setting.getOrNull(2).orEmpty()}"
         else -> setting.firstOrNull().orEmpty()
     }
+
+    /** C08: the cursor's own reading on the trace, which is never logged by itself (only a captured pair is). */
+    fun cursorReading(case: CaseDef, s: MissionState): Sample? = sampleAt(case, "pt:${setting(case, s).first()}")
 
     fun current(case: CaseDef, s: MissionState): Sample? = sampleAt(case, key(case, setting(case, s)))
 
@@ -367,6 +411,42 @@ object Field {
                     exportObserved = exp, surplusW = v.surplusW, exportW = v.exportW, heldW = v.curtailedW,
                 )
             }
+            FieldKind.TEMP_LOG -> {
+                val t = f.temps.firstOrNull { it.id == key } ?: return null
+                // Only the two temperatures change from sample to sample; solar, house, light, level and path are the inspected ones.
+                val v = SimView(sim.copy(batteryTempC = t.batteryC, ambientC = t.ambientC), faultActive = true, lockout = false, minutes = 0)
+                Sample(
+                    key, "${t.time} · battery ${t.batteryC} °C", time = t.time, pvW = v.pvPowerW, houseW = v.loadW, surplusW = v.surplusW,
+                    batteryW = v.chargeW, lightWm2 = v.lightWm2, battC = t.batteryC, ambC = t.ambientC, limitC = sim.chargeMinTempC ?: 0,
+                    permitted = v.bmsPermits, stage = v.chargeStage, event = v.eventCode, pathClosed = v.pathClosed,
+                )
+            }
+            FieldKind.CHARGE_TRACE -> {
+                fun at(id: String): Sample? = f.points.firstOrNull { it.id == id }?.let { p ->
+                    // Only the level changes from reading to reading; solar and house, so the available surplus, are the inspected ones.
+                    val v = SimView(sim.copy(socPercent = p.socPercent), faultActive = true, lockout = false, minutes = 0)
+                    Sample(
+                        "pt:${p.id}", "${SimView.pct(p.socPercent)} level", pvW = v.pvPowerW, houseW = v.loadW, surplusW = v.surplusW, batteryW = v.chargeW,
+                        soc = p.socPercent, taperStart = sim.taperStartPercent, stage = v.chargeStage, event = v.eventCode, pathClosed = v.pathClosed,
+                    )
+                }
+                when {
+                    key.startsWith("pt:") -> at(key.removePrefix("pt:"))
+                    key.startsWith("cmp:") -> {
+                        val parts = key.removePrefix("cmp:").split(':')
+                        if (parts.size != 2) return null
+                        val a = parts[0].takeIf { it.isNotBlank() }?.let { at(it) ?: return null }
+                        val b = parts[1].takeIf { it.isNotBlank() }?.let { at(it) ?: return null }
+                        val base = a ?: b ?: at(f.points.first().id)!!
+                        Sample(
+                            key, "A ${a?.let { SimView.pct(it.soc) } ?: "empty"} · B ${b?.let { SimView.pct(it.soc) } ?: "empty"}",
+                            pvW = base.pvW, houseW = base.houseW, surplusW = base.surplusW, pathClosed = base.pathClosed, taperStart = base.taperStart,
+                            aPoint = parts[0], bPoint = parts[1], aSoc = a?.soc ?: -1.0, bSoc = b?.soc ?: -1.0, aW = a?.batteryW ?: -1, bW = b?.batteryW ?: -1,
+                        )
+                    }
+                    else -> null
+                }
+            }
             FieldKind.PATH_TRACE -> {
                 val l = f.links.firstOrNull { it.id == key } ?: return null
                 val v = Sim.faulted(case)
@@ -440,7 +520,84 @@ object Field {
             FieldKind.REQUEST_STEPS -> requestVerdict(xs)
             FieldKind.REFERENCE_LOAD -> referenceVerdict(xs)
             FieldKind.PROFILE_MAT -> matVerdict(xs)
+            FieldKind.TEMP_LOG -> coldVerdict(xs)
+            FieldKind.CHARGE_TRACE -> recorderVerdict(xs)
         }
+    }
+
+    private fun degrees(c: Int) = "$c °C"
+
+    /**
+     * C07: a blocked sample and a charging sample under the same spare solar, where the charging one was taken while the outdoor
+     * air was still below the limit. Without that the outdoor air and the battery cross the limit together and the log can't say
+     * which one permission follows.
+     */
+    private fun coldVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log a blocked sample and a charging sample. One sample can't show what changes charge permission.")
+        val blocked = xs.filter { !it.permitted }
+        val charging = xs.filter { it.permitted }
+        if (blocked.isEmpty()) return no("None of your samples has charge permission withheld. Scrub to an earlier time and log a blocked sample too.")
+        if (charging.isEmpty()) return no("Every sample you logged is blocked, so there is nothing to compare it with. Scrub to a later time, when charging runs, and log that too.")
+        if (xs.map { it.surplusW }.distinct().size > 1) return no("The spare solar differs between your samples, so the sun could explain the change. Compare samples under the same spare solar.")
+        if (xs.any { !it.pathClosed }) return no("The charge path doesn't read closed at these samples, so the path could explain the change. Re-check the path before you compare.")
+        val limit = xs.first().limitC
+        val apart = charging.filter { it.ambC < limit }
+        if (apart.isEmpty()) return no(
+            "At every charging sample you logged, the outdoor air is already at or above ${degrees(limit)}, so the air and the battery crossed the limit together and the log can't tell which one charge permission follows. " +
+                "Log a charging sample from earlier, while the outdoor air is still below ${degrees(limit)}.",
+        )
+        val b = blocked.maxBy { it.battC }; val w = apart.minBy { it.battC }
+        return Verdict(
+            true,
+            "Recorded: with the same ${b.surplusW} W of spare solar (${b.pvW} W solar, ${b.houseW} W house) and the charge path closed, the battery read ${degrees(b.battC)} at ${b.time} " +
+                "with charge permission withheld and ${b.batteryW} W charging. At ${w.time} it read ${degrees(w.battC)} against the model's ${degrees(limit)} minimum, permission was active and " +
+                "${w.batteryW} W was charging, while the outdoor air was still only ${degrees(w.ambC)}. Charge permission followed the battery's own temperature, not the outdoor air.",
+        )
+    }
+
+    private enum class Draw { ZERO, REDUCED, FULL }
+
+    private fun draw(w: Int, surplus: Int) = when { w <= 0 -> Draw.ZERO; w >= surplus -> Draw.FULL; else -> Draw.REDUCED }
+
+    /**
+     * C08: a pair of captured levels at the same spare solar where the lower level takes all of the surplus and the higher level
+     * still charges but takes less. A zero reading at a full battery is not a reduced charge.
+     */
+    private fun recorderVerdict(xs: List<Sample>): Verdict {
+        if (xs.isEmpty()) return no("Move the cursor to a level and capture it in slot A, move to another level and capture it in slot B, then log the pair.")
+        val pairs = xs.filter { it.aPoint.isNotBlank() && it.bPoint.isNotBlank() }
+        if (pairs.isEmpty()) return no("A comparison needs both slots. Capture a level in A and another in B before you log.")
+        val good = pairs.filter { p ->
+            val lowIsA = p.aSoc <= p.bSoc
+            val loSoc = if (lowIsA) p.aSoc else p.bSoc; val loW = if (lowIsA) p.aW else p.bW
+            val hiSoc = if (lowIsA) p.bSoc else p.aSoc; val hiW = if (lowIsA) p.bW else p.aW
+            draw(loW, p.surplusW) == Draw.FULL && draw(hiW, p.surplusW) == Draw.REDUCED && hiSoc > loSoc
+        }
+        if (good.isEmpty()) {
+            val p = pairs.last()
+            val dA = draw(p.aW, p.surplusW); val dB = draw(p.bW, p.surplusW)
+            val zero = if (dA == Draw.ZERO) p.aSoc else p.bSoc
+            return no(
+                when {
+                    dA == Draw.ZERO || dB == Draw.ZERO ->
+                        "A reading of 0 W at ${SimView.pct(zero)} only shows the battery is full: a full battery takes nothing however much sun there is. It doesn't show how it charges while it still can. Compare two levels where it is still charging."
+                    dA == Draw.FULL && dB == Draw.FULL ->
+                        "Both levels take the whole ${p.surplusW} W, so there is no reduced charge to compare. Capture a higher level for the other slot."
+                    dA == Draw.REDUCED && dB == Draw.REDUCED ->
+                        "Both levels are already limited to the same reduced power. Capture a lower level, where the battery takes the whole ${p.surplusW} W, for one slot."
+                    else -> "Those two readings don't line up with the order of the levels. Capture a lower and a higher level and compare again."
+                },
+            )
+        }
+        val p = good.first()
+        val lowIsA = p.aSoc <= p.bSoc
+        val loSoc = if (lowIsA) p.aSoc else p.bSoc; val loW = if (lowIsA) p.aW else p.bW
+        val hiSoc = if (lowIsA) p.bSoc else p.aSoc; val hiW = if (lowIsA) p.bW else p.aW
+        return Verdict(
+            true,
+            "Recorded: with the same ${p.surplusW} W of spare solar (${p.pvW} W solar, ${p.houseW} W house) and the charge path closed, the battery at ${SimView.pct(loSoc)} took ${loW} W, all of it. " +
+                "At ${SimView.pct(hiSoc)} it took only $hiW W of the same ${p.surplusW} W and was still charging. Only the battery's level changed: at a high level it accepts less of the same surplus.",
+        )
     }
 
     private fun referenceVerdict(xs: List<Sample>): Verdict {
@@ -753,6 +910,15 @@ object Field {
                     val v = sampleAt(case, level.id)!!
                     ok(s.copy(fieldSetting = listOf(level.id), feedback = "Model: house demand ${level.loadW} W. Local meter ${v.houseW} W; dashboard still ${v.dashboardW} W, stamped ${v.feedTime}."))
                 }
+                FieldKind.TEMP_LOG -> {
+                    val t = f.temps.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown time.")
+                    ok(s.copy(fieldSetting = listOf(t.id), feedback = ""))
+                }
+                FieldKind.CHARGE_TRACE -> {
+                    val p = f.points.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown level.")
+                    val now = setting(case, s)
+                    ok(s.copy(fieldSetting = listOf(p.id, now[1], now[2]), feedback = ""))
+                }
                 FieldKind.PROFILE_MAT -> {
                     if (intent.id != EXPORT) return reject(Reject.UNKNOWN_ID, "Unknown mat control.")
                     val now = setting(case, s)
@@ -775,6 +941,8 @@ object Field {
             Intent.FieldLog -> {
                 if (f.kind == FieldKind.PROFILE_MAT && setting(case, s).take(2).any { it.isBlank() })
                     return reject(Reject.INCONCLUSIVE, "Place a card in both slots first. A reading needs a Commissioned card and a Loaded now card.")
+                if (f.kind == FieldKind.CHARGE_TRACE && setting(case, s).drop(1).any { it.isBlank() })
+                    return reject(Reject.INCONCLUSIVE, "Capture a level in both slot A and slot B first. A reading is the pair.")
                 val k = key(case, setting(case, s))
                 val v = sampleAt(case, k)!!
                 if (k in s.fieldSamples) ok(s.copy(feedback = "Already logged: ${v.label}. Change the setting to log a new reading."))
@@ -808,8 +976,37 @@ object Field {
     }
 
     /** C05: drop a card on a slot, or back on the tray. A wrong, duplicate or unrelated card is refused with the reason and nothing is placed. */
+    /**
+     * C08: capture the level at [Intent.FieldPlace.cardId] into slot A or B, or empty the slot holding it ([TRAY]). The cursor
+     * moves to the captured level. One level cannot fill both slots; the other slot keeps whatever it held.
+     */
+    private fun capture(case: CaseDef, f: FieldDef, s: MissionState, i: Intent.FieldPlace): Step {
+        fun reject(r: Reject, msg: String) = Step(s.copy(feedback = msg), Outcome.Rejected(r))
+        val p = f.points.firstOrNull { it.id == i.cardId } ?: return reject(Reject.UNKNOWN_ID, "Unknown level.")
+        val now = setting(case, s)
+        val idx = when (i.slotId) {
+            SLOT_A -> 1
+            SLOT_B -> 2
+            TRAY -> -1
+            else -> return reject(Reject.UNKNOWN_ID, "Unknown slot.")
+        }
+        val pct = SimView.pct(p.socPercent)
+        if (idx < 0) {
+            if (p.id !in now.drop(1)) return Step(s.copy(feedback = ""), Outcome.Accepted)
+            val next = listOf(now[0], now[1].takeIf { it != p.id }.orEmpty(), now[2].takeIf { it != p.id }.orEmpty())
+            return Step(s.copy(fieldSetting = next, feedback = "Emptied the slot holding $pct."), Outcome.Accepted)
+        }
+        val name = if (idx == 1) "A" else "B"
+        if (now[idx] == p.id) return Step(s.copy(fieldSetting = listOf(p.id, now[1], now[2]), feedback = ""), Outcome.Accepted)
+        if (now[3 - idx] == p.id) return reject(Reject.MISREAD, "Same level in both slots: $pct is already in slot ${if (idx == 1) "B" else "A"}. Move the cursor to a different level to compare.")
+        val next = if (idx == 1) listOf(p.id, p.id, now[2]) else listOf(p.id, now[1], p.id)
+        val v = sampleAt(case, "pt:${p.id}")!!
+        return Step(s.copy(fieldSetting = next, feedback = "Captured $pct in slot $name: charging ${v.batteryW} W of ${v.surplusW} W spare."), Outcome.Accepted)
+    }
+
     private fun place(case: CaseDef, f: FieldDef, s: MissionState, i: Intent.FieldPlace): Step {
         fun reject(msg: String) = Step(s.copy(feedback = msg), Outcome.Rejected(Reject.MISREAD))
+        if (f.kind == FieldKind.CHARGE_TRACE) return capture(case, f, s, i)
         if (f.kind != FieldKind.PROFILE_MAT) return Step(s.copy(feedback = "This bench has no card slots."), Outcome.Rejected(Reject.NOT_APPLICABLE))
         val card = f.cards.firstOrNull { it.id == i.cardId } ?: return Step(s.copy(feedback = "Unknown card."), Outcome.Rejected(Reject.UNKNOWN_ID))
         val now = setting(case, s)
@@ -916,6 +1113,21 @@ object Field {
             FieldKind.SHADE_FRAME -> {
                 val all = f.zones.mapNotNull { sampleAt(case, it.id) }
                 listOf(all.maxBy { it.perPanelW }, all.minBy { it.perPanelW }).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.TEMP_LOG -> {
+                val all = f.temps.mapNotNull { sampleAt(case, it.id) }
+                val pick = listOf(all.first { !it.permitted }, all.first { it.permitted && it.ambC < it.limitC })
+                pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.CHARGE_TRACE -> {
+                val all = f.points.mapNotNull { p -> sampleAt(case, "pt:${p.id}")?.let { p.id to it } }
+                val lo = all.first { (_, x) -> draw(x.batteryW, x.surplusW) == Draw.FULL }.first
+                // The reduced level nearest the inspected battery.
+                val hi = all.filter { (_, x) -> draw(x.batteryW, x.surplusW) == Draw.REDUCED }.minBy { (_, x) -> abs(x.soc - case.sim.socPercent) }.first
+                listOf(
+                    Intent.FieldAdjust(lo), Intent.FieldPlace(lo, SLOT_A), Intent.FieldAdjust(hi), Intent.FieldPlace(hi, SLOT_B),
+                    Intent.FieldLog, Intent.FieldRecord,
+                )
             }
         }
     }
