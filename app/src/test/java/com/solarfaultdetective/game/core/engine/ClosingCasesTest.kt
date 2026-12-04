@@ -24,7 +24,7 @@ class ClosingCasesTest {
         // C10's recurring dip and C11's source offset are earned on their benches on fresh runs.
         "C10" to arrayOf(Intent.Inspect("weather", "multimeter"), Intent.Inspect("pv", "thermal"), *Field.demo(c10).toTypedArray()),
         "C11" to arrayOf(Intent.Inspect("gateway", "multimeter"), Intent.Inspect("meter", "clamp"), *Field.demo(c11).toTypedArray()),
-        "C12" to arrayOf(Intent.Inspect("pv", "multimeter"), Intent.Inspect("pv", "thermal"), Intent.Inspect("inverter", "clamp"), Intent.Inspect("battery", "log")),
+        "C12" to arrayOf(Intent.Inspect("pv", "multimeter"), Intent.Inspect("pv", "thermal"), Intent.Inspect("inverter", "clamp"), *Field.demo(c12).toTypedArray()),
     )
     private fun withFacts(c: CaseDef) = run(c, started(c), *facts.getValue(c.id))
     private fun correct(c: CaseDef) = c.hypotheses.first { it.correct }.id

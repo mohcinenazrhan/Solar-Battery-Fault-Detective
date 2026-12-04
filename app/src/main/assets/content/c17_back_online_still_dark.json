@@ -26,7 +26,8 @@
     "title": "Recovery timeline",
     "intro": "Step through this morning's outage and recovery. At each moment, compare what the house was doing locally with the newest sample the dashboard held. Nothing at the real house is switched.",
     "cta": "Open recovery timeline",
-    "instruction": "Open the recovery timeline. Log a moment during the outage and a moment after the utility returned, then record when the dashboard stopped following the house.",
+    "instruction": "Open the recovery timeline. Scrub or tap to a moment during the outage and log it, then a moment after the utility returned. Record the comparison, then say what it shows.",
+    "question": "Your flags show the house and the dashboard side by side. What does the logged comparison show?",
     "moments": [
       {"id": "m0605", "time": "06:05", "label": "Before the outage", "localGrid": true, "inverter": "STANDBY", "pvW": 0, "feedTime": "06:05", "feedGrid": true},
       {"id": "m0612", "time": "06:12", "label": "Utility lost", "localGrid": false, "inverter": "GRID WAIT", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
@@ -34,6 +35,16 @@
       {"id": "m0805", "time": "08:05", "label": "Utility returns", "localGrid": true, "inverter": "GRID WAIT · reconnect countdown", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
       {"id": "m0810", "time": "08:10", "label": "Inverter reconnects", "localGrid": true, "inverter": "NORMAL", "pvW": 1600, "feedTime": "06:12", "feedGrid": false},
       {"id": "m0830", "time": "08:30", "label": "Now", "localGrid": true, "inverter": "NORMAL", "pvW": 2400, "feedTime": "06:12", "feedGrid": false}
+    ],
+    "interpretations": [
+      {"id": "UTILITY_OUT", "label": "The utility is still off at the house", "correct": false,
+       "feedback": "Check the house lane in your log: from 08:05 on it shows the grid on, and the inverter is {inverter}."},
+      {"id": "OLD_SAMPLE", "label": "The dashboard is still showing an old sample from the outage", "correct": true,
+       "feedback": "Right."},
+      {"id": "WRONG_SENSOR", "label": "The dashboard's sensor reads a steady wrong amount", "correct": false,
+       "feedback": "A sensor that reads wrong would still give fresh samples. Check the sample time and age in your log: they stay stamped at 06:12 while the house moves on."},
+      {"id": "NO_RESTART", "label": "The inverter has not restarted", "correct": false,
+       "feedback": "Check the house lane after 08:05: the inverter reconnects at 08:10 and produces power. That is not what differs from the dashboard."}
     ]
   },
   "proofClue": "FEED_FROZEN",

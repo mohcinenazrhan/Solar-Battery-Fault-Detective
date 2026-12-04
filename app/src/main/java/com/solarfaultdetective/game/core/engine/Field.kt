@@ -20,6 +20,8 @@ enum class FieldKind {
     FLOW_COMPARE,
     /** Drag an inspection frame over panel groups on the roof art and compare their output at the same ambient light (C02). */
     SHADE_FRAME,
+    /** Vary simulated shade and battery charge path one at a time from the as-found baseline and compare what each changes (C12). */
+    TRIAL_BENCH,
 }
 
 /**
@@ -53,6 +55,12 @@ data class FieldZone(
     val u0: Float, val u1: Float, val v0: Float = 0f, val v1: Float = 1f,
 )
 
+/**
+ * One independent change a controlled-trials bench can make in the model (C12). [id] is "shade" (the shadow lifts) or
+ * "path" (the battery link is restored); [offLabel] is the as-found state and [onLabel] the changed one.
+ */
+@Serializable data class FieldFactor(val id: String, val label: String, val offLabel: String, val onLabel: String)
+
 /** One way to read a bench comparison; the clue is recorded only when the correct reading is chosen for a valid comparison. */
 @Serializable data class FieldChoice(val id: String, val label: String, val correct: Boolean, val feedback: String)
 
@@ -76,6 +84,7 @@ data class FieldDef(
     val levels: List<FieldLevel> = emptyList(),
     val moments: List<FieldMoment> = emptyList(),
     val zones: List<FieldZone> = emptyList(),
+    val factors: List<FieldFactor> = emptyList(),
     /** When non-empty, a valid comparison must also be interpreted: the player picks one reading before the clue is recorded. */
     val interpretations: List<FieldChoice> = emptyList(),
     /** The neutral question asked with [interpretations]. */
@@ -127,6 +136,8 @@ object Field {
         /** C02: panels in the framed group and output per panel; the ambient light is the same for every group. */
         val panels: Int = 0,
         val perPanelW: Int = -1,
+        /** C12: the factors changed from the as-found baseline in this trial (sorted ids). */
+        val changed: List<String> = emptyList(),
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
         /** 0..1 share of output lost to shade at this light (time bench). */
@@ -147,6 +158,7 @@ object Field {
             FieldKind.METER_COMPARE, FieldKind.FLOW_COMPARE -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: f.levels.first().id)
             FieldKind.RECOVERY_TIMELINE -> listOf(s.fieldSetting.firstOrNull { id -> f.moments.any { it.id == id } } ?: f.moments.last().id)
             FieldKind.SHADE_FRAME -> listOf(s.fieldSetting.firstOrNull { id -> f.zones.any { it.id == id } } ?: f.zones.first().id)
+            FieldKind.TRIAL_BENCH -> s.fieldSetting.filter { id -> f.factors.any { it.id == id } }.distinct().sorted()
         }
     }
 
@@ -159,6 +171,7 @@ object Field {
 
     fun key(case: CaseDef, setting: List<String>): String = when (case.field?.kind) {
         FieldKind.LOAD_TOGGLE -> "off:" + setting.sorted().joinToString(",")
+        FieldKind.TRIAL_BENCH -> "trial:" + setting.sorted().joinToString(",")
         else -> setting.firstOrNull().orEmpty()
     }
 
@@ -221,6 +234,19 @@ object Field {
                 val w = zoneW(case, z)
                 Sample(key, z.label, pvW = w, lightWm2 = sim.irradianceWm2, panels = z.panels, perPanelW = Math.round(w.toFloat() / z.panels.coerceAtLeast(1)))
             }
+            FieldKind.TRIAL_BENCH -> {
+                if (!key.startsWith("trial:")) return null
+                val on = key.removePrefix("trial:").split(',').filter { it.isNotBlank() }
+                if (on.any { id -> f.factors.none { it.id == id } }) return null
+                // Shade is cleared through the authored comparison sample; the path through the repaired fault. Same ambient light throughout.
+                val v = SimView(sim, faultActive = "path" !in on, lockout = false, minutes = 0, after = "shade" in on)
+                val avail = Sim.faulted(case).expectedPvW(v.lightWm2)
+                val label = if (on.isEmpty()) "As found" else f.factors.filter { it.id in on }.joinToString(" + ") { it.onLabel } + if (on.size == 1) " only" else ""
+                Sample(
+                    key, label, houseW = v.loadW, pvW = v.pvPowerW, batteryW = v.netBatteryW, lightWm2 = v.lightWm2,
+                    expectedPvW = avail, changed = on.sorted(),
+                )
+            }
         }
     }
 
@@ -252,7 +278,30 @@ object Field {
             FieldKind.RECOVERY_TIMELINE -> timelineVerdict(xs)
             FieldKind.FLOW_COMPARE -> flowVerdict(xs)
             FieldKind.SHADE_FRAME -> frameVerdict(xs)
+            FieldKind.TRIAL_BENCH -> trialVerdict(xs)
         }
+    }
+
+    /** C12: the model's spare solar for a trial reading (solar the house is not using). */
+    fun spareW(x: Sample): Int = (x.pvW - x.houseW).coerceAtLeast(0)
+
+    private fun trialVerdict(xs: List<Sample>): Verdict {
+        val base = xs.firstOrNull { it.changed.isEmpty() }
+            ?: return no("Log the as-found setting first. Without a baseline there is nothing to compare a change with.")
+        val shade = xs.firstOrNull { it.changed == listOf("shade") }
+        val path = xs.firstOrNull { it.changed == listOf("path") }
+        if (shade == null && path == null) return no(
+            if (xs.any { it.changed.size > 1 }) "A reading with both changes together can't show which change did what. Go back to as found and change one thing at a time."
+            else "Change one thing from the baseline and log it, then do the same with the other.",
+        )
+        if (shade == null) return no("You have tried one change on its own. Log the other change on its own too, from the as-found setting.")
+        if (path == null) return no("You have tried one change on its own. Log the other change on its own too, from the as-found setting.")
+        return Verdict(
+            true,
+            "Recorded: as found, solar ${base.pvW} W and battery ${flow(base.batteryW)} with ${spareW(base)} W spare. With only the shade cleared, solar was " +
+                "${shade.pvW} W and the battery ${flow(shade.batteryW)} with ${spareW(shade)} W spare. With only the battery path restored, solar was ${path.pvW} W " +
+                "and the battery ${flow(path.batteryW)}. Each change moved a different reading, in the same ${base.lightWm2} W/m² light.",
+        )
     }
 
     /** C02: per-panel outputs this far apart in the same ambient light are a real difference, not noise. */
@@ -437,6 +486,14 @@ object Field {
                     val z = f.zones.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown panel group.")
                     ok(s.copy(fieldSetting = listOf(z.id), feedback = ""))
                 }
+                FieldKind.TRIAL_BENCH -> {
+                    val fac = f.factors.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown change.")
+                    val now = setting(case, s)
+                    val next = (if (fac.id in now) now - fac.id else now + fac.id).sorted()
+                    val v = sampleAt(case, key(case, next))!!
+                    val state = if (fac.id in next) fac.onLabel else fac.offLabel
+                    ok(s.copy(fieldSetting = next, feedback = "Model: ${fac.label.lowercase()} ${state.lowercase()}. Solar ${v.pvW} W, battery ${flow(v.batteryW)}."))
+                }
             }
             Intent.FieldLog -> {
                 val k = key(case, setting(case, s))
@@ -527,6 +584,10 @@ object Field {
                 val all = f.levels.mapNotNull { sampleAt(case, it.id) }
                 val pick = listOf(all.maxBy { it.gridW }, all.minBy { it.gridW })
                 pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.TRIAL_BENCH -> {
+                val ids = f.factors.map { it.id }
+                listOf(Intent.FieldLog) + ids.flatMap { listOf(Intent.FieldAdjust(it), Intent.FieldLog, Intent.FieldAdjust(it)) } + Intent.FieldRecord
             }
             FieldKind.SHADE_FRAME -> {
                 val all = f.zones.mapNotNull { sampleAt(case, it.id) }

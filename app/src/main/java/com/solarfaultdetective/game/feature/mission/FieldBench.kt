@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -109,9 +110,10 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.TIME_SCRUB -> TimeBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.METER_COMPARE -> MeterBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.CLIP_CURVE -> CurveBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.FLOW_COMPARE -> FlowBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.SHADE_FRAME -> FrameBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+            FieldKind.TRIAL_BENCH -> TrialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
         }
         Spacer(Modifier.height(10.dp))
         val current = Field.current(case, state)
@@ -496,14 +498,116 @@ private fun CurveChart(points: List<ChartPoint>, slotCount: Int, selected: Int, 
 
 // ---- Recovery timeline (C17) -----------------------------------------------------------------------
 
+/**
+ * C17: two synchronised lanes (the house, and the dashboard's newest sample) over the same moments. Drag across the lanes or
+ * tap a time to move the cursor; both lanes and both readouts follow it. Readings are neutral values: the player does the
+ * interpreting. A gold flag marks every logged moment, and the log button sits right under the scrubber.
+ */
 @Composable
-private fun TimelineBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
+private fun TimelineBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: () -> Unit, onSelect: (String) -> Unit) {
     val cur = Field.current(case, state) ?: return
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        f.moments.forEach { m ->
-            Chip("${m.time} · ${m.label}", m.id == cur.key, Modifier.fillMaxWidth(), "${m.time}, ${m.label}") { onSelect(m.id) }
+    val moments = f.moments
+    val idx = moments.indexOfFirst { it.id == cur.key }.coerceAtLeast(0)
+    val logged = state.fieldSamples.toSet()
+    val loggedHere = cur.key in logged
+    val select by rememberUpdatedState(onSelect)
+    val selectedIdx by rememberUpdatedState(idx)
+    fun age(min: Int) = com.solarfaultdetective.game.core.engine.SimView.age(min)
+    val laneDesc = "Timeline of ${moments.first().time} to ${moments.last().time}. Cursor at ${cur.time}. " +
+        "House grid ${if (cur.localGrid) "on" else "off"}; dashboard sample from ${cur.feedTime}, ${if (cur.feedAgeMin > 0) age(cur.feedAgeMin) + " old" else "fresh"}. " +
+        "${logged.size} moments flagged. Swipe sideways to scrub, or use the time buttons below."
+    Text("NOW  ${cur.time} · ${moments[idx].label}", color = Palette.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, modifier = Modifier.semantics { heading() })
+    Spacer(Modifier.height(6.dp))
+    val shape = RoundedCornerShape(Radius.Medium)
+    Box(
+        Modifier.fillMaxWidth().height(138.dp).clip(shape).background(Palette.NavyDeep, shape).border(1.dp, Palette.Line, shape)
+            .pointerInput(moments) {
+                fun nearest(x: Float): Int {
+                    val pad = 18.dp.toPx(); val span = (size.width - 2 * pad).coerceAtLeast(1f)
+                    return Math.round(((x - pad) / span) * (moments.size - 1)).coerceIn(0, moments.lastIndex)
+                }
+                detectTapGestures { t -> select(moments[nearest(t.x)].id) }
+            }
+            .pointerInput(moments) {
+                fun nearest(x: Float): Int {
+                    val pad = 18.dp.toPx(); val span = (size.width - 2 * pad).coerceAtLeast(1f)
+                    return Math.round(((x - pad) / span) * (moments.size - 1)).coerceIn(0, moments.lastIndex)
+                }
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    val i = nearest(change.position.x)
+                    if (i != selectedIdx) select(moments[i].id)
+                }
+            }
+            .semantics(mergeDescendants = true) {
+                contentDescription = laneDesc
+                stateDescription = "${cur.time}, ${moments[idx].label}"
+                customActions = listOfNotNull(
+                    moments.getOrNull(idx - 1)?.let { m -> CustomAccessibilityAction("Earlier: ${m.time}") { onSelect(m.id); true } },
+                    moments.getOrNull(idx + 1)?.let { m -> CustomAccessibilityAction("Later: ${m.time}") { onSelect(m.id); true } },
+                )
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val pad = 18.dp.toPx(); val span = size.width - 2 * pad
+            fun x(i: Int) = pad + span * i / (moments.size - 1).coerceAtLeast(1)
+            val laneH = 28.dp.toPx(); val houseTop = 24.dp.toPx(); val dashTop = 84.dp.toPx()
+            fun lane(top: Float, on: (Int) -> Boolean) {
+                for (i in 0 until moments.lastIndex) {
+                    val c = if (on(i)) Palette.Good else Palette.Coral
+                    drawRect(c.copy(alpha = 0.55f), Offset(x(i), top), Size(x(i + 1) - x(i), laneH))
+                }
+                drawRect(Palette.Line, Offset(x(0), top), Size(x(moments.lastIndex) - x(0), laneH), style = Stroke(1.dp.toPx()))
+                moments.indices.forEach { i ->
+                    drawCircle(if (on(i)) Palette.Good else Palette.Coral, 5.dp.toPx(), Offset(x(i), top + laneH / 2))
+                    drawCircle(Palette.NavyDeep, 2.dp.toPx(), Offset(x(i), top + laneH / 2))
+                }
+            }
+            lane(houseTop) { moments[it].localGrid }
+            lane(dashTop) { moments[it].feedGrid }
+            // The dashboard's sample age: a bracket from the moment its newest sample was taken to the cursor.
+            val feedIdx = moments.indexOfLast { Field.minutes(it.time) <= Field.minutes(cur.feedTime) }.coerceAtLeast(0)
+            if (feedIdx < idx) {
+                val y = dashTop + laneH + 8.dp.toPx()
+                drawLine(Palette.Caution, Offset(x(feedIdx), y), Offset(x(idx), y), strokeWidth = 3.dp.toPx())
+                drawLine(Palette.Caution, Offset(x(feedIdx), y - 5.dp.toPx()), Offset(x(feedIdx), y + 5.dp.toPx()), strokeWidth = 3.dp.toPx())
+                drawLine(Palette.Caution, Offset(x(idx), y - 5.dp.toPx()), Offset(x(idx), y + 5.dp.toPx()), strokeWidth = 3.dp.toPx())
+            }
+            // Logged flags: a pole through both lanes with a gold pennant at the top.
+            moments.forEachIndexed { i, m ->
+                if (m.id in logged) {
+                    val fx = x(i)
+                    drawLine(Palette.Gold, Offset(fx, 4.dp.toPx()), Offset(fx, dashTop + laneH + 2.dp.toPx()), strokeWidth = 2.dp.toPx())
+                    val flag = Path().apply { moveTo(fx, 4.dp.toPx()); lineTo(fx + 14.dp.toPx(), 9.dp.toPx()); lineTo(fx, 14.dp.toPx()); close() }
+                    drawPath(flag, Palette.Gold)
+                }
+            }
+            // Cursor.
+            val cx = x(idx)
+            drawLine(FrameCyan, Offset(cx, 0f), Offset(cx, size.height - 14.dp.toPx()), strokeWidth = 3.dp.toPx())
+            drawCircle(FrameCyan, 8.dp.toPx(), Offset(cx, size.height - 12.dp.toPx()))
+            drawCircle(Palette.Text, 3.dp.toPx(), Offset(cx, size.height - 12.dp.toPx()))
+        }
+        Text("AT THE HOUSE · grid", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 52.dp))
+        Text("DASHBOARD · newest sample", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 112.dp))
+    }
+    Text(
+        "Swipe across the lanes to scrub, or tap a time. Green = grid on, red = grid off. Gold flags mark logged moments.",
+        color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { },
+    )
+    Spacer(Modifier.height(6.dp))
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        moments.forEach { m ->
+            Chip(
+                (if (m.id in logged) "⚑ " else "") + m.time, m.id == cur.key, Modifier.widthIn(min = 68.dp),
+                "${m.time}, ${m.label}${if (m.id in logged) ", flagged" else ""}",
+            ) { onSelect(m.id) }
         }
     }
+    GhostButton(
+        if (loggedHere) "Flagged · ${cur.time} logged" else "Log ${cur.time} reading", Modifier.fillMaxWidth().padding(top = 6.dp),
+        icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
+    )
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StateFace(
@@ -512,13 +616,12 @@ private fun TimelineBench(case: CaseDef, f: FieldDef, state: MissionState, onSel
         )
         StateFace(
             "Dashboard shows", "kit_gateway", if (cur.feedGrid) "Online" else "Offline",
-            "Sample ${cur.feedTime}${if (cur.feedAgeMin > 0) " · ${com.solarfaultdetective.game.core.engine.SimView.age(cur.feedAgeMin)} old" else " · fresh"}",
+            "Sample stamped ${cur.feedTime}",
             if (cur.feedGrid) Palette.Good else Palette.Coral, Modifier.weight(1f).fillMaxHeight(),
         )
     }
-    val agree = cur.localGrid == cur.feedGrid
     Spacer(Modifier.height(6.dp))
-    Pill(if (agree) "HOUSE AND DASHBOARD AGREE" else "DASHBOARD BEHIND THE HOUSE", if (agree) Palette.Good else Palette.Caution)
+    Pill("NOW ${cur.time} · SAMPLE AGE ${if (cur.feedAgeMin > 0) age(cur.feedAgeMin).uppercase(Locale.US) else "UNDER 1 MIN"}", Palette.Steel)
 }
 
 @Composable
@@ -737,6 +840,62 @@ private fun ReadoutRow(desc: String, big: Boolean, vararg cells: Triple<String, 
     else Row(m, verticalAlignment = Alignment.CenterVertically) { cells.forEach { (l, v, c) -> BigValue(l, v, c, Modifier.weight(1f)) } }
 }
 
+// ---- Controlled trials (C12) -----------------------------------------------------------------------
+
+/**
+ * C12: two independent switches in the model, shade and battery charge path, both starting as found. The player changes one
+ * at a time and logs each trial; the readout and the roof art follow the setting. Logging is right under the switches.
+ */
+@Composable
+private fun TrialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: () -> Unit, onToggle: (String) -> Unit) {
+    val cur = Field.current(case, state) ?: return
+    val on = Field.setting(case, state)
+    val logged = cur.key in state.fieldSamples
+    ShadeScene(case, cur, 0.5f)
+    Spacer(Modifier.height(8.dp))
+    Text("CHANGES IN THE MODEL", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
+    Column(Modifier.padding(top = 4.dp)) {
+        f.factors.forEach { fac ->
+            val changed = fac.id in on
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 56.dp)
+                    .clip(RoundedCornerShape(Radius.Medium))
+                    .background(if (changed) Palette.NavyDeep else Palette.Card, RoundedCornerShape(Radius.Medium))
+                    .border(1.dp, if (changed) Palette.Accent.copy(alpha = 0.7f) else Palette.Line, RoundedCornerShape(Radius.Medium))
+                    .toggleable(value = changed, role = Role.Switch, onValueChange = { onToggle(fac.id) })
+                    .semantics { contentDescription = "${fac.label} in the model"; stateDescription = if (changed) fac.onLabel else fac.offLabel }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(fac.label, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (changed) fac.onLabel else fac.offLabel, color = if (changed) Palette.Gold else Palette.Muted, fontSize = 12.sp)
+                }
+                ToggleKnob(changed)
+            }
+        }
+    }
+    GhostButton(
+        if (logged) "Logged · ${cur.label}" else "Log this trial", Modifier.fillMaxWidth().padding(top = 4.dp),
+        icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
+    )
+    Spacer(Modifier.height(8.dp))
+    val big = LocalDensity.current.fontScale > 1.3f
+    val spare = Field.spareW(cur)
+    ReadoutRow(
+        "Trial: ${cur.label}. Ambient light ${cur.lightWm2} watts per square metre. Solar ${cur.pvW} watts, house ${cur.houseW} watts, spare $spare watts, battery ${Field.flow(cur.batteryW)}.",
+        big,
+        Triple("SOLAR", kw(cur.pvW), Palette.Gold),
+        Triple("SPARE", kw(spare), Palette.Text),
+        Triple("BATTERY", Field.flow(cur.batteryW).replaceFirstChar { it.uppercase() }, if (cur.batteryW > 0) Palette.Good else Palette.Coral),
+    )
+    Text(
+        "Trial: ${cur.label}. Ambient light ${cur.lightWm2} W/m² and house load ${cur.houseW} W are the same in every trial.",
+        color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
 // ---- Interpretation --------------------------------------------------------------------------------
 
 /** Asked once the logged readings make a valid comparison. Each option is a 48 dp radio row; wrong picks stay marked. */
@@ -787,10 +946,14 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                 FieldKind.TIME_SCRUB -> Quad(r.label, "${r.lightWm2} W/m²", "${r.pvW} W${if (r.low) " · low" else ""}", if (r.low) Palette.Coral else Palette.Gold)
                 FieldKind.METER_COMPARE -> Quad("${r.label} · meter ${r.houseW} W", "Dashboard ${r.dashboardW} W", "Gap ${signed(r.offsetW)}", if (r.offsetW != 0) Palette.Caution else Palette.Good)
                 FieldKind.CLIP_CURVE -> Quad(r.label, "${r.lightWm2} W/m² · could ${r.expectedPvW} W", "${r.pvW} W", Palette.Gold)
+                FieldKind.TRIAL_BENCH -> Quad(
+                    r.label, "Solar ${r.pvW} W · spare ${Field.spareW(r)} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() },
+                    if (r.batteryW > 0) Palette.Good else Palette.Coral,
+                )
                 FieldKind.SHADE_FRAME -> Quad("${r.label} · ${r.panels} panels", "${r.lightWm2} W/m² · ${r.pvW} W", "${r.perPanelW} W/panel", Palette.Gold)
                 FieldKind.RECOVERY_TIMELINE -> Quad(
                     r.label, "House grid ${if (r.localGrid) "on" else "off"}",
-                    "Dash ${r.feedTime}: ${if (r.feedGrid) "online" else "offline"}", if (r.localGrid != r.feedGrid) Palette.Caution else Palette.Good,
+                    "Dash ${r.feedTime}: ${if (r.feedGrid) "online" else "offline"}${if (r.feedAgeMin > 0) " · ${com.solarfaultdetective.game.core.engine.SimView.age(r.feedAgeMin)} old" else ""}", if (r.localGrid != r.feedGrid) Palette.Caution else Palette.Good,
                 )
                 FieldKind.FLOW_COMPARE -> Quad(
                     "${r.label} · meter ${flowShort(r.gridW)}", "Dashboard ${flowShort(r.dashGridW)}",

@@ -19,6 +19,29 @@
     "afterPvPowerW": 3200, "afterPvVoltageV": 365, "timeLabel": "12:15", "afterTimeLabel": "12:35",
     "clearAfterRepair": true
   },
+  "field": {
+    "kind": "TRIAL_BENCH",
+    "clue": "PATH_OPEN",
+    "title": "Controlled trials",
+    "intro": "Change one thing at a time in the model and watch which reading moves. Start from the as-found setting, then try the shade and the battery path separately. Nothing at the real house is touched.",
+    "cta": "Open controlled trials",
+    "instruction": "Open controlled trials. Log the as-found setting, then log a trial that changes only the shade and another that changes only the battery path. Record the comparison, then say which change explains which symptom.",
+    "question": "Each change was tried on its own, in the same light. Which change explains which symptom?",
+    "factors": [
+      {"id": "shade", "label": "Shade over the array", "offLabel": "As found", "onLabel": "Shade cleared"},
+      {"id": "path", "label": "Battery charge path", "offLabel": "As found", "onLabel": "Path restored"}
+    ],
+    "interpretations": [
+      {"id": "SHADE_BOTH", "label": "Clearing the shade fixes both symptoms", "correct": false,
+       "feedback": "Look at your shade-only trial: solar rose to {afterPvKw} kW, yet the battery still took {clearOnlyChargeW} W with plenty of spare solar."},
+      {"id": "PATH_BOTH", "label": "Restoring the charge path fixes both symptoms", "correct": false,
+       "feedback": "Look at your path-only trial: the battery took {pathFixChargeW} W, yet solar stayed at {pvKw} kW in the same {irr} W/m² light."},
+      {"id": "SHADE_SOLAR_PATH_BATTERY", "label": "Clearing the shade lifts the solar output; restoring the path lets the battery charge", "correct": true,
+       "feedback": "Right."},
+      {"id": "SWAPPED", "label": "Clearing the shade lets the battery charge; restoring the path lifts the solar output", "correct": false,
+       "feedback": "Check which number moved in each trial. Clearing the shade left the battery at {clearOnlyChargeW} W, and restoring the path left solar at {pvKw} kW."}
+    ]
+  },
   "proofClue": "PATH_OPEN",
   "requiredClues": ["PV_LOW_FOR_LIGHT", "LOCAL_SHADE", "SURPLUS_NOT_STORED", "PATH_OPEN"],
   "clues": [
