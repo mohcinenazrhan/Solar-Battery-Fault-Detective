@@ -98,9 +98,19 @@ data class SimParams(
     val chargeMinTempC: Int? = null,
     /** Comparison-sample starting state of charge; negative means unchanged. */
     val afterSocPercent: Double = -1.0,
-    /** From this SOC upward the model limits charge power to [taperChargeW]; negative disables the taper. */
+    /**
+     * From this SOC upward this virtual pack's charge limit falls smoothly from [batteryMaxChargeW] to a small tail, and to 0 W
+     * at 100% (an SOC-based stand-in for a real charger's constant-voltage finish); negative disables the taper.
+     */
     val taperStartPercent: Double = -1.0,
-    val taperChargeW: Int = 0,
+    /** The battery's own power ratings (W): it never takes or gives more, whatever the surplus or shortfall. */
+    val batteryMaxChargeW: Int = 5000,
+    val batteryMaxDischargeW: Int = 5000,
+    /**
+     * True when the inverter has a backup output that keeps (some) house circuits running without the grid. Without one,
+     * anti-islanding stops all solar and battery flow while the utility is gone, and the house is dark.
+     */
+    val backupCircuit: Boolean = false,
     /** When true the battery supplies any shortfall even in a DAY sample (a heavy house load). */
     val batteryCoversLoad: Boolean = false,
     /** Earlier production samples at a steady light; a recurring low at one time of day is a localized shadow. */

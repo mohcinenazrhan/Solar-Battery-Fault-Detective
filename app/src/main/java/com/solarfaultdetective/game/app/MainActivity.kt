@@ -51,7 +51,7 @@ import com.solarfaultdetective.game.feature.settings.SettingsValues
 
 /** Coordinates pure engine state with snapshot persistence. Each callout keeps its own independent progress. */
 class MissionHost(val cases: List<CaseDef>, private val store: SnapshotStore) {
-    private val saved = store.load()
+    private val saved = store.load(cases)
 
     var activeId by mutableStateOf(saved?.activeCaseId?.takeIf { id -> cases.any { it.id == id } } ?: cases.first().id)
         private set

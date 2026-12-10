@@ -41,9 +41,9 @@ class LabTest {
         assertEquals(r.loadW, r.pvW + r.dischargeW)
         val next = Lab.step(s, 60)
         assertTrue(next.soc < s.soc)
-        assertEquals(s.soc - r.dischargeW / 100.0, next.soc, 1e-6)
+        assertEquals(s.soc - r.dischargeW / SimView.DISCHARGE_EFF / 100.0, next.soc, 1e-6) // conversion loss comes out of the battery
         val night = Lab.read(next.copy(sun = LabSun.NIGHT))
-        assertEquals("STANDBY", night.inverter)
+        assertEquals("BATTERY MODE", night.inverter) // a hybrid inverter runs the house from the battery at night
         assertEquals(next.load.watts, night.dischargeW)
     }
 
@@ -60,8 +60,8 @@ class LabTest {
         val s = Lab.preset(LabPreset.NEAR_FULL)
         val r = Lab.read(s)
         assertEquals("Taper", r.stage)
-        assertEquals(Lab.TAPER_W, r.chargeW)
-        assertEquals(r.pvW - r.loadW - Lab.TAPER_W, r.exportW)
+        assertTrue(r.chargeW > 0 && r.chargeW < r.pvW - r.loadW) // takes only part of the surplus near full
+        assertEquals(r.pvW - r.loadW - r.chargeW, r.exportW)
         var t = s
         repeat(30) { t = Lab.step(t, 60) }
         assertEquals(100.0, t.soc, 0.0)
@@ -106,9 +106,9 @@ class LabTest {
         assertEquals(0, empty.dischargeW)
         assertEquals(empty.loadW, empty.importW)
         assertEquals("Empty", empty.stage)
-        // 500 Wh were in the battery; the rest of four hours came from the grid.
-        assertEquals(500.0, t.dischargeWh, 1e-6)
-        assertEquals(4 * 1400.0 - 500.0, t.importWh, 1e-6)
+        // 500 Wh were in the battery: 475 Wh reached the house after conversion losses; the rest of four hours came from the grid.
+        assertEquals(475.0, t.dischargeWh, 1e-6)
+        assertEquals(4 * 1400.0 - 475.0, t.importWh, 1e-6)
     }
 
     @Test fun stepsAccrueAcrossCallsAndConditionChangesCarryCharge() {

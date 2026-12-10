@@ -29,10 +29,10 @@
     "instruction": "Open the recovery timeline. Scrub or tap to a moment during the outage and log it, then a moment after the utility returned. Record the comparison, then say what it shows.",
     "question": "Your flags show the house and the dashboard side by side. What does the logged comparison show?",
     "moments": [
-      {"id": "m0605", "time": "06:05", "label": "Before the outage", "localGrid": true, "inverter": "STANDBY", "pvW": 0, "feedTime": "06:05", "feedGrid": true},
-      {"id": "m0612", "time": "06:12", "label": "Utility lost", "localGrid": false, "inverter": "GRID WAIT", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
-      {"id": "m0730", "time": "07:30", "label": "Outage continues", "localGrid": false, "inverter": "GRID WAIT", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
-      {"id": "m0805", "time": "08:05", "label": "Utility returns", "localGrid": true, "inverter": "GRID WAIT · reconnect countdown", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
+      {"id": "m0605", "time": "06:05", "label": "Before the outage", "localGrid": true, "inverter": "BATTERY MODE", "pvW": 0, "feedTime": "06:05", "feedGrid": true},
+      {"id": "m0612", "time": "06:12", "label": "Utility lost", "localGrid": false, "inverter": "BACKUP · essentials only", "pvW": 0, "feedTime": "06:12", "feedGrid": false},
+      {"id": "m0730", "time": "07:30", "label": "Outage continues", "localGrid": false, "inverter": "BACKUP · essentials only", "pvW": 600, "feedTime": "06:12", "feedGrid": false},
+      {"id": "m0805", "time": "08:05", "label": "Utility returns", "localGrid": true, "inverter": "BACKUP · reconnect countdown", "pvW": 900, "feedTime": "06:12", "feedGrid": false},
       {"id": "m0810", "time": "08:10", "label": "Inverter reconnects", "localGrid": true, "inverter": "NORMAL", "pvW": 1600, "feedTime": "06:12", "feedGrid": false},
       {"id": "m0830", "time": "08:30", "label": "Now", "localGrid": true, "inverter": "NORMAL", "pvW": 2400, "feedTime": "06:12", "feedGrid": false}
     ],
@@ -65,7 +65,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -81,15 +81,15 @@
      "meaning": "The dashboard shows {feedStatus}, from a sample stamped 06:12, {gwAge} ago, while the house has been back since 08:05."}
   ],
   "observations": [
-    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Grid {grid}. House drawing {loadW} W, updating every few seconds. Supply returned at 08:05.", "clue": "GRID_RESTORED"},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local meter display: grid {grid}, house load {loadW} W. The display refreshes every few seconds. Meter log: supply returned at 08:05.", "clue": "GRID_RESTORED"},
     {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "06:12 supply lost. 08:05 supply restored. Counting normally since.", "clue": "GRID_RESTORED"},
-    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "House {loadW} W, fed by solar. Export {exportW} W: spare solar is going into the battery."},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "House feed {loadA} A AC ({loadW} W), supplied by solar. Export {exportW} W. Spare solar is charging the battery."},
     {"id": "meter_visual", "hotspot": "meter", "tool": "visual", "title": "Local meter at a glance", "text": "Display lit and updating. The supply indicator is on."},
     {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
-    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter sits between the house and the grid and reports to the gateway."},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "06:12 grid lost, waiting. 08:05 grid back, reconnect countdown. 08:10 reconnected. Now {inverter}, no warning.", "clue": "INVERTER_RUNNING"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Status {inverter}. DC input {pvV} V, producing {pvKw} kW.", "clue": "INVERTER_RUNNING"},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W: house {loadW} W, battery {chargeW} W."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter measures the house circuits and the utility supply and reports to the gateway."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "06:12 grid lost: switched to backup, essentials only. 08:05 grid back, reconnect countdown. 08:10 reconnected to the grid. Now {inverter}, no warning.", "clue": "INVERTER_RUNNING"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "DC input {pvV} V. Inverter display: {inverter}, solar output {pvKw} kW.", "clue": "INVERTER_RUNNING"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, battery charge {chargeW} W."},
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal warmth. Working, not limiting."},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "The inverter waits for a steady grid after an outage before reconnecting, then reports to the gateway."},
@@ -99,9 +99,9 @@
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The inverter and local meter report to the gateway on the house side; the gateway uploads samples to the dashboard."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth: it is powered."},
     {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}, taking in {chargeW} W after covering essentials through the outage.", "clue": "BATTERY_RECHARGING"},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charging at {chargeW} W.", "clue": "BATTERY_RECHARGING"},
-    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "06:12 backup supply to essentials. 08:10 charging resumed."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, charging at {chargeW} W after covering essentials through the outage.", "clue": "BATTERY_RECHARGING"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC into the pack ({battDcW} W DC at the pack).", "clue": "BATTERY_RECHARGING"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "06:12 backup supply to essentials, topped up by morning solar from 07:00. 08:10 back on the grid; charging from spare solar."},
     {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green, charging animation."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",

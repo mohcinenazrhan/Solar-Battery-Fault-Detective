@@ -173,7 +173,7 @@ class FinalChaptersCasesTest {
     @Test fun c16ModelIsClippingNotShadeOrShutdown() {
         val v = Sim.faulted(c16)
         val r = c16.sim.inverterRatingW
-        for (slot in c16.field!!.slots) assertEquals(slot.id, minOf((slot.lightWm2 * 4275.0 / 760).roundToInt(), r), slot.pvPowerW)
+        for (slot in c16.field!!.slots) assertEquals(slot.id, minOf((slot.lightWm2 * 4781.0 / 850).roundToInt(), r), slot.pvPowerW)
         assertTrue(v.atRating && v.availablePvW > r && !v.isLow(v.lightWm2, v.pvPowerW))
         assertEquals("NO_ACTIVE_EVENT", v.eventCode); assertEquals("NORMAL", v.inverterStatus)
         assertEquals(r, Engine.telemetry(c16, started(c16)).ratingW)

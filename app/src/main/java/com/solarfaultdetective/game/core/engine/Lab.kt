@@ -113,12 +113,18 @@ data class LabReading(
 object Lab {
     const val CAPACITY_WH = 10_000
     const val TAPER_START = 90.0
-    const val TAPER_W = 400
     const val CHARGE_MIN_C = 5
     const val SOC_STEP = 5
     val STEP_CHOICES = listOf(15, 30, 60)
-    /** Watts of PV per W/m² of light for the virtual 3 kW array (matches the callouts: about 3 kW at 860 W/m²). */
+    /**
+     * Watts of AC solar per W/m² of light for the virtual array: a 4.2 kWp array (STC nameplate) gives about 3.5 kW AC at
+     * 1000 W/m² once hot-cell and conversion losses are taken (about 0.83 performance ratio), and about 3 kW at 860 W/m² like the callouts.
+     */
+    const val ARRAY_KWP = 4.2
     private const val W_PER_LIGHT = 3.5
+    /** Usable battery energy and the battery's charge/discharge rating. */
+    const val BATTERY_KWH = 10
+    const val BATTERY_KW = 5
     /** Integration step; one virtual minute keeps the taper and the empty/full bounds exact enough for display. */
     private const val DT_MIN = 1
 
@@ -148,7 +154,7 @@ object Lab {
             socPercent = soc, batteryCapacityWh = CAPACITY_WH, sampleMinutes = 0, gridConnected = s.gridOn,
             condition = if (light == 0) SimCondition.NIGHT else SimCondition.DAY, irradianceWm2 = light,
             batteryTempC = s.temp.batteryC, ambientC = s.temp.ambientC, chargeMinTempC = CHARGE_MIN_C,
-            taperStartPercent = TAPER_START, taperChargeW = TAPER_W, batteryCoversLoad = true,
+            taperStartPercent = TAPER_START, batteryCoversLoad = true,
         )
     }
 
@@ -204,7 +210,8 @@ object Lab {
             val dt = minOf(DT_MIN, minutes - t)
             val r = readAt(soc)
             val h = dt / 60.0
-            val netWh = r.batteryW * h
+            // Stored energy, after conversion and cell losses each way (see SimView.storedW).
+            val netWh = (r.chargeW * SimView.CHARGE_EFF - r.dischargeW / SimView.DISCHARGE_EFF) * h
             // Bound the energy actually stored or drawn by the room left in the battery.
             val stored = netWh.coerceIn(-soc / 100.0 * CAPACITY_WH, (100.0 - soc) / 100.0 * CAPACITY_WH)
             val scale = if (netWh == 0.0) 1.0 else stored / netWh
@@ -250,7 +257,7 @@ object Lab {
         r.dischargeW > 0 -> "The house uses more than the panels make, so the battery covers the gap. Normal behaviour."
         r.importW > 0 && r.soc <= 0.0 -> "The battery is empty, so the grid supplies what solar cannot."
         !r.chargeAllowed && r.pvW > r.servedW -> "The battery is below ${CHARGE_MIN_C} °C, so charging is held. Spare solar is exported until it warms."
-        r.stage == "Taper" -> "Near full, charging tapers to $TAPER_W W. The rest of the surplus is exported. Expected, not a fault."
+        r.stage == "Taper" -> "Near full, the battery's charge limit falls toward 0 W, so it takes less and less. The rest of the surplus is exported. Expected, not a fault."
         r.stage == "Full" -> "The battery is full and accepts nothing more. All spare solar is exported."
         r.chargeW > 0 -> "Solar covers the house first, and the spare charges the battery."
         r.pvW > 0 && r.pvW == r.servedW -> "Solar exactly covers the house."

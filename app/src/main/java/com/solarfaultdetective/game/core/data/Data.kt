@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import com.solarfaultdetective.game.core.engine.CaseDef
 import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.core.engine.ModelRefresh
 import com.solarfaultdetective.game.core.engine.Phase
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -49,24 +50,38 @@ private data class SnapshotV2(val version: Int = SnapshotCodec.VERSION, val acti
  * Version-aware snapshot encoding (pure, unit-testable).
  *  - v1: single case, `{version, caseId, state}`. Migrated to a one-entry v2 map under the same id.
  *  - v2: `{version, activeCaseId, cases:{id:state}}`.
+ *  - v3: same shape as v2, written by the energy model with conversion losses, battery ratings and a gradual taper.
+ *    v1/v2 saves have their measurements refreshed to that model on load when the cases are given (see [ModelRefresh]).
  */
 object SnapshotCodec {
-    const val VERSION = 2
+    const val VERSION = 3
+    private const val SAME_SHAPE_V2 = 2
 
     fun encode(p: SavedProgress): String =
         json.encodeToString(SnapshotV2.serializer(), SnapshotV2(VERSION, p.activeCaseId, p.states))
 
-    /** Returns null when the text is corrupt or from an unknown version. */
-    fun decode(text: String): SavedProgress? = try {
-        when (json.parseToJsonElement(text).jsonObject["version"]?.jsonPrimitive?.int) {
+    /**
+     * Returns null when the text is corrupt or from an unknown version. With [cases], a save from before v3 has its saved
+     * measurements re-read from the current model; without them (or for a case no longer bundled) states load as saved.
+     */
+    fun decode(text: String, cases: List<CaseDef> = emptyList()): SavedProgress? = try {
+        val version = json.parseToJsonElement(text).jsonObject["version"]?.jsonPrimitive?.int
+        val p = when (version) {
             1 -> json.decodeFromString(SnapshotV1.serializer(), text).let {
                 SavedProgress(it.caseId, mapOf(it.caseId to migrateV1(it.state)))
             }
-            VERSION -> json.decodeFromString(SnapshotV2.serializer(), text).let { SavedProgress(it.activeCaseId, it.cases) }
+            SAME_SHAPE_V2, VERSION -> json.decodeFromString(SnapshotV2.serializer(), text).let { SavedProgress(it.activeCaseId, it.cases) }
             else -> null
         }
+        if (p != null && version != VERSION) refresh(p, cases) else p
     } catch (e: Exception) {
         null
+    }
+
+    /** Re-reads every saved measurement from the current model (pre-v3 saves). */
+    fun refresh(p: SavedProgress, cases: List<CaseDef>): SavedProgress {
+        val byId = cases.associateBy { it.id }
+        return p.copy(states = p.states.mapValues { (id, s) -> byId[id]?.let { ModelRefresh.refresh(it, s) } ?: s })
     }
 
     /**
@@ -95,9 +110,9 @@ class SnapshotStore(dir: File) {
         }
     }
 
-    /** Returns null when missing, corrupt, or from an unknown version. */
-    fun load(): SavedProgress? = try {
-        SnapshotCodec.decode(file.readFully().decodeToString())
+    /** Returns null when missing, corrupt, or from an unknown version. Older saves are refreshed against [cases]. */
+    fun load(cases: List<CaseDef> = emptyList()): SavedProgress? = try {
+        SnapshotCodec.decode(file.readFully().decodeToString(), cases)
     } catch (e: Exception) {
         null
     }

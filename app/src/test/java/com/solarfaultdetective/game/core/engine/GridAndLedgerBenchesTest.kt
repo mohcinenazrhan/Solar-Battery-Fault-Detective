@@ -41,13 +41,14 @@ class GridAndLedgerBenchesTest {
             evening, initial, Intent.FieldAdjust(Field.START + marks.first().id),
             Intent.FieldAdjust(Field.END + marks.first { it.time == "19:45" }.id), Intent.FieldLog,
         )
-        assertEquals(1650, Field.current(evening, partial)!!.energyWh)
+        assertEquals(1500, Field.current(evening, partial)!!.energyWh)
         assertFalse(Field.verdict(evening, partial).ok)
         val full = apply(evening, partial, Intent.FieldAdjust(Field.END + marks.last().id), Intent.FieldLog, Intent.FieldRecord)
         val reading = Field.current(evening, full)!!
-        assertEquals(listOf(1650, 2850, 1400), reading.parts.map { it.wh })
-        assertEquals(5900, reading.energyWh)
-        assertEquals(100.0, reading.startPct, 0.001)
+        assertEquals(listOf(1500, 2700, 1400), reading.parts.map { it.wh })
+        assertEquals(5600, reading.energyWh) // the house; the battery gave about 5900 Wh with conversion losses
+        assertEquals(5895, Field.drawnWh(reading.energyWh))
+        assertEquals(100.0, reading.startPct, 0.1)
         assertEquals(41.0, reading.endPct, 0.001)
         val rejected = Engine.reduce(evening, full, Intent.FieldAdjust(Field.START + marks.last().id))
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), rejected.outcome)

@@ -224,17 +224,19 @@ class ColdAndRecorderBenchesTest {
             val x = Field.sampleAt(c08, "pt:${p.id}")!!
             assertEquals(p.id, 3000, x.pvW); assertEquals(p.id, 700, x.houseW); assertEquals(p.id, 2300, x.surplusW); assertTrue(x.pathClosed)
             assertEquals(p.id, p.socPercent, x.soc, 0.0)
-            assertEquals(p.id, if (p.socPercent >= 100.0) 0 else if (p.socPercent >= 90.0) 400 else 2300, x.batteryW)
+            // Gradual taper: the full rating at 90%, falling with the room left, down to the 150 W tail; nothing at full.
+            val limit = mapOf(94.0 to 1800, 97.0 to 450, 99.0 to 150, 100.0 to 0)
+            assertEquals(p.id, minOf(2300, limit[p.socPercent] ?: 2300), x.batteryW)
         }
         // The cursor reading at the inspected level is the HUD's; the lower reference is the verification's.
         val hud = Engine.telemetry(c08, started(c08))
-        assertEquals(hud.batteryChargeW, Field.sampleAt(c08, "pt:p97")!!.batteryW); assertEquals(400, hud.batteryChargeW)
+        assertEquals(hud.batteryChargeW, Field.sampleAt(c08, "pt:p97")!!.batteryW); assertEquals(450, hud.batteryChargeW)
         assertEquals(Sim.afterWindow(c08).chargeW, Field.sampleAt(c08, "pt:p62")!!.batteryW); assertEquals(2300, Field.sampleAt(c08, "pt:p62")!!.batteryW)
         assertEquals(0, Field.sampleAt(c08, "pt:p100")!!.batteryW)
         assertEquals(listOf("p50", "", ""), Field.setting(c08, started(c08)))
         assertNull(Field.sampleAt(c08, "pt:p12")); assertNull(Field.sampleAt(c08, "junk")); assertNull(Field.sampleAt(c08, "cmp:p85")); assertNull(Field.sampleAt(c08, "cmp:ghost:p97"))
         assertEquals("A 85% · B 97%", Field.sampleAt(c08, "cmp:p85:p97")!!.label)
-        assertEquals(2300, Field.sampleAt(c08, "cmp:p85:p97")!!.aW); assertEquals(400, Field.sampleAt(c08, "cmp:p85:p97")!!.bW)
+        assertEquals(2300, Field.sampleAt(c08, "cmp:p85:p97")!!.aW); assertEquals(450, Field.sampleAt(c08, "cmp:p85:p97")!!.bW)
     }
 
     @Test fun captureMovesTheCursorFillsSlotsAndRefusesSameLevel() {
@@ -290,7 +292,7 @@ class ColdAndRecorderBenchesTest {
             assertTrue(r.state.feedback.contains("0 W at 100%") && r.state.feedback.contains("full"))
         }
         // The right comparison, in either slot order, including the level exactly where the model starts limiting charge.
-        for ((a, b) in listOf("p85" to "p97", "p97" to "p62", "p85" to "p90", "p75" to "p99", "p50" to "p94")) {
+        for ((a, b) in listOf("p85" to "p97", "p97" to "p62", "p90" to "p94", "p75" to "p99", "p50" to "p94")) {
             val r = rec(a, b)
             assertEquals("$a $b", Outcome.Accepted, r.outcome); assertTrue(r.state.fieldAsk); assertTrue(r.state.fieldClues.isEmpty())
         }
@@ -317,7 +319,7 @@ class ColdAndRecorderBenchesTest {
         val done = run(c08, ready, Intent.FieldInterpret("HOLD_ACTIVE"), Intent.FieldInterpret("LEVEL_LIMITS"))
         assertEquals(listOf("SOC_HIGH"), done.fieldClues); assertEquals(listOf("HOLD_ACTIVE"), done.fieldWrong)
         val r = done.fieldRecord
-        assertTrue(r.contains("85%") && r.contains("97%") && r.contains("took 2300 W") && r.contains("only 400 W") && r.contains("same 2300 W"))
+        assertTrue(r.contains("85%") && r.contains("97%") && r.contains("took 2300 W") && r.contains("only 450 W") && r.contains("same 2300 W"))
         assertFalse(r.contains("taper", ignoreCase = true))
         // The taper stage and the surplus/no-warning readings are separate clues, earned by their own readings.
         assertEquals(setOf("SOC_HIGH"), Engine.cluesFound(c08, done))
@@ -344,7 +346,7 @@ class ColdAndRecorderBenchesTest {
         val s = run(c08, started(c08), *c08Facts, *Field.demo(c08).toTypedArray(), correct(c08), Intent.ConfirmResolution, *required(c08), Intent.RunVerification)
         assertEquals(Phase.DEBRIEF, s.phase); assertTrue(s.verification!!.passed); assertEquals(100, Engine.score(c08, s)); assertEquals(100, s.bestScore)
         val cmp = s.verification!!.readings.first { it.label == "Charge vs available surplus" }
-        assertEquals("400 W of 2300 W at 97%", cmp.before); assertEquals("2300 W of 2300 W at 62%", cmp.after)
+        assertEquals("450 W of 2300 W at 97%", cmp.before); assertEquals("2300 W of 2300 W at 62%", cmp.after)
         assertTrue(s.verification!!.readings.first { it.label == "Energy balance" }.ok)
         val slip = run(c08, started(c08), *c08Facts, *Field.demo(c08).dropLast(1).toTypedArray(), Intent.FieldRecord, Intent.FieldInterpret("PATH_PARTIAL"), Intent.FieldInterpret("LEVEL_LIMITS"))
         assertEquals(99, Engine.score(c08, run(c08, slip, correct(c08), Intent.ConfirmResolution, *required(c08), Intent.RunVerification)))

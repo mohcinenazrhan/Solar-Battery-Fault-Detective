@@ -14,7 +14,7 @@
   "sim": {
     "pvVoltageV": 352, "pvPowerW": 2300, "loadW": 1500, "socPercent": 48.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 10, "fault": "SENSOR_BIAS", "gridConnected": true,
-    "condition": "DAY", "irradianceWm2": 700, "afterIrradianceWm2": 960, "afterPvPowerW": 3900, "afterPvVoltageV": 372,
+    "condition": "DAY", "irradianceWm2": 700, "batteryCoversLoad": true,
     "afterLoadW": 3200, "timeLabel": "14:20", "afterTimeLabel": "14:30", "sensorBiasW": 1100
   },
   "field": {
@@ -26,7 +26,7 @@
     "instruction": "Open meter compare. Log the dashboard and local meter as a pair at two load levels at least 0.5 kW apart, then record whether the gap stays the same.",
     "levels": [
       {"id": "quiet", "label": "Quiet house", "loadW": 1500},
-      {"id": "kettle", "label": "Kettle on", "loadW": 2400},
+      {"id": "kettle", "label": "Microwave on", "loadW": 2400},
       {"id": "oven", "label": "Oven on", "loadW": 3200}
     ]
   },
@@ -47,7 +47,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -66,19 +66,19 @@
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway sources", "text": "The gateway takes its house-load number from source clamp channel 2. The local meter measures the same circuit separately and also reports to the gateway.", "clue": "SOURCE_SENSOR"},
     {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding."},
-    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local meter reads {loadW} W and updates every few seconds: steady operation.", "clue": "LOCAL_STEADY"},
-    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter cross-check", "text": "House load {loadW} W. Solar {pvW} W less battery charge {chargeW} W also gives {loadW} W: the meter agrees with the rest of the house.", "clue": "LOCAL_CORROBORATED"},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local meter display: {loadW} W. It refreshes every few seconds and the load stays steady.", "clue": "LOCAL_STEADY"},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter cross-check", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W less battery charge {chargeW} W gives {loadW} W. That agrees with the local meter.", "clue": "LOCAL_CORROBORATED"},
     {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "Counting normally. No events."},
     {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
-    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter sits between the house and the grid and reports to the gateway."},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "Status {inverter}. Producing {pvKw} kW at {pvV} V."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter measures the house circuits directly and reports to the gateway."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}, solar output {pvKw} kW."},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter history", "text": "No inverter events. Its numbers match the local meter, not the dashboard."},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W out and the battery taking {chargeW} W leave {loadW} W for the house: the local meter's number, not the dashboard's {gwLoadW} W.", "clue": "LOCAL_CORROBORATED"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W less battery charge {chargeW} W agrees with the local meter. The dashboard reads {gwLoadW} W.", "clue": "LOCAL_CORROBORATED"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. Working, not limiting."},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "The inverter reports solar and battery flow. Together they add up with the local meter."},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Taking in {chargeW} W."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "The diagram shows the solar and battery branches. The inverter display reports both flows. Their balance agrees with the local meter."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, charging at {chargeW} W."},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "No battery events."},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charging at {chargeW} W. That fits a {loadW} W house load, not {gwLoadW} W."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC into the pack ({battDcW} W DC at the pack). That fits the {loadW} W local house reading. The dashboard reads {gwLoadW} W."},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal temperature."},
     {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery takes whatever solar the house does not use."},
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
@@ -93,7 +93,7 @@
     {"id": "REAL_LOAD_JUMP", "label": "The house load really rose", "correct": false, "feedback": "Not a real rise. The inverter and battery flows add up to {loadW} W, not {gwLoadW} W."},
     {"id": "SOURCE_BIAS", "label": "The feed's source sensor reads high", "correct": true, "feedback": "Diagnosis confirmed: the feed is fresh but its source channel reads {biasW} W above the local meter, which solar and battery flows back up. The sensor is biased; the house is fine."}
   ],
-  "safeStateText": "Virtual safe state set: the simulated dashboard feed is paused and the model is locked out, so charge and export read 0 W. This is a symbolic step only.",
+  "safeStateText": "Virtual safe state set: the simulated dashboard feed is paused and the inverter virtually isolated, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
   "repairs": [
     {"id": "RECALIBRATE_SOURCE", "label": "Apply virtual calibration token to the source sensor", "detail": "Symbolic: re-zero the simulated source channel the dashboard reads.", "fixes": "SENSOR_BIAS",
      "appliedText": "Abstract repair applied: the simulated source channel was re-zeroed. The system stays locked out until you run the verification window. No real procedure is shown or implied.",

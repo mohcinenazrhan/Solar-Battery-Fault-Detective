@@ -124,7 +124,10 @@ object LabPro {
         }
         val pvIn = if (pvL && supply != ProSupply.WAITING && supply != ProSupply.NO_INVERTER) available else 0
         val load = if (houseL) demand else 0
-        val v = SimView(Lab.params(s, soc).copy(pvPowerW = pvIn, loadW = load, gridConnected = gridLive), faultActive = false, lockout = false, minutes = 0)
+        val v = SimView(
+            Lab.params(s, soc).copy(pvPowerW = pvIn, loadW = load, gridConnected = gridLive, backupCircuit = supply == ProSupply.BACKUP),
+            faultActive = false, lockout = false, minutes = 0,
+        )
         if (supply == ProSupply.NO_INVERTER || supply == ProSupply.WAITING) {
             val label = when {
                 supply == ProSupply.NO_INVERTER -> "NO INVERTER"

@@ -17,7 +17,7 @@
   "sim": {
     "pvVoltageV": 380, "pvPowerW": 3000, "loadW": 700, "socPercent": 97.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 860,
-    "timeLabel": "13:20", "afterSocPercent": 62.0, "taperStartPercent": 90.0, "taperChargeW": 400
+    "timeLabel": "13:20", "afterSocPercent": 62.0, "taperStartPercent": 90.0
   },
   "field": {
     "kind": "CHARGE_TRACE",
@@ -64,7 +64,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -73,23 +73,23 @@
     {"hotspot": "battery", "tool": "multimeter", "question": "How full is the battery?", "cta": "Check battery level", "nextLabel": "Next: check battery level",
      "meaning": "State of charge is {soc}, already in the upper range."},
     {"hotspot": "battery", "tool": "log", "question": "What charge stage is it in?", "cta": "Read battery log", "nextLabel": "Next: read battery log",
-     "meaning": "The log shows {event}: the stage is {stage}, which limits charge to about {taperW} W near full."},
+     "meaning": "The log shows {event}: the stage is {stage}, which limits charge to about {taperW} W at this level."},
     {"hotspot": "inverter", "tool": "clamp", "question": "Is there surplus, and is anything wrong?", "cta": "Check solar flow", "nextLabel": "Next: check solar flow",
      "meaning": "{surplusW} W of surplus is available and the inverter reads {inverter} with no warning."}
   ],
   "observations": [
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}, in the upper range. Charge permission: the battery {bms} charging.", "clue": "SOC_HIGH"},
-    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Latest event: {event} (synthetic code). Charge stage: {stage}. Near full, the model limits charge to about {taperW} W. This is normal, not a fault.", "clue": "TAPER_STAGE"},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charge {chargeW} W of the {surplusW} W available. Stage: {stage}."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Charge stages", "text": "Model: above {taperStart} the battery tapers its charge to {taperW} W. Reference: at {afterSoc} it would accept {afterChargeW} W of the same {afterSurplusW} W surplus."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, in the upper range. The controller {bms} charging.", "clue": "SOC_HIGH"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Latest event: {event} (synthetic code). Charge stage: {stage}. Near full, the charge limit falls toward 0 W; at this level it is about {taperW} W. This is normal, not a fault.", "clue": "TAPER_STAGE"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W of {surplusW} W available. BMS screen: charge stage {stage}."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Charge stages", "text": "Model: above {taperStart} the battery's charge limit falls smoothly toward 0 W at full; at this level it is {taperW} W. Reference: at {afterSoc} it would accept {afterChargeW} W of the same {afterSurplusW} W surplus."},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal warmth. Nothing unusual."},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W, house load {loadW} W: {surplusW} W spare. Battery {chargeW} W, export {exportW} W. Inverter {inverter}, no warning.", "clue": "SURPLUS_NO_WARNING"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, with {surplusW} W spare. Battery charge {chargeW} W, export {exportW} W. Inverter display: {inverter}, no warning.", "clue": "SURPLUS_NO_WARNING"},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "No warning raised. Mode {inverter}. Spare solar is {surplusW} W under {irr} W/m².", "clue": "SURPLUS_NO_WARNING"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V, {pvA} A."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "DC input {pvV} V. Inverter display: {inverter}, PV input {pvA} A."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Warm in sun, inside the normal band."},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "PV supplies the house first; the rest goes to the battery up to its stage limit and the remainder is exported."},
-    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "Export {exportW} W. The surplus the battery does not take leaves the house."},
-    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "Grid is {grid} and normal at the meter."},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "Grid cable {gridA} A AC, exporting {exportW} W. The surplus the battery cannot take leaves the house."},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "AC voltage at the meter is normal. Local meter display: grid {grid}."},
     {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "No grid events."},
     {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal warmth."},
     {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The meter sits between the house and the grid and counts what leaves."},

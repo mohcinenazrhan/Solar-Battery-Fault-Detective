@@ -52,7 +52,7 @@ class ClosingCasesTest {
         }
         assertTrue(c10.resolution == Resolution.CONTEXT && c10.repairs.isEmpty() && c10.confirm != null)
         for (c in listOf(c11, c12)) { assertTrue(c.isService); assertTrue(c.repairs.size >= 2); assertTrue(c.safeStateText.isNotBlank()); assertNull(c.confirm) }
-        assertEquals("scene_house_partial_shade", c10.scene); assertEquals("scene_utility_bay", c11.scene); assertEquals("scene_house_partial_shade", c12.scene)
+        assertEquals("scene_house_chimney_shade", c10.scene); assertEquals("scene_utility_bay", c11.scene); assertEquals("scene_house_partial_shade", c12.scene)
         assertEquals(listOf("c10_the_hidden_shade.json", "c11_conflicting_readings.json", "c12_the_double_clue.json"),
             ScenarioLoader.FILES.dropLast(6).takeLast(3).map { it.substringAfterLast('/') })
     }
@@ -226,7 +226,7 @@ class ClosingCasesTest {
         assertEquals("Both: 3200 W solar, 2600 W charge", iso.after); assertTrue(iso.ok)
         val t = Engine.telemetry(c12, s)
         assertEquals(3200, t.pvPowerW); assertEquals(2600, t.batteryChargeW); assertEquals("NORMAL", t.inverterStatus)
-        assertEquals(53.7, t.socPercent, 0.05)
+        assertEquals(53.23, t.socPercent, 0.05)
     }
 
     @Test fun doubleClueProofFailsWhenAnImprovementAloneAccountsForBothSymptoms() {

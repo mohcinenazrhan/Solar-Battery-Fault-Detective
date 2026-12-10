@@ -29,17 +29,17 @@
     "question": "Your logged range covers the whole evening. How does the energy the house used compare with how far the battery fell?",
     "stepMin": 30,
     "intervals": [
-      {"start": "18:15", "end": "19:45", "watts": 1100},
-      {"start": "19:45", "end": "21:15", "watts": 1900},
+      {"start": "18:15", "end": "19:45", "watts": 1000},
+      {"start": "19:45", "end": "21:15", "watts": 1800},
       {"start": "21:15", "end": "22:15", "watts": 1400}
     ],
     "interpretations": [
       {"id": "CAPACITY_LOSS", "label": "Energy is missing, so the battery has lost capacity", "correct": false,
-       "feedback": "Nothing is missing. The steps add up to 1.65 + 2.85 + 1.40 = 5.90 kWh, and the battery fell from full to {soc}: 59% of its 10 kWh, which is 5.90 kWh. They match."},
+       "feedback": "Nothing is missing. The house used 1.50 + 2.70 + 1.40 = 5.60 kWh. Delivering it took about 5.9 kWh from the battery, about 5% more, lost as heat in conversion. The battery fell from full to {soc}: 59% of its 10 kWh, which is 5.90 kWh. They match."},
       {"id": "BUSIEST_STEP", "label": "The busiest step alone explains the fall", "correct": false,
-       "feedback": "The busiest step, 19:45–21:15, used 2.85 kWh: 28.5% of the battery. The fall is 59% (5.90 kWh), so the other steps matter too."},
-      {"id": "KW_IS_ENERGY", "label": "The 1.9 kW peak shows how much energy the battery lost", "correct": false,
-       "feedback": "kW is how fast energy is used, not how much. Energy is kW × hours: 1.9 kW for 1.5 h is 2.85 kWh."},
+       "feedback": "The busiest step, 19:45–21:15, used 2.70 kWh, about 28% of the battery once conversion losses are added. The fall is 59% (5.90 kWh), so the other steps matter too."},
+      {"id": "KW_IS_ENERGY", "label": "The 1.8 kW peak shows how much energy the battery lost", "correct": false,
+       "feedback": "kW is how fast energy is used, not how much. Energy is kW × hours: 1.8 kW for 1.5 h is 2.7 kWh."},
       {"id": "FALL_MATCHES_USE", "label": "The battery's fall matches the energy the house used", "correct": true,
        "feedback": "Right."}
     ]
@@ -61,7 +61,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -75,22 +75,22 @@
      "meaning": "The log shows a normal discharge and {event}. Compare it with the load you measured."}
   ],
   "observations": [
-    {"id": "weather_multimeter", "hotspot": "weather", "tool": "multimeter", "title": "Light and clock", "text": "Local time {time}. Light sensor {irr} W/m². Sunset was at 20:05.", "clue": "SUN_DOWN"},
-    {"id": "weather_log", "hotspot": "weather", "tool": "log", "title": "Daylight log", "text": "Sunset 20:05, sunrise 06:40. Local time is {time}.", "clue": "SUN_DOWN"},
-    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V and {pvKw} kW, as expected with no light."},
+    {"id": "weather_multimeter", "hotspot": "weather", "tool": "multimeter", "title": "Light and clock", "text": "Weather display: {time}, light {irr} W/m². Sunset was at 18:10.", "clue": "SUN_DOWN"},
+    {"id": "weather_log", "hotspot": "weather", "tool": "log", "title": "Daylight log", "text": "Sunset 18:10, sunrise 07:05. Local time is {time}.", "clue": "SUN_DOWN"},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V. Inverter display: solar output {pvKw} kW, as expected after dark."},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels at air temperature. No hot spots."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV history", "text": "Today: 16.8 kWh produced, enough to fill the battery by 15:30. No PV events."},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House load {loadW} W. Solar {pvW} W, so the battery supplies {dischargeW} W.", "clue": "DISCHARGE_MATCHES_LOAD"},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Load history", "text": "Since 18:15: oven, dishwasher, laundry and a heat pump boost. The evening load averaged about 1.5 kW. Latest event: {event}."},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "Status {inverter}. Battery supplying the house as designed."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, so the battery supplies {dischargeW} W.", "clue": "DISCHARGE_MATCHES_LOAD"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Load history", "text": "Since 18:15: oven, dishwasher, laundry and a heat pump boost. The evening load averaged about 1.4 kW. Latest event: {event}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "Inverter display: {inverter}. The battery is supplying the house as designed."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Mildly warm from carrying the evening load. Within the normal band."},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "Solar branch idle, battery branch supplying the house, grid branch on standby."},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery supplies {dischargeW} W to the house and takes in {chargeW} W.", "clue": "DISCHARGE_MATCHES_LOAD"},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. A big drop since sunset, so look at what the house used."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "The diagram shows the solar, battery and grid branches. The inverter display shows solar idle, battery supplying the house and grid on standby."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Supplying the house at {dischargeW} W. Charge input {chargeW} W.", "clue": "DISCHARGE_MATCHES_LOAD"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, well down since sunset. Check the evening house load."},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery log", "text": "Full at 15:30. Discharging since 18:15 at the house's demand. No cell, temperature or protection events. Latest event: {event}.", "clue": "BATTERY_HEALTHY"},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Slightly warm from steady discharge. Even across the cabinet, no hot spots."},
     {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery role", "text": "After sunset the battery covers the house first; the grid tops up only when it runs low."},
-    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "Grid is {grid} and normal, ready if the battery runs low."},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "AC voltage at the grid connection is normal. Inverter grid status: {grid}, ready if the battery runs low."},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
     {"id": "weather_visual", "hotspot": "weather", "tool": "visual", "title": "Weather & time at a glance", "text": "Dark outside, kitchen and laundry lights on inside."},
     {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Panels clean and intact, dark under the night sky."},
@@ -100,10 +100,10 @@
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
-    {"id": "BATTERY_FAILING", "label": "Battery losing capacity", "correct": false, "feedback": "Not a failing battery. Its log shows a normal discharge with {event}, and every watt it gives, {dischargeW} W, goes to the {loadW} W house load."},
-    {"id": "INVERTER_LOSS", "label": "Inverter wasting energy", "correct": false, "feedback": "Not wasted energy. The inverter is only mildly warm and the battery output matches the house load exactly."},
+    {"id": "BATTERY_FAILING", "label": "Battery losing capacity", "correct": false, "feedback": "Not a failing battery. Its log shows a normal discharge with {event}, and its {dischargeW} W output goes to the {loadW} W house load, with only the normal few percent lost in conversion."},
+    {"id": "INVERTER_LOSS", "label": "Inverter wasting energy", "correct": false, "feedback": "Not wasted energy. The ledger accounts for the fall: 5.60 kWh used by the house plus the normal few percent of conversion loss is about 5.9 kWh, the 59% the battery fell."},
     {"id": "PV_FAULT", "label": "Solar failed this afternoon", "correct": false, "feedback": "Not a solar fault. The array made 16.8 kWh today and filled the battery. It reads {pvW} W now because it is {time}."},
-    {"id": "EXPECTED_EVENING_USE", "label": "Expected: heavy evening use", "correct": true, "feedback": "Diagnosis confirmed: the sun set at 20:05, the battery is supplying the {loadW} W evening load and its log is clean. Falling to {soc} is the battery doing its job."}
+    {"id": "EXPECTED_EVENING_USE", "label": "Expected: heavy evening use", "correct": true, "feedback": "Diagnosis confirmed: the sun set at 18:10, the battery is supplying the {loadW} W evening load and its log is clean. Falling to {soc} is the battery doing its job."}
   ],
   "confirm": {
     "label": "Confirm normal use",
@@ -119,6 +119,6 @@
     {"id": "HOUSE_LOAD", "label": "House load", "detail": "Did the house use less power in the morning?", "role": "WEAK",
      "why": "A lower load alone cannot show the battery is healthy. It needs the event status and the battery charging again."}
   ],
-  "debrief": "The sun set at 20:05, and from then on the battery carried a heavy {loadW} W evening load: its output matched the house exactly and its log showed no events. A big drop in charge after a busy evening is normal use, not failure. The morning sample showed {afterPvKw} kW of solar, a clean event status and the battery charging again.",
+  "debrief": "The sun set at 18:10, and from then on the battery carried the evening loads (1.0 kW, then 1.8 kW, then {loadW} W). The ledger adds up to 5.60 kWh at the house, about 5.9 kWh from storage with normal conversion losses: the 59% fall. Its log showed no events. A big drop in charge after a busy evening is normal use, not failure. The morning sample showed {afterPvKw} kW of solar, a clean event status and the battery charging again.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
 }

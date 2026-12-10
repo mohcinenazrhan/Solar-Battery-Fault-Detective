@@ -102,12 +102,12 @@ object DailyVisuals {
             }
             part == "battery" && p.taperStartPercent >= 0 && tool != "clamp" -> DailyChart(
                 "Charge level",
-                "Near full, the model limits charging to ${p.taperChargeW} W.",
+                "Near full, the battery's charge limit falls toward 0 W.",
                 listOf(
                     DailyBar("Battery now", SimView.pct(v.socPercent), (v.socPercent / 100.0).toFloat(), true),
                     DailyBar("Taper starts", SimView.pct(p.taperStartPercent), (p.taperStartPercent / 100.0).toFloat()),
                 ),
-                if (v.socPercent >= p.taperStartPercent) "Above the taper start, so charging is limited to ${p.taperChargeW} W."
+                if (v.socPercent >= p.taperStartPercent) "Above the taper start, so charging is limited to ${v.chargeLimitW} W at this level."
                 else "Below the taper start, so charging is not limited yet.",
             )
             part in setOf("weather", "pv") && v.lightWm2 > 0 && v.expectedPvW(v.lightWm2) > 0 -> {

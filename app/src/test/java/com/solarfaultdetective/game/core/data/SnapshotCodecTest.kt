@@ -65,7 +65,7 @@ class SnapshotCodecTest {
         assertEquals(2, s.verification!!.readings.size); assertEquals("", s.verification!!.readings[0].role)
         assertEquals(100, Engine.score(a, s)) // not reduced by the new third clue
         val t = Engine.telemetry(a, s)
-        assertEquals("NORMAL", t.inverterStatus); assertEquals(1700, t.batteryChargeW); assertEquals(16.25, t.socPercent, 1e-9)
+        assertEquals("NORMAL", t.inverterStatus); assertEquals(1700, t.batteryChargeW); assertEquals(12.0 + 1700 * 0.95 * 0.25 / 10000 * 100, t.socPercent, 1e-9) // 5% charge loss
         // Replay keeps best score and starts clean.
         val r = Engine.reduce(a, s, Intent.Replay).state
         assertEquals(Phase.INSPECT, r.phase); assertEquals(100, r.bestScore)
@@ -93,5 +93,32 @@ class SnapshotCodecTest {
         assertNull(SnapshotCodec.decode("""{"version":99,"activeCaseId":"C03","cases":{}}"""))
         assertNull(SnapshotCodec.decode("""{"caseId":"C03"}"""))
         assertNull(SnapshotCodec.decode(""))
+    }
+
+    @Test fun preV3SavesHaveTheirMeasurementsRefreshedToTheCurrentModel() {
+        val c08 = loadCase("c08_battery_nearly_full.json")
+        fun run(s: MissionState, vararg i: Intent) = i.fold(s) { st, intent -> Engine.reduce(c08, st, intent).state }
+        val solved = run(
+            MissionState(), Intent.Start, Intent.Inspect("battery", "log"), Intent.Inspect("inverter", "clamp"), *Field.demo(c08).toTypedArray(),
+            Intent.SubmitHypothesis(c08.hypotheses.first { it.correct }.id), Intent.ConfirmResolution,
+            *c08.checks.filter { it.role == CheckRole.REQUIRED }.map { Intent.ToggleCheck(it.id) }.toTypedArray(), Intent.RunVerification,
+        )
+        assertEquals(Phase.DEBRIEF, solved.phase)
+        // What the old model saved: a fixed 400 W taper, in the debrief and the recorder's note.
+        val v = solved.verification!!
+        val old = solved.copy(
+            verification = v.copy(readings = v.readings.map { it.copy(before = it.before.replace("450 W", "400 W")) }),
+            fieldRecord = solved.fieldRecord.replace("450 W", "400 W"), bestScore = 97,
+        )
+        assertTrue(old.verification!!.readings.any { "400 W" in it.before }); assertTrue("400 W" in old.fieldRecord)
+        val v2 = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old))).replace("\"version\":3", "\"version\":2")
+        val back = SnapshotCodec.decode(v2, listOf(c08))!!.states.getValue("C08")
+        assertEquals(solved.verification!!.readings, back.verification!!.readings)
+        assertEquals(solved.fieldRecord, back.fieldRecord)
+        // Only measurements change: phase, choices and best score are the player's.
+        assertEquals(Phase.DEBRIEF, back.phase); assertEquals(97, back.bestScore); assertEquals(old.selectedChecks, back.selectedChecks)
+        // A current (v3) save is trusted as written.
+        val v3 = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old)))
+        assertEquals(old, SnapshotCodec.decode(v3, listOf(c08))!!.states.getValue("C08"))
     }
 }

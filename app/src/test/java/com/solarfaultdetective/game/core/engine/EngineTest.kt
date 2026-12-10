@@ -149,7 +149,7 @@ class EngineTest {
             assertEquals(inspect.socPercent, Engine.telemetry(c, rep).socPercent, 0.0)
             val after = Engine.telemetry(c, solved(c))
             assertEquals("NORMAL", after.inverterStatus); assertEquals(surplus, after.batteryChargeW)
-            assertEquals(12.0 + surplus * (c.sim.sampleMinutes / 60.0) / c.sim.batteryCapacityWh * 100, after.socPercent, 1e-9)
+            assertEquals(12.0 + surplus * SimView.CHARGE_EFF * (c.sim.sampleMinutes / 60.0) / c.sim.batteryCapacityWh * 100, after.socPercent, 1e-9)
             assertTrue(after.bmsAllowsCharging)
             // The debrief readings equal the final HUD.
             val v = solved(c).verification!!

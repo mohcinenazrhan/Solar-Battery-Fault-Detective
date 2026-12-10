@@ -4,7 +4,7 @@
   "callout": "",
   "guidedDefault": false,
   "title": "C06 · Grid Not Available",
-  "briefing": "It is a sunny afternoon, yet the homeowner says the solar system is delivering nothing and the inverter display looks odd. Inspect the virtual house, read the utility and the inverter mode, then decide what is going on. Everything here is a simulation.",
+  "briefing": "The power is out on a sunny afternoon. The homeowner expected the solar and the full battery to keep the house running, yet the system is delivering nothing and the inverter display looks odd. Inspect the virtual house, read the utility and the inverter mode, then decide what is going on. Everything here is a simulation.",
   "symptom": "Sunny afternoon, but no solar power is being delivered.",
   "question": "Why is a sunny array delivering nothing?",
   "resolution": "CONTEXT",
@@ -13,7 +13,7 @@
   "afterScene": "scene_grid_outlook",
   "verifyHint": "Prove it was the utility: observe the virtual restoration and check the grid status, the inverter mode and the export.",
   "sim": {
-    "pvVoltageV": 372, "pvPowerW": 0, "loadW": 700, "socPercent": 100.0,
+    "pvVoltageV": 445, "pvPowerW": 0, "loadW": 700, "socPercent": 100.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 12, "gridConnected": false, "afterGridConnected": true,
     "condition": "DAY", "irradianceWm2": 780, "afterPvPowerW": 2900, "afterPvVoltageV": 366,
     "timeLabel": "15:40", "afterTimeLabel": "15:52"
@@ -25,7 +25,7 @@
     "intro": "Probe both ports as found and in a stored reference.",
     "cta": "Open grid station",
     "instruction": "Open the grid station. Put the probe on the utility feed and on the inverter response as found, and log each. Switch to the utility-present reference and log both again. Then record the comparison and say what it shows.",
-    "question": "In the same {irr} W/m² of light and with the same {loadW} W house, the inverter delivered nothing in one condition and exported in the other. What does the comparison show?",
+    "question": "In the same {irr} W/m² of light and with the same {loadW} W of house demand, the inverter delivered nothing in one condition and exported in the other. What does the comparison show?",
     "conditions": [
       {"id": "found", "label": "As found", "note": "Utility interrupted"},
       {"id": "reference", "label": "Reference", "note": "Utility present · stored run"}
@@ -60,7 +60,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -74,24 +74,24 @@
      "meaning": "The inverter is in {inverter} mode, waiting for the grid, with no warning. Compare it with your other two readings."}
   ],
   "observations": [
-    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V under {irr} W/m² of light: sunshine is available. Delivered power is {pvKw} kW because the inverter is not exporting.", "clue": "PV_AVAILABLE"},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Open-circuit array voltage {pvV} V. Light sensor: {irr} W/m². Inverter display: {pvKw} kW delivered. There is sunshine, but the inverter is drawing no power.", "clue": "PV_AVAILABLE"},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "Delivered current is about {pvA} A. The array is idle, not damaged."},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels look evenly warm. No hot spots."},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "PV feeds the inverter, and the inverter connects to the grid."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged. Light {irr} W/m² at {time}.", "clue": "PV_AVAILABLE"},
-    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid supply", "text": "Utility supply reads {grid}. No supply is present at the grid connection.", "clue": "GRID_UNAVAILABLE"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid supply", "text": "No AC voltage at the grid connection. Inverter grid status: {grid}.", "clue": "GRID_UNAVAILABLE"},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Utility events", "text": "Event: {event} (synthetic code). The utility supply was interrupted and has not returned.", "clue": "GRID_UNAVAILABLE"},
-    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Export {exportW} W. Nothing leaves the house while the grid is off."},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Export {exportW} W. Nothing leaves the house while the grid is off."},
     {"id": "grid_thermal", "hotspot": "grid", "tool": "thermal", "title": "Grid heat", "text": "Nothing unusual."},
-    {"id": "grid_diagram", "hotspot": "grid", "tool": "diagram", "title": "Grid in the diagram", "text": "The grid connects through the inverter. The utility side shows no supply."},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Latest event: {event} (synthetic code). Mode {inverter}: waiting for the grid to return before exporting. No warning raised.", "clue": "INVERTER_GRID_WAIT"},
+    {"id": "grid_diagram", "hotspot": "grid", "tool": "diagram", "title": "Grid in the diagram", "text": "The diagram locates the utility connection at the inverter. The inverter's grid page shows no utility supply."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Latest event: {event} (synthetic code). Mode {inverter}: waiting for a stable grid before reconnecting (anti-islanding). No warning raised.", "clue": "INVERTER_GRID_WAIT"},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V is present. No warning.", "clue": "INVERTER_GRID_WAIT"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Cool and normal. Idle, not overheating."},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Output is idle: {pvW} W delivered, {exportW} W exported."},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter modes", "text": "With no utility on the grid side, the inverter holds in {inverter} mode and exports nothing."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Output idle: {pvW} W delivered. Grid cable {gridA} A AC, export {exportW} W. The house has no supply for its {loadW} W of demand."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter modes", "text": "The diagram shows no backup circuit. The inverter display shows {inverter} mode while utility power is absent. Anti-islanding keeps the array and full battery from powering the house."},
     {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Panels clean and in full sun. Nothing loose or damaged."},
-    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light slow blue: waiting. No warning light."},
-    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Neighbouring houses are dark too. The meter display is blank."}
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Display dark apart from a slow blue standby blink: waiting for the grid. No warning light."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "This house and its neighbours are dark. The meter display is blank."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
@@ -114,6 +114,6 @@
     {"id": "LIGHT_REF", "label": "Same light reference", "detail": "Is the comparison made in the same ambient light?", "role": "WEAK",
      "why": "The light read the same before and after, so it cannot show the utility returned."}
   ],
-  "debrief": "The array had {pvV} V under {irr} W/m² of light, the grid supply read off with the log showing {event}, and the inverter sat in {inverter} mode with no warning. Nothing was broken: with no utility present the inverter waits and exports nothing. In the virtual sample the supply returned, the inverter went back to NORMAL and 2200 W of spare solar was exported under the same 700 W load.",
+  "debrief": "The array had {pvV} V under {irr} W/m² of light, the grid supply read off with the log showing {event}, and the inverter sat in {inverter} mode with no warning. Nothing was broken: this installation has no backup circuit, so with no utility present anti-islanding protection makes the inverter wait and the house goes dark with the street. In the virtual sample the supply returned, the inverter completed its reconnect delay and went back to NORMAL and 2200 W of spare solar was exported under the same 700 W load.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
 }

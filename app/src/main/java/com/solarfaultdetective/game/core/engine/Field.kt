@@ -371,6 +371,9 @@ object Field {
     fun ledgerWh(f: FieldDef): Int = f.intervals.sumOf { wh(it.watts, minutes(it.end) - minutes(it.start)) }
 
     /** How far the battery fell over the ledger, in Wh, from the model's inspected level to full. */
+    /** Energy the battery gives up to deliver [houseWh] to the house, conversion losses included. */
+    fun drawnWh(houseWh: Int): Int = Math.round(houseWh / SimView.DISCHARGE_EFF).toInt()
+
     fun fallWh(case: CaseDef): Int = Math.round((100.0 - case.sim.socPercent) / 100.0 * case.sim.batteryCapacityWh).toInt()
 
     /** Text helpers for the ledger: "1.65 kWh", "1.1 kW" (trailing zeros trimmed) and "1.5 h". */
@@ -621,16 +624,17 @@ object Field {
                 val cap = sim.batteryCapacityWh.coerceAtLeast(1)
                 val total = ledgerWh(f); val fall = fallWh(case)
                 // The level at the start of the ledger is what the inspected level plus everything used since gives; a window's ends follow from the steps before it.
-                val ledgerStart = sim.socPercent + total * 100.0 / cap
-                val before = ledgerParts(f, minutes(f.intervals.first().start), a.min).sumOf { it.wh }
+                // The battery gives a little more than the house uses: conversion losses come out of it too.
+                val ledgerStart = sim.socPercent + drawnWh(total) * 100.0 / cap
+                val before = drawnWh(ledgerParts(f, minutes(f.intervals.first().start), a.min).sumOf { it.wh })
                 val parts = ledgerParts(f, a.min, b.min)
                 val energy = parts.sumOf { it.wh }
                 val startPct = ledgerStart - before * 100.0 / cap
                 Sample(
                     key, "${a.time}–${b.time}", time = v.timeLabel, houseW = v.loadW, pvW = v.pvPowerW, lightWm2 = v.lightWm2, batteryW = -v.dischargeW,
                     fromTime = a.time, toTime = b.time, energyWh = energy, ledgerWh = total, fallWh = fall,
-                    startPct = startPct, endPct = startPct - energy * 100.0 / cap, parts = parts,
-                    fullWindow = a.id == ticks.first().id && b.id == ticks.last().id, reconciled = abs(total - fall) <= RECONCILE_WH,
+                    startPct = startPct, endPct = startPct - drawnWh(energy) * 100.0 / cap, parts = parts,
+                    fullWindow = a.id == ticks.first().id && b.id == ticks.last().id, reconciled = abs(drawnWh(total) - fall) <= RECONCILE_WH,
                 )
             }
             FieldKind.CHRONOLOGY -> {
@@ -863,8 +867,8 @@ object Field {
         if (invRef.pvW <= invFound.pvW) return no("The inverter delivers no more in the reference than as found, so the utility doesn't change what it does here.")
         return Verdict(
             true,
-            "Recorded: in the same ${invFound.lightWm2} W/m² of light and with the same ${invFound.houseW} W house, the utility feed read not available as found and present in the reference. " +
-                "As found the inverter read ${invFound.inverter} and delivered ${invFound.pvW} W, exporting ${invFound.exportW} W, while the array held ${invFound.arrayV} V. " +
+            "Recorded: in the same ${invFound.lightWm2} W/m² of light and with the same ${invFound.houseW} W of house demand, the utility feed read not available as found and present in the reference. " +
+                "As found the inverter read ${invFound.inverter} and delivered ${invFound.pvW} W, exporting ${invFound.exportW} W, while the idle array sat at its open-circuit ${invFound.arrayV} V and the house had no supply. " +
                 "In the reference it read ${invRef.inverter}, delivered ${invRef.pvW} W and exported ${invRef.exportW} W. Only the utility supply changed.",
         )
     }
@@ -878,14 +882,14 @@ object Field {
         val full = xs.firstOrNull { it.fullWindow } ?: run {
             val w = xs.maxBy { it.energyWh }
             val first = f.intervals.first().start; val last = f.intervals.last().end
-            val share = Math.round(w.energyWh * 100.0 / w.fallWh.coerceAtLeast(1)).toInt()
+            val share = Math.round(drawnWh(w.energyWh) * 100.0 / w.fallWh.coerceAtLeast(1)).toInt()
             return no(
-                "Your widest window, ${w.fromTime}–${w.toTime}, accounts for ${kwhText(w.energyWh)}: $share% of the ${kwhText(w.fallWh)} the battery fell. " +
+                "Your widest window, ${w.fromTime}–${w.toTime}, used ${kwhText(w.energyWh)}, which took about ${kwhText(drawnWh(w.energyWh))} from the battery: $share% of the ${kwhText(w.fallWh)} it fell. " +
                     "The rest of the fall could be outside it. Log the whole evening, $first–$last, to compare.",
             )
         }
         if (!full.reconciled) return no(
-            "The whole ledger adds up to ${kwhText(full.ledgerWh)}, but the battery fell ${kwhText(full.fallWh)}. They don't match, so this ledger can't explain the fall.",
+            "The whole ledger adds up to ${kwhText(full.ledgerWh)}, about ${kwhText(drawnWh(full.ledgerWh))} from the battery with conversion losses, but the battery fell ${kwhText(full.fallWh)}. They don't match, so this ledger can't explain the fall.",
         )
         if (full.pvW > 0 || full.lightWm2 > DARK_WM2) return no("Solar still reads power at the inspected time, so some of the fall could be covered by it. A night ledger needs no solar.")
         val steps = full.parts.joinToString(", ", limit = 4, truncated = "…") { "${kwhText(it.wh)} (${kwText(it.watts)} for ${hoursText(it.minutes)})" }
@@ -893,7 +897,8 @@ object Field {
         return Verdict(
             true,
             "Recorded: from ${full.fromTime} to ${full.toTime} the house used $steps. $sum = ${kwhText(full.energyWh)}. " +
-                "The battery went from ${SimView.pct(full.startPct)} to ${SimView.pct(full.endPct)}, a fall of ${kwhText(full.fallWh)}. The energy the house used matches the battery's fall.",
+                "Delivering that took about ${kwhText(drawnWh(full.energyWh))} from the battery, about 5% more, lost as heat in conversion. " +
+                "The battery went from ${SimView.pct(full.startPct)} to ${SimView.pct(full.endPct)}, a fall of ${kwhText(full.fallWh)}. The house's use plus the conversion loss matches the battery's fall.",
         )
     }
 

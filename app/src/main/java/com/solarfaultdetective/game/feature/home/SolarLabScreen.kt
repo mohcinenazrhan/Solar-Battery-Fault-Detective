@@ -320,7 +320,8 @@ private fun Conditions(s: LabState, update: (LabState) -> Unit) {
         OptionRow("Grid", listOf(true, false), s.gridOn, art = "kit_grid", label = { if (it) "Connected" else "Unavailable" }) { update(s.copy(gridOn = it)) }
         OptionRow("Battery temperature", LabTemp.entries, s.temp, label = { it.label }, sub = { "${it.batteryC} °C" }) { update(s.copy(temp = it)) }
         Text(
-            "Charging is held below ${Lab.CHARGE_MIN_C} °C and tapers above ${Lab.TAPER_START.toInt()}%.",
+            "Virtual system: ${Lab.ARRAY_KWP} kWp array, ${Lab.BATTERY_KWH} kWh battery rated ${Lab.BATTERY_KW} kW. " +
+                "Charging is held below ${Lab.CHARGE_MIN_C} °C and tapers above ${Lab.TAPER_START.toInt()}%. About 10% is lost on a round trip through the battery.",
             color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 15.sp,
         )
     }

@@ -140,10 +140,10 @@ class ObservationCasesTest {
         assertEquals("-350 W (supplying house)", bal.before); assertTrue(bal.after.startsWith("+2750 W")); assertTrue(bal.ok)
         val t = Engine.telemetry(c01, s)
         assertEquals(3100, t.pvPowerW); assertEquals(2750, t.batteryChargeW); assertEquals("NORMAL", t.inverterStatus)
-        assertEquals(64.0 + 2750 * 0.5 / 10000 * 100, t.socPercent, 1e-9)
+        assertEquals(64.0 + 2750 * 0.95 * 0.5 / 10000 * 100, t.socPercent, 1e-9)
         // Before the sample the HUD still shows the night.
         val night = Engine.telemetry(c01, confirmed(c01))
-        assertEquals(0, night.pvPowerW); assertEquals("STANDBY", night.inverterStatus); assertEquals(64.0, night.socPercent, 0.0)
+        assertEquals(0, night.pvPowerW); assertEquals("BATTERY MODE", night.inverterStatus); assertEquals(64.0, night.socPercent, 0.0)
     }
 
     @Test fun c02VerificationKeepsTheSameLightReference() {
@@ -153,7 +153,7 @@ class ObservationCasesTest {
         assertEquals("820 W/m²", light.before); assertEquals("820 W/m² (same reference)", light.after); assertTrue(light.ok)
         val pv = v.readings.first { it.label == "Solar output" }
         assertEquals("900 W at 820 W/m² · 12:15", pv.before); assertEquals("3200 W at 820 W/m² · 12:35", pv.after)
-        assertEquals(55.0 + 2600 * (20 / 60.0) / 10000 * 100, Engine.telemetry(c02, s).socPercent, 1e-9)
+        assertEquals(55.0 + 2600 * 0.95 * (20 / 60.0) / 10000 * 100, Engine.telemetry(c02, s).socPercent, 1e-9)
         assertTrue(Sim.sampleShown(c02, s)); assertFalse(Sim.sampleShown(c02, confirmed(c02)))
         // A changed reference would fail the check honestly.
         val moved = c02.copy(sim = c02.sim.copy(afterIrradianceWm2 = 400))
@@ -225,7 +225,7 @@ class ObservationCasesTest {
         assertEquals(Phase.DEBRIEF, s.phase); assertEquals(100, s.bestScore)
         assertEquals(20, Engine.scoreBreakdown(c03, run(c03, d, Intent.EnterSafeState)).safety)
         val t = Engine.telemetry(c03, s)
-        assertEquals(1700, t.batteryChargeW); assertEquals(12.0 + 1700 * 0.25 / 10000 * 100, t.socPercent, 1e-9)
+        assertEquals(1700, t.batteryChargeW); assertEquals(12.0 + 1700 * 0.95 * 0.25 / 10000 * 100, t.socPercent, 1e-9)
         assertEquals("WARNING", Engine.telemetry(c03, started(c03)).inverterStatus)
     }
 }

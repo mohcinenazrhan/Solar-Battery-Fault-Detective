@@ -39,7 +39,8 @@ class ServiceAndHoldBenchesTest {
         for ((id, text) in rendered) assertFalse("$id: $text", text.contains('{'))
         val v = Sim.faulted(visit)
         assertEquals(2500, v.surplusW)
-        assertTrue(rendered.getValue("export_up").contains("${v.exportW} W"))
+        // The 10:05 event is a historical reading of its own, not the 13:20 snapshot.
+        assertTrue(rendered.getValue("export_up").contains("1.8 kW"))
         assertTrue(rendered.getValue("path_open").contains("OPEN"))
         assertTrue(f.events.first { it.id == "link_isolated" }.text.contains("09:41"))
         assertTrue(f.events.first { it.id == "self_test" }.text.contains("passed"))

@@ -9,7 +9,7 @@
   "question": "Is the cold still stopping the battery, or something else?",
   "sim": {
     "pvVoltageV": 378, "pvPowerW": 3000, "loadW": 700, "socPercent": 47.0,
-    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true,
+    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true, "irradianceWm2": 720,
     "batteryTempC": 21, "ambientC": 17
   },
   "field": {
@@ -59,7 +59,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -73,22 +73,22 @@
      "meaning": "The cold event cleared at 07:10, but {event} has stayed active since. Compare it with the battery temperature."}
   ],
   "observations": [
-    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V and {pvKw} kW. Plenty of sun.", "clue": "PV_AVAILABLE"},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V. Inverter display: solar output {pvKw} kW. Plenty of sun.", "clue": "PV_AVAILABLE"},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A. Power is available.", "clue": "PV_AVAILABLE"},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Evenly warm. Last night's frost has gone."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults. Output normal since 08:30."},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House {loadW} W, battery {chargeW} W. About {surplusKw} kW of surplus is not reaching the battery.", "clue": "PV_AVAILABLE"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Battery charge {chargeW} W. About {surplusKw} kW of surplus is failing to reach the battery.", "clue": "PV_AVAILABLE"},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Charge requests sent every 5 minutes since 07:10. Latest reply: {event}. Battery branch path {path}."},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Status {inverter}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature."},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "Battery branch path {path}. The charge command is refused by the battery controller."},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. The battery controller {bms} charging.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "The diagram shows the battery branch and control link. Inverter diagnostics show the path is {path} and the battery controller is refusing charge requests."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging.", "clue": "BATT_CHARGE_HELD"},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery controller log", "text": "02:40 CHG_INHIBIT_COLD set at 1 °C. 07:10 cold inhibit cleared at 6 °C. Since 07:10: {event}, never released.", "clue": "HOLD_OUTLASTED_COLD"},
-    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Battery at {battC} °C, room at {ambC} °C. Well inside the normal charging range.", "clue": "BATTERY_WARM"},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charge flow {chargeW} W despite {surplusW} W of surplus."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "Controller signal: charging {bms}. Path to inverter: {path}.", "clue": "BATT_CHARGE_HELD"},
-    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "Grid is {grid} and normal."},
-    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Export is about {exportW} W.{exportNote}"},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "The casing looks evenly warm. Room sensor: {ambC} °C. BMS screen: battery {battC} °C, well within the charging range.", "clue": "BATTERY_WARM"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W with {surplusW} W of surplus available."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "The diagram shows the battery's control and power links. The inverter's battery page shows the BMS {bms} charging and the power path is {path}.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "AC voltage at the grid connection is normal. Inverter grid status: {grid}."},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Export about {exportW} W.{exportNote}"},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
     {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Panels clean and dry. Last night's frost has melted."},
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light amber: warning. The battery branch shows a hold symbol."},
@@ -102,7 +102,7 @@
     {"id": "TAPER", "label": "Battery nearly full", "correct": false, "feedback": "Not nearly full. State of charge is {soc}, far from the top."},
     {"id": "HOLD_STUCK", "label": "Charge hold never released", "correct": true, "feedback": "Diagnosis confirmed: the cold inhibit cleared at 07:10, but the controller kept {event} and {bms} charging ever since, even at {battC} °C."}
   ],
-  "safeStateText": "Virtual safe state set: the simulated system is marked locked out in the model, so charge and export read 0 W. This is a symbolic step only.",
+  "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
   "repairs": [
     {"id": "WAIT_WARMER", "label": "Wait for warmer weather", "detail": "Symbolic: leave the simulation to warm up further.", "fixes": "NONE",
      "appliedText": "Abstract step applied. The system stays locked out until you verify.",

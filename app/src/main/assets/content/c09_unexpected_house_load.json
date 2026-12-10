@@ -17,7 +17,7 @@
   "sim": {
     "pvVoltageV": 376, "pvPowerW": 2400, "loadW": 3200, "socPercent": 70.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 20, "condition": "DAY", "irradianceWm2": 620,
-    "timeLabel": "14:10", "afterTimeLabel": "15:05", "afterLoadW": 700, "batteryCoversLoad": true
+    "timeLabel": "14:10", "afterTimeLabel": "15:05", "afterLoadW": 700, "afterSocPercent": 62.3, "batteryCoversLoad": true
   },
   "field": {
     "kind": "LOAD_TOGGLE",
@@ -29,7 +29,7 @@
     "baseLabel": "Fridge, router and standby (always on)",
     "loads": [
       {"id": "dryer", "label": "Dryer", "watts": 2500},
-      {"id": "dishwasher", "label": "Dishwasher", "watts": 250},
+      {"id": "dishwasher", "label": "Dishwasher (rinse phase)", "watts": 250},
       {"id": "lights", "label": "Lights & TV", "watts": 150}
     ]
   },
@@ -51,7 +51,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -69,23 +69,23 @@
     {"id": "dryer_log", "hotspot": "dryer", "tool": "log", "title": "Dryer events", "text": "Heating cycle running (synthetic event). Scheduled to finish around {afterTime}."},
     {"id": "dryer_thermal", "hotspot": "dryer", "tool": "thermal", "title": "Dryer heat", "text": "Warm, as expected while the cycle runs."},
     {"id": "dryer_multimeter", "hotspot": "dryer", "tool": "multimeter", "title": "Dryer reading", "text": "Branch supplied normally. Nothing abnormal."},
-    {"id": "dryer_diagram", "hotspot": "dryer", "tool": "diagram", "title": "Dryer in the diagram", "text": "The dryer is a separate household branch. It draws from solar first, then the battery."},
-    {"id": "monitor_clamp", "hotspot": "monitor", "tool": "clamp", "title": "House total", "text": "House load {loadW} W against {pvW} W of solar. Battery {dischargeW} W, export {exportW} W.", "clue": "HOUSE_TOTAL"},
+    {"id": "dryer_diagram", "hotspot": "dryer", "tool": "diagram", "title": "Dryer in the diagram", "text": "The dryer adds to the shared household load. Solar covers that load first, then the battery makes up the rest."},
+    {"id": "monitor_clamp", "hotspot": "monitor", "tool": "clamp", "title": "House total", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, battery discharge {dischargeW} W, export {exportW} W.", "clue": "HOUSE_TOTAL"},
     {"id": "monitor_log", "hotspot": "monitor", "tool": "log", "title": "Load schedule", "text": "Scheduled heavy load active at {time}. Expected to return to ordinary demand ({baseLoadW} W) around {afterTime}.", "clue": "SCHEDULE"},
-    {"id": "monitor_multimeter", "hotspot": "monitor", "tool": "multimeter", "title": "Monitor status", "text": "Online and publishing fresh samples."},
-    {"id": "monitor_diagram", "hotspot": "monitor", "tool": "diagram", "title": "Energy balance", "text": "Solar {pvW} W plus battery {dischargeW} W supplies the {loadW} W house load. Nothing is exported."},
+    {"id": "monitor_multimeter", "hotspot": "monitor", "tool": "multimeter", "title": "Monitor status", "text": "House monitor screen: online and publishing fresh samples."},
+    {"id": "monitor_diagram", "hotspot": "monitor", "tool": "diagram", "title": "Energy balance", "text": "The diagram shows solar and battery feeding the house. The monitor shows {pvW} W from solar and {dischargeW} W from the battery supplying the {loadW} W load. Nothing is exported."},
     {"id": "monitor_thermal", "hotspot": "monitor", "tool": "thermal", "title": "Monitor heat", "text": "Normal warmth."},
-    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array shows {pvV} V and {pvKw} kW under {irr} W/m²: normal for the light.", "clue": "PV_HEALTHY"},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V. Inverter display: solar output {pvKw} kW. That is normal for the light sensor reading of {irr} W/m².", "clue": "PV_HEALTHY"},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged. Light {irr} W/m² at {time}.", "clue": "PV_HEALTHY"},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A. All of it goes to the house."},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Evenly warm. No hot spots."},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "PV feeds the house first. Any shortfall is met by the battery."},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery supplying {dischargeW} W to the house. The battery {bms} charging.", "clue": "BATT_COVERING"},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC out to the inverter ({battDcW} W DC at the pack, {dischargeW} W after conversion). The BMS screen shows the controller {bms} charging.", "clue": "BATT_COVERING"},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Event: {event}. No hold and no fault. Charge permission is active; there is simply no spare solar to charge with.", "clue": "BATT_COVERING"},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Battery {bms} charging."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging."},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal warmth for a battery under load."},
     {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery in the diagram", "text": "The battery covers whatever solar cannot supply, and charges only from surplus."},
-    {"id": "dryer_visual", "hotspot": "dryer", "tool": "visual", "title": "Dryer branch at a glance", "text": "The dryer is running a heavy cycle; the drum is turning and the panel shows 50 minutes left."},
+    {"id": "dryer_visual", "hotspot": "dryer", "tool": "visual", "title": "Dryer branch at a glance", "text": "The dryer is running a heavy cycle; the drum is turning and the panel shows 55 minutes left."},
     {"id": "monitor_visual", "hotspot": "monitor", "tool": "visual", "title": "House monitor at a glance", "text": "House monitor shows the dryer as the largest load right now."},
     {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Level bar dropping, discharge light on. No warning light."},
     {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV view at a glance", "text": "Panels clean and in full sun. Nothing loose or damaged."}

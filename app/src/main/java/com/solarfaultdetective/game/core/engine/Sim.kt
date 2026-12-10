@@ -54,8 +54,30 @@ class SimView(
     val pathClosed: Boolean get() = !(faultActive && params.fault == FaultKind.PATH_OPEN)
     val bmsPermits: Boolean get() = !(faultActive && params.fault == FaultKind.CONTROLLER_HOLD) && tempOk
 
-    val pvPowerW: Int get() = if (after && params.afterPvPowerW >= 0) params.afterPvPowerW else params.pvPowerW
-    val pvVoltageV: Int get() = if (after && params.afterPvVoltageV >= 0) params.afterPvVoltageV else params.pvVoltageV
+    /** What the array would deliver at its maximum power point in this sample, before anything limits it. */
+    private val mppPvW: Int get() = if (after && params.afterPvPowerW >= 0) params.afterPvPowerW else params.pvPowerW
+    /**
+     * An export-limiting profile cannot "hold back" harvested power: the inverter moves the array off its maximum power point
+     * and harvests only what the house and battery take. In the virtual safe state the inverter is isolated and harvests nothing.
+     */
+    private val curtailing: Boolean get() = profileMismatch && !lockout
+    /** No utility and no backup circuit: anti-islanding holds the inverter, so nothing flows at all. */
+    val islanded: Boolean get() = !gridConnected && !params.backupCircuit
+    val pvPowerW: Int get() = when {
+        lockout || islanded -> 0
+        curtailing -> minOf(mppPvW, loadW + chargeW)
+        else -> mppPvW
+    }
+    /** Off the maximum power point the string voltage rises toward open circuit (about 1.2 × the working voltage). */
+    val pvVoltageV: Int get() {
+        val v = if (after && params.afterPvVoltageV >= 0) params.afterPvVoltageV else params.pvVoltageV
+        return when {
+            curtailing && pvPowerW < mppPvW -> Math.round(v * CURTAIL_V_RATIO).toInt()
+            // Isolated in the safe state, a lit array sits at its open-circuit voltage (C06 authors its own as-found value).
+            lockout && mppPvW > 0 -> Math.round(v * OPEN_CIRCUIT_RATIO).toInt()
+            else -> v
+        }
+    }
     val lightWm2: Int get() = if (after && params.afterIrradianceWm2 >= 0) params.afterIrradianceWm2 else params.irradianceWm2
     val timeLabel: String get() = if (after && params.afterTimeLabel.isNotBlank()) params.afterTimeLabel else params.timeLabel
     val condition: SimCondition get() = if (after) SimCondition.DAY else params.condition
@@ -69,16 +91,26 @@ class SimView(
     }
     /** State of charge at the start of this sample (the comparison sample may start lower). */
     val startSocPercent: Double get() = if (after && params.afterSocPercent >= 0) params.afterSocPercent else params.socPercent
-    private val taperCapW: Int get() =
-        if (params.taperStartPercent >= 0 && startSocPercent >= params.taperStartPercent) params.taperChargeW else Int.MAX_VALUE
-    val taperActive: Boolean get() = !lockout && pathClosed && bmsPermits && startSocPercent < 100.0 && surplusW > taperCapW
+    /** The taper's charge limit at this level: the full rating at the taper start, falling with the square of the room left, down to the tail. */
+    private val taperCapW: Int get() {
+        val start = params.taperStartPercent
+        if (start < 0 || startSocPercent < start) return Int.MAX_VALUE
+        val r = ((100.0 - startSocPercent) / (100.0 - start)).coerceIn(0.0, 1.0)
+        // A real charger finishes at a small tail current rather than creeping toward zero, so full is reached in finite time.
+        return maxOf(Math.round(params.batteryMaxChargeW * r * r).toInt(), TAIL_W)
+    }
+    /** The most the battery will take right now: its rating, lowered by the taper near full. */
+    val chargeLimitW: Int get() = if (startSocPercent >= 100.0) 0 else minOf(params.batteryMaxChargeW, taperCapW)
+    val taperActive: Boolean get() = !lockout && pathClosed && bmsPermits && startSocPercent < 100.0 && taperCapW < params.batteryMaxChargeW && surplusW > taperCapW
 
-    val surplusW: Int get() = (pvPowerW - loadW).coerceAtLeast(0)
+    /** Spare solar the array could give beyond the house load (taken at the maximum power point, so a curtailed array still shows it). */
+    val surplusW: Int get() = (mppPvW - loadW).coerceAtLeast(0)
     /** A battery already at 100% accepts nothing; a taper limits power near full. */
-    val chargeW: Int get() = if (!lockout && pathClosed && bmsPermits && startSocPercent < 100.0) minOf(surplusW, taperCapW) else 0
+    val chargeW: Int get() = if (!lockout && !islanded && pathClosed && bmsPermits && startSocPercent < 100.0) minOf(surplusW, chargeLimitW) else 0
     /** Battery output covering a shortfall. Observation cases (non-DAY condition) and heavy-load cases model it. */
     val dischargeW: Int get() =
-        if (lockout || (params.condition == SimCondition.DAY && !params.batteryCoversLoad)) 0 else (loadW - pvPowerW).coerceAtLeast(0)
+        if (lockout || islanded || startSocPercent <= 0.0 || (params.condition == SimCondition.DAY && !params.batteryCoversLoad)) 0
+        else (loadW - pvPowerW).coerceIn(0, params.batteryMaxDischargeW)
     val modelsStage: Boolean get() = params.chargeMinTempC != null || params.taperStartPercent >= 0
     val chargeStage: String get() = when {
         !tempOk -> "Held · cold"
@@ -90,8 +122,13 @@ class SimView(
     val netBatteryW: Int get() = chargeW - dischargeW
     /** A disconnected grid exports nothing; a mismatched control profile also holds export back (curtailed). */
     val exportW: Int get() = if (lockout || !gridConnected || profileMismatch) 0 else surplusW - chargeW
-    /** Power drawn from the grid when solar (and any battery output) falls short of the house and charge. */
-    val importW: Int get() = if (lockout || !gridConnected) 0 else (loadW + chargeW - pvPowerW - dischargeW).coerceAtLeast(0)
+    /** Power drawn from the grid when solar (and any battery output) falls short of the house and charge. In the safe state the grid carries the house. */
+    val importW: Int get() = if (!gridConnected) 0 else (loadW + chargeW - pvPowerW - dischargeW).coerceAtLeast(0)
+    /**
+     * House load actually supplied. None of the authored houses has a backup circuit, so with the utility gone and the inverter
+     * waiting (anti-islanding) nothing supplies the house: it is dark, and [loadW] is only the demand waiting for supply.
+     */
+    val servedLoadW: Int get() = if (islanded) 0 else if (!gridConnected) minOf(loadW, pvPowerW + dischargeW) else loadW
     /** Signed grid flow at the local meter: + export, − import. */
     val netGridW: Int get() = exportW - importW
     /** The dashboard's grid figure: the local flow, sign-swapped while the C18 fault is active. */
@@ -100,7 +137,7 @@ class SimView(
     val availablePvW: Int get() = expectedPvW(lightWm2)
     val atRating: Boolean get() = params.inverterRatingW > 0 && pvPowerW >= params.inverterRatingW && availablePvW > params.inverterRatingW
     /** Surplus the inverter holds back because of the loaded profile. */
-    val curtailedW: Int get() = if (profileMismatch && !lockout) surplusW - chargeW else 0
+    val curtailedW: Int get() = if (curtailing) mppPvW - pvPowerW else 0
 
     /** Synthetic event code the controller log currently shows, derived from the injected fault and operating state. */
     val eventCode: String get() = when {
@@ -126,14 +163,47 @@ class SimView(
         lockout -> "LOCKOUT"
         serviceFault -> "WARNING"
         !gridConnected -> "GRID WAIT"
-        condition == SimCondition.NIGHT -> "STANDBY"
+        // At night a hybrid inverter is not idle: it inverts battery power for the house. It only idles with nothing to supply.
+        condition == SimCondition.NIGHT -> if (dischargeW > 0) "BATTERY MODE" else "STANDBY"
         else -> "NORMAL"
     }
-    val socPercent: Double
-        get() = (startSocPercent + netBatteryW * (minutes / 60.0) / params.batteryCapacityWh * 100.0).coerceIn(0.0, 100.0)
+    /**
+     * Charge and discharge are measured at the battery system's AC side; conversion and storage lose about 5% each way
+     * (about 90% round trip), so stored energy rises a little slower than charge power and falls a little faster than the house draws.
+     */
+    val storedW: Double get() = chargeW * CHARGE_EFF - dischargeW / DISCHARGE_EFF
+    /**
+     * Level after [minutes] of this sample, stepped minute by minute (as the Lab does) so the taper, the empty and full bounds and
+     * the battery's limits apply as the level moves, not frozen at the starting level.
+     */
+    val socPercent: Double get() {
+        var soc = startSocPercent.coerceIn(0.0, 100.0)
+        if (minutes <= 0) return soc
+        repeat(minutes) { soc = (soc + atSoc(soc).storedW / 60.0 / params.batteryCapacityWh * 100.0).coerceIn(0.0, 100.0) }
+        return soc
+    }
+    /** This sample's operating point with the battery at [soc] at the start (no time elapsed). */
+    private fun atSoc(soc: Double) = SimView(
+        params.copy(socPercent = soc, afterSocPercent = if (after && params.afterSocPercent >= 0) soc else params.afterSocPercent),
+        faultActive, lockout, 0, after,
+    )
+    /** Average charge power over the window (the level-dependent limit can lower it as the battery fills). */
+    val windowChargeW: Int get() = if (minutes <= 0) chargeW
+        else Math.round((socPercent - startSocPercent) / 100.0 * params.batteryCapacityWh / (minutes / 60.0) / CHARGE_EFF).toInt().coerceAtLeast(0)
+    /** Terminal voltage of the fictional 16-cell LFP pack (51.2 V nominal) at this level, a little higher while charging and lower while discharging. */
+    val batteryV: Double get() {
+        val pts = LFP_CURVE
+        val soc = socPercent
+        val i = pts.indexOfLast { it.first <= soc }.coerceIn(0, pts.size - 2)
+        val (s0, v0) = pts[i]; val (s1, v1) = pts[i + 1]
+        val rest = v0 + (v1 - v0) * ((soc - s0) / (s1 - s0)).coerceIn(0.0, 1.0)
+        return rest + when { chargeW > 0 -> 0.4; dischargeW > 0 -> -0.3; else -> 0.0 }
+    }
+    /** Battery DC current magnitude at the terminals. */
+    val batteryA: Double get() = if (chargeW > 0) chargeW * CHARGE_EFF / batteryV else if (dischargeW > 0) dischargeW / DISCHARGE_EFF / batteryV else 0.0
 
     fun telemetry() = Telemetry(
-        pvVoltageV = pvVoltageV, pvPowerW = pvPowerW, loadW = loadW,
+        pvVoltageV = pvVoltageV, pvPowerW = pvPowerW, loadW = servedLoadW,
         socPercent = socPercent, inverterStatus = inverterStatus, gridConnected = gridConnected,
         bmsAllowsCharging = bmsPermits, batteryChargeW = chargeW, exportW = exportW,
         feedAgeText = if (feedFault) age(feedAgeMin) else "",
@@ -196,7 +266,8 @@ class SimView(
     /** Replaces simulation tokens in authored text with values from this state. */
     fun fill(template: String): String {
         if ('{' !in template) return template
-        val amps = if (pvVoltageV > 0) pvPowerW.toDouble() / pvVoltageV else 0.0
+        // The array's DC current: the inverter's AC solar output plus its conversion loss, over the string voltage.
+        val amps = if (pvVoltageV > 0) pvPowerW / INVERTER_EFF / pvVoltageV else 0.0
         val afterPv = if (params.afterPvPowerW >= 0) params.afterPvPowerW else params.pvPowerW
         val afterLight = if (params.afterIrradianceWm2 >= 0) params.afterIrradianceWm2 else params.irradianceWm2
         val cmp = comparison()
@@ -205,10 +276,13 @@ class SimView(
             "battC" to "${batteryTempC ?: 0}", "ambC" to "${ambientC ?: 0}", "tempMin" to "${params.chargeMinTempC ?: 0}",
             "afterBattC" to "${cmp.batteryTempC ?: 0}", "afterAmbC" to "${cmp.ambientC ?: 0}",
             "stage" to chargeStage, "afterStage" to cmp.chargeStage,
-            "afterSoc" to pct(cmp.startSocPercent), "taperStart" to pct(params.taperStartPercent.coerceAtLeast(0.0)), "taperW" to "${params.taperChargeW}",
+            "afterSoc" to pct(cmp.startSocPercent), "taperStart" to pct(params.taperStartPercent.coerceAtLeast(0.0)), "taperW" to "$chargeLimitW",
+            "battV" to "%.1f".format(Locale.US, batteryV), "battA" to "%.1f".format(Locale.US, batteryA),
+            "battDcW" to "${Math.round(batteryA * batteryV)}",
+            "loadA" to "%.1f".format(Locale.US, servedLoadW / AC_V), "gridA" to "%.1f".format(Locale.US, kotlin.math.abs(netGridW) / AC_V),
             "afterChargeW" to "${cmp.chargeW}", "afterSurplusW" to "${cmp.surplusW}", "afterExportW" to "${cmp.exportW}",
             "afterLoadW" to "${cmp.loadW}", "baseLoadW" to "$baseLoad", "branchW" to "${(params.loadW - baseLoad).coerceAtLeast(0)}",
-            "afterDischargeW" to "${cmp.dischargeW}",
+            "afterDischargeW" to "${cmp.dischargeW}", "servedW" to "$servedLoadW", "mppW" to "$mppPvW",
             "pvKw" to kw(pvPowerW), "pvW" to "$pvPowerW", "pvV" to "$pvVoltageV",
             "pvA" to "%.1f".format(Locale.US, amps), "loadW" to "$loadW",
             "gwAge" to age(feedAgeMin), "gwLoadW" to "$gatewayLoadW", "profile" to profileText,
@@ -245,6 +319,20 @@ class SimView(
             else -> "${min / 60} h ${"%02d".format(Locale.US, min % 60)} min"
         }
         private const val LOW_RATIO = 0.75
+        private const val CURTAIL_V_RATIO = 1.12
+        /** Share of charge power that ends up stored, and stored energy needed per watt delivered (battery conversion + cell losses). */
+        const val CHARGE_EFF = 0.95
+        /** Tail charge power at which the fictional BMS finishes charging and reports full. */
+        const val TAIL_W = 150
+        /** Open-circuit over working voltage for a crystalline string (module- and temperature-dependent; about 1.2). */
+        const val OPEN_CIRCUIT_RATIO = 1.2
+        const val DISCHARGE_EFF = 0.95
+        /** The inverter's DC-to-AC conversion efficiency for solar. */
+        const val INVERTER_EFF = 0.97
+        /** Nominal single-phase house voltage, for currents on AC cables. */
+        const val AC_V = 230.0
+        /** Rest voltage of a 16-cell LFP pack against state of charge (flat in the middle, steep at both ends). */
+        private val LFP_CURVE = listOf(0.0 to 44.8, 10.0 to 50.4, 20.0 to 51.6, 50.0 to 52.3, 80.0 to 52.9, 90.0 to 53.3, 100.0 to 54.4)
         /** Signed grid flow as words: "exporting 2700 W", "importing 1500 W" or "0 W". */
         fun flowText(w: Int) = when {
             w > 0 -> "exporting $w W"
@@ -376,14 +464,15 @@ object Sim {
                 val gainA = a.socPercent - a.startSocPercent
                 Reading(
                     "State of charge over the window",
-                    "${SimView.pct(b.startSocPercent)} → ${SimView.pct(bw.socPercent)} in ${bw.minutes} virtual min",
+                    "${SimView.pct(b.startSocPercent)} → ${SimView.pct(bw.socPercent)} in ${bw.minutes} virtual min (average ${bw.windowChargeW} W as the limit falls)",
                     "${SimView.pct(a.startSocPercent)} → ${SimView.pct(a.socPercent)} in ${a.minutes} virtual min",
                     bw.socPercent <= 100.0 && a.socPercent <= 100.0 && gainB >= 0 && gainA > gainB, role,
                 )
             }
             ENERGY_BALANCE -> {
-                fun balanced(v: SimView) = v.pvPowerW + v.dischargeW == v.loadW + v.chargeW + v.exportW + v.curtailedW
-                fun line(v: SimView) = "solar ${v.pvPowerW} W + battery ${v.dischargeW} W = house ${v.loadW} W + charge ${v.chargeW} W + export ${v.exportW} W"
+                fun balanced(v: SimView) = v.pvPowerW + v.dischargeW + v.importW == v.servedLoadW + v.chargeW + v.exportW
+                fun line(v: SimView) = "solar ${v.pvPowerW} W + battery ${v.dischargeW} W" + (if (v.importW > 0) " + grid ${v.importW} W" else "") +
+                    " = house ${v.loadW} W + charge ${v.chargeW} W + export ${v.exportW} W"
                 Reading(
                     "Energy balance", line(b), line(a),
                     balanced(b) && balanced(a) && (a.loadW != b.loadW || a.chargeW != b.chargeW), role,

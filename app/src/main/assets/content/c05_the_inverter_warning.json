@@ -61,7 +61,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -76,19 +76,19 @@
   ],
   "observations": [
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Latest event: {event} (synthetic code). The loaded control profile disagrees with the commissioned one.", "clue": "PROFILE_EVENT"},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Control block", "text": "Loaded profile: {loadedProfile}. Commissioned profile: {commissionedProfile}.", "clue": "PROFILE_DIFF"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V, {pvA} A. Loaded: {profile}."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Control block", "text": "The diagram locates the inverter control block. Inverter settings show {loadedProfile}. The commissioning record specifies {commissionedProfile}.", "clue": "PROFILE_DIFF"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "DC input {pvV} V, above its usual working voltage. Inverter display: {inverter}, PV input {pvA} A, profile {profile}. The inverter is drawing less than the array could supply."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Warm, as expected in sun, but inside the normal band. Nothing overheating."},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W, house load {loadW} W, battery {chargeW} W. Export {exportW} W with {curtailW} W held back.", "clue": "EXPORT_HELD"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, battery charge {chargeW} W, export {exportW} W. The battery gauge shows full. The array could give about {mppW} W, leaving {curtailW} W unharvested.", "clue": "EXPORT_HELD"},
     {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Commissioning record", "text": "Commissioned profile: {commissionedProfile}. The inverter now reports {loadedProfile}. They differ.", "clue": "PROFILE_DIFF"},
-    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Gateway status", "text": "Online and publishing fresh samples."},
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Gateway status", "text": "Gateway screen: online and publishing fresh samples."},
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The gateway records the commissioned profile and receives inverter events."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth."},
-    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "Export through the meter is {exportW} W with {curtailW} W of surplus held back. House load {loadW} W.", "clue": "EXPORT_HELD"},
-    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "Grid is {grid} and normal at the meter."},
+    {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "Grid cable {gridA} A AC: export {exportW} W. House feed {loadA} A AC ({loadW} W). Nothing leaves the house even though the inverter's own reference says about {mppW} W is available.", "clue": "EXPORT_HELD"},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "AC voltage at the meter is normal. Local meter display: grid {grid}."},
     {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "No grid events."},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Full, so spare solar should go to the grid."},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery flow {chargeW} W: it is full and not taking charge."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, full. Spare solar should go to the grid."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC ({battDcW} W DC at the pack). The battery gauge shows full and no charge is flowing."},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "No battery events."},
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light amber: warning. The display shows a settings symbol, not a hardware fault symbol."},
     {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green, level bar full."},
@@ -102,7 +102,7 @@
     {"id": "BATTERY_FULL", "label": "Battery full, nothing to send", "correct": false, "feedback": "A full battery explains no charging, not no export. {curtailW} W of surplus is being held back instead of reaching the grid."},
     {"id": "PROFILE_MISMATCH", "label": "Wrong control profile loaded", "correct": true, "feedback": "Diagnosis confirmed: the inverter loaded {loadedProfile} but {commissionedProfile} was commissioned. That raises the warning and holds {curtailW} W of surplus back."}
   ],
-  "safeStateText": "Virtual safe state set: the simulated system is marked locked out in the model, so charge and export read 0 W. This is a symbolic step only; no real equipment is touched.",
+  "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only; no real equipment is touched.",
   "repairs": [
     {"id": "SWAP_INVERTER", "label": "Replace virtual inverter module", "detail": "Symbolic: swap the simulated inverter for a new one.", "fixes": "PATH_OPEN",
      "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
@@ -121,6 +121,6 @@
     {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
      "why": "PV output was the same before and after, so it cannot show the warning cleared."}
   ],
-  "debrief": "The inverter logged {event}, the commissioning record listed {commissionedProfile} while the inverter reported {loadedProfile}, and {curtailW} W of surplus was being held back. Normal heat and DC input ruled out failed hardware, and the grid read normal. After the virtual profile was restored and the system returned to virtual operation, the warning cleared and export resumed at 2500 W under the same 900 W reference load.",
+  "debrief": "The inverter logged {event}, the commissioning record listed {commissionedProfile} while the inverter reported {loadedProfile}, and {curtailW} W of surplus was being held back. The grid read normal. The decisive test came after the virtual profile was restored: under the same light and the same 900 W reference load, the warning cleared and export resumed at 2500 W, which failed hardware would not do.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
 }

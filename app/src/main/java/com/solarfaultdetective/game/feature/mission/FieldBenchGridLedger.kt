@@ -295,7 +295,8 @@ internal fun EnergyLedgerBench(case: CaseDef, f: FieldDef, state: MissionState, 
     val now = Sim.faulted(case)
     val mins = ticks[ei].min - ticks[si].min
     val avgW = Math.round(cur.energyWh * 60.0 / mins).toInt()
-    val share = Math.round(cur.energyWh * 100.0 / cur.fallWh.coerceAtLeast(1)).toInt()
+    val drawn = Field.drawnWh(cur.energyWh)
+    val share = Math.round(drawn * 100.0 / cur.fallWh.coerceAtLeast(1)).toInt()
     val whole = cur.fullWindow
 
     val snapshot: @Composable () -> Unit = {
@@ -355,14 +356,14 @@ internal fun EnergyLedgerBench(case: CaseDef, f: FieldDef, state: MissionState, 
             Spacer(Modifier.height(8.dp))
             MonitorPanel(
                 "Window ${cur.fromTime} to ${cur.toTime}, ${Field.hoursText(mins)}, average ${Field.kwText(avgW)}. Energy used ${Field.kwhText(cur.energyWh)}. " +
-                    "Battery ${SimView.pct(cur.startPct)} at the start and ${SimView.pct(cur.endPct)} at the end. This window accounts for $share percent of the ${Field.kwhText(cur.fallWh)} the battery fell.",
+                    "Battery ${SimView.pct(cur.startPct)} at the start and ${SimView.pct(cur.endPct)} at the end. Delivering it took about ${Field.kwhText(drawn)} from the battery, with conversion losses: $share percent of the ${Field.kwhText(cur.fallWh)} it fell.",
                 big,
                 listOf(Triple("WINDOW", "${cur.fromTime}–${cur.toTime}", Palette.Text), Triple("LENGTH", Field.hoursText(mins), Palette.Text), Triple("AVERAGE POWER", Field.kwText(avgW), Palette.Steel)),
                 listOf(Triple("ENERGY USED", Field.kwhText(cur.energyWh), FrameCyan), Triple("BATTERY AT START", SimView.pct(cur.startPct), Palette.Text), Triple("BATTERY AT END", SimView.pct(cur.endPct), Palette.Coral)),
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Accounts for ${Field.kwhText(cur.energyWh)} of the ${Field.kwhText(cur.fallWh)} the battery fell ($share%).",
+                "House ${Field.kwhText(cur.energyWh)} + losses = ${Field.kwhText(drawn)} of the ${Field.kwhText(cur.fallWh)} the battery fell ($share%).",
                 color = if (whole) Palette.Good else Palette.Caution, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(8.dp))

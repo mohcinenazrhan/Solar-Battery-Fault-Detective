@@ -16,7 +16,7 @@
   "permissionClue": "PERMISSION_COLD",
   "sim": {
     "pvVoltageV": 372, "pvPowerW": 1800, "loadW": 600, "socPercent": 54.0,
-    "batteryCapacityWh": 10000, "sampleMinutes": 90, "condition": "DAY", "irradianceWm2": 420,
+    "batteryCapacityWh": 10000, "sampleMinutes": 45, "condition": "DAY", "irradianceWm2": 420,
     "timeLabel": "07:40", "afterTimeLabel": "09:10",
     "batteryTempC": 2, "afterBatteryTempC": 11, "ambientC": 0, "afterAmbientC": 6, "chargeMinTempC": 5
   },
@@ -64,7 +64,7 @@
   "tools": [
     {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
     {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
-    {"id": "clamp", "label": "Clamp meter", "drawable": "tool_clamp"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
     {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
@@ -81,18 +81,18 @@
   ],
   "observations": [
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery temperature", "text": "Casing reads {battC} °C, below this model's {tempMin} °C charging minimum. Evenly cold, no hot spots.", "clue": "BATT_COLD"},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Temperature protection", "text": "In this model the battery only accepts charge at {tempMin} °C or above. Forecast: about {afterBattC} °C by {afterTime}, which is inside the range."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Temperature protection", "text": "In this model the battery only accepts charge at {tempMin} °C or above. Forecast: the cabinet's utility room warms faster than the outdoor air once the morning sun reaches its wall, so about {afterBattC} °C by {afterTime}, inside the range."},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Latest event: {event} (synthetic code). Charge permission is withheld while the battery is below its allowed range. This is normal protective logic, not a fault.", "clue": "PERMISSION_COLD"},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "State of charge {soc}. Charge permission: the battery {bms} charging."},
-    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Charge {chargeW} W. Stage: {stage}."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W. BMS screen: charge stage {stage}."},
     {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Site record", "text": "Outdoor temperature {ambC} °C at {time}. Overnight low was colder. Light {irr} W/m².", "clue": "AMBIENT_COLD"},
-    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Gateway status", "text": "Online and publishing fresh samples."},
+    {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Gateway status", "text": "Gateway screen: online and publishing fresh samples."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Cool with the air, as expected."},
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The gateway records outdoor conditions and relays battery events."},
     {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Data only; nothing to measure here."},
-    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Solar {pvW} W, house load {loadW} W: {surplusW} W spare. Battery charge {chargeW} W, export {exportW} W. The charge path is {path}.", "clue": "PATH_CLOSED"},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, with {surplusW} W spare. Battery charge {chargeW} W, export {exportW} W. Inverter diagnostics show the charge path is {path}.", "clue": "PATH_CLOSED"},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "No path or inverter fault logged. Mode {inverter}. Charge path {path}."},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "Display shows {inverter}. DC input {pvV} V, {pvA} A."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "DC input {pvV} V. Inverter display: {inverter}, PV input {pvA} A."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal warmth."},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter in the diagram", "text": "PV feeds the inverter, which supplies the house and the battery branch."},
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},

@@ -139,7 +139,7 @@ class BatteryLoadCasesTest {
         val t = Engine.telemetry(c07, s)
         assertEquals(11, t.batteryTempC); assertEquals(1200, t.batteryChargeW); assertTrue(t.bmsAllowsCharging)
         assertEquals(1800, t.pvPowerW); assertEquals(600, t.loadW) // same light and load in both samples
-        assertEquals(72.0, t.socPercent, 0.001)
+        assertEquals(54.0 + 1200 * 0.95 * 0.75 / 10000 * 100, t.socPercent, 0.001) // charging only from 08:25, when the battery reached its minimum
         assertEquals("Bulk", t.chargeStage)
         // Supporting temperature check measures the range.
         val temp = Sim.reading(c07, c07.checks.first { it.id == Sim.TEMP_RANGE })
@@ -159,19 +159,19 @@ class BatteryLoadCasesTest {
 
     @Test fun nearlyFullBatteryTapersThenAcceptsFullSurplusAtLowerCharge() {
         val t0 = Engine.telemetry(c08, diagnosed(c08))
-        assertEquals(400, t0.batteryChargeW); assertEquals(1900, t0.exportW); assertEquals("Taper", t0.chargeStage)
+        assertEquals(450, t0.batteryChargeW); assertEquals(1850, t0.exportW); assertEquals("Taper", t0.chargeStage)
         assertEquals("NORMAL", t0.inverterStatus); assertTrue(t0.bmsAllowsCharging)
         assertEquals("CHG_TAPER_ACTIVE", Sim.faulted(c08).eventCode)
         val s = solved(c08)
         assertEquals(Phase.DEBRIEF, s.phase); assertTrue(s.verification!!.passed); assertEquals(100, s.bestScore)
         val cmp = reading(s, "Charge vs available surplus")
-        assertEquals("400 W of 2300 W at 97%", cmp.before); assertEquals("2300 W of 2300 W at 62%", cmp.after)
+        assertEquals("450 W of 2300 W at 97%", cmp.before); assertEquals("2300 W of 2300 W at 62%", cmp.after)
         assertTrue(reading(s, "Energy balance").ok)
         val t = Engine.telemetry(c08, s)
-        assertEquals(2300, t.batteryChargeW); assertEquals(0, t.exportW); assertEquals("Bulk", t.chargeStage); assertEquals(69.7, t.socPercent, 0.05)
+        assertEquals(2300, t.batteryChargeW); assertEquals(0, t.exportW); assertEquals("Bulk", t.chargeStage); assertEquals(62.0 + 2300 * 0.95 * (20 / 60.0) / 10000 * 100, t.socPercent, 0.05)
         // Supporting check: the top climbs slower than the lower reference and never passes 100%.
         val cap = Sim.reading(c08, c08.checks.first { it.id == Sim.SOC_CAP })
-        assertEquals("97% → 98.3% in 20 virtual min", cap.before); assertTrue(cap.ok)
+        assertEquals("97% → 98% in 20 virtual min (average 309 W as the limit falls)", cap.before); assertTrue(cap.ok)
     }
 
     @Test fun socIsCappedAtFullAndAFullBatteryTakesNothing() {
@@ -207,7 +207,8 @@ class BatteryLoadCasesTest {
         assertEquals("solar 2400 W + battery 0 W = house 700 W + charge 1700 W + export 0 W", bal.after)
         val t = Engine.telemetry(c09, s)
         assertEquals(700, t.loadW); assertEquals(1700, t.batteryChargeW); assertEquals(0, t.dischargeW); assertEquals(2400, t.pvPowerW)
-        assertEquals(75.7, t.socPercent, 0.05)
+        // 14:10 → 15:05 the battery gave 800 W (about 842 W from the cells), so the 15:05 sample starts near 62.3%.
+        assertEquals(62.3 + 1700 * 0.95 * (20 / 60.0) / 10000 * 100, t.socPercent, 0.05)
         // Household load stays separate from battery and export.
         assertEquals(t.pvPowerW, t.loadW + t.batteryChargeW + t.exportW)
         val net = Sim.reading(c09, c09.checks.first { it.id == Sim.CHARGE_BALANCE })
