@@ -81,7 +81,11 @@ internal fun FieldBenchCard(case: CaseDef, state: MissionState, onOpen: () -> Un
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Pill first, title below at full width: a long title never breaks mid-word next to the pill at large text.
+        if (LocalDensity.current.fontScale >= 1.3f) {
+            Pill(if (done) "RECORDED" else "VIRTUAL MODEL", if (done) Palette.Good else Palette.Steel)
+            Text(f.title.uppercase(Locale.US), color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(f.title.uppercase(Locale.US), color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             Pill(if (done) "RECORDED" else "VIRTUAL MODEL", if (done) Palette.Good else Palette.Steel)
         }

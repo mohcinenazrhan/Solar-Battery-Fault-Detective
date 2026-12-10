@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -47,7 +49,7 @@ private val SCENE_SHAPE = RoundedCornerShape(14.dp)
 
 /** Art at least this wide relative to its height (the 2:1 utility bay) is shown whole instead of cropped. */
 internal fun isWideScene(aspect: Float) = aspect >= 1.8f
-private val LABEL_WIDTH = 132.dp
+private val LABEL_WIDTH = 240.dp
 
 /**
  * Illustrated scene with numbered markers. Marker positions use the same crop transform as the image
@@ -131,23 +133,46 @@ internal fun SceneCard(
                 val rec = hs.id == recommended
                 if (!rec && hs.id != selected) return@forEach
                 val (x, y) = markerPos[i]
-                val above = y > 74f
-                val left = (x - LABEL_WIDTH.value / 2).coerceIn(4f, (w.value - LABEL_WIDTH.value - 4f).coerceAtLeast(4f))
-                // Recommended label is a 48dp-tall tap target that sits clear of the marker (bottom edge at y - 22).
-                val top = if (above) y - 24f - 46f else y + 24f + 2f
                 // Recommended label uses the shared beginner name; non-recommended labels keep the authored name.
                 val name = if (rec) Guide.guidedName(hs.id, hs.label) else hs.label
+                val text = if (rec) "Tap: $name" else "${i + 1} · ${hs.label}"
+                val others = visible.filter { it != i }.map { markerPos[it] }
                 val tap = if (rec) Modifier.clickable(role = Role.Button, onClickLabel = "Inspect $name", onClick = { onSelect(hs.id) }) else Modifier
+                // Measure the real pill, then place it: above, below, right or left of the marker, whichever stays inside
+                // the scene and covers no other marker. Placement uses measured size, so the label is exactly centred.
                 Box(
-                    Modifier.offset(left.dp, top.dp).width(LABEL_WIDTH).heightIn(min = if (rec) 48.dp else 0.dp).then(tap),
+                    Modifier.layout { m, c ->
+                        val p = m.measure(Constraints(maxWidth = minOf(LABEL_WIDTH.roundToPx(), (w - 8.dp).roundToPx())))
+                        layout(0, 0) {
+                            val pw = p.width.toDp().value; val ph = p.height.toDp().value; val gap = 4f
+                            val spots = listOf(
+                                (x - pw / 2) to (y - 24f - gap - ph),
+                                (x - pw / 2) to (y + 24f + gap),
+                                (x + 24f + gap) to (y - ph / 2),
+                                (x - 24f - gap - pw) to (y - ph / 2),
+                            )
+                            // Clamp every candidate into the scene first, then score where it really lands: hiding its own
+                            // marker is worst, hiding another marker's ring next; ties keep the above/below/right/left order.
+                            val r = 20f
+                            fun hits(l: Float, t: Float, ox: Float, oy: Float) = ox + r > l && ox - r < l + pw && oy + r > t && oy - r < t + ph
+                            val placed = spots.map { (sl, st) ->
+                                sl.coerceIn(4f, (w.value - pw - 4f).coerceAtLeast(4f)) to st.coerceIn(4f, (h.value - ph - 4f).coerceAtLeast(4f))
+                            }
+                            val (l, t) = placed.withIndex().minBy { (k, sp) ->
+                                (if (hits(sp.first, sp.second, x, y)) 100f else 0f) +
+                                    others.count { (ox, oy) -> hits(sp.first, sp.second, ox, oy) } * 10f + k * 0.1f
+                            }.value
+                            p.place(l.dp.roundToPx(), t.dp.roundToPx())
+                        }
+                    }.then(tap).heightIn(min = if (rec) 48.dp else 0.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     val pill = RoundedCornerShape(Radius.Small)
                     val comp = Palette.component(hs.id)
                     Text(
-                        if (rec) "Tap: $name" else "${i + 1} · ${hs.label}", color = if (rec) Palette.OnAccent else Palette.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        text, color = if (rec) Palette.OnAccent else Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.background(if (rec) comp.copy(alpha = if (Contrast.enabled) 0.9f else 0.76f) else Palette.Card.copy(alpha = if (Contrast.enabled) 0.88f else 0.74f), pill)
+                        modifier = Modifier.background(if (rec) comp.copy(alpha = if (Contrast.enabled) 0.97f else 0.94f) else Palette.Card.copy(alpha = if (Contrast.enabled) 0.94f else 0.88f), pill)
                             .border(1.dp, comp, pill)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )

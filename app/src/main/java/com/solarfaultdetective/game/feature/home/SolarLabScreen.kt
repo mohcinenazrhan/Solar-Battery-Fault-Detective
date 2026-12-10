@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.solarfaultdetective.game.feature.home
 
 import androidx.compose.foundation.ScrollState
@@ -56,7 +58,7 @@ internal fun LabNode.art() = when (this) {
     LabNode.SOLAR -> "kit_pv_array"
     LabNode.BATTERY -> "kit_battery"
     LabNode.GRID -> "kit_grid"
-    LabNode.HOUSE -> "kit_meter"
+    LabNode.HOUSE -> "diag_house_load"
 }
 
 internal fun LabNode.tint(): Color = when (this) {
@@ -313,7 +315,7 @@ internal fun Total(label: String, value: String) {
 private fun Conditions(s: LabState, update: (LabState) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         OptionRow("Sunlight", LabSun.entries, s.sun, art = "kit_pv_array", label = { it.label }, sub = { "${it.lightWm2} W/m²" }) { update(s.copy(sun = it)) }
-        OptionRow("House load", LabLoad.entries, s.load, art = "kit_meter", label = { it.label }, sub = { w(it.watts) }) { update(s.copy(load = it)) }
+        OptionRow("House load", LabLoad.entries, s.load, art = "diag_house_load", label = { it.label }, sub = { w(it.watts) }) { update(s.copy(load = it)) }
         SocStepper(s, update)
         OptionRow("Grid", listOf(true, false), s.gridOn, art = "kit_grid", label = { if (it) "Connected" else "Unavailable" }) { update(s.copy(gridOn = it)) }
         OptionRow("Battery temperature", LabTemp.entries, s.temp, label = { it.label }, sub = { "${it.batteryC} °C" }) { update(s.copy(temp = it)) }
@@ -417,11 +419,11 @@ internal fun SolarLabCard(onClick: () -> Unit) {
     ) {
         LabCardArt("home_lab")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("Solar Lab", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
                 HomeChip("Unscored")
             }
-            Text("Play with sun, load, battery and grid, then step time.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+            Text("Play with sun, load, battery and grid, then step time.", color = HomePalette.Body, fontSize = 14.sp, lineHeight = 19.sp)
         }
         SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
     }

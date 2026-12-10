@@ -69,8 +69,9 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onRe
         }
         ActionRow(
             Modifier.background(Palette.Navy).padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 8.dp),
-            secondary = { m -> GhostButton(returnLabel, m, onClick = onReturn) },
-            primary = { m -> CtaButton("Replay case", m, onClick = onReplay) },
+            // Finishing a case usually means moving on, so returning is the primary action; replay stays one tap away.
+            secondary = { m -> GhostButton("Replay case", m, onClick = onReplay) },
+            primary = { m -> CtaButton(returnLabel, m, onClick = onReturn) },
         )
     }
 }
@@ -141,9 +142,12 @@ private fun Hero(case: CaseDef, total: Int, best: Int) {
             Column(horizontalAlignment = h, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SolarIcon(IconKind.Check, Palette.Good, 16.dp)
-                    Text(case.outcomeLabel.ifBlank { "CASE SOLVED" }, color = Palette.Good, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.6.sp)
+                    Text(sentenceCase(case.outcomeLabel.ifBlank { "Case solved" }), color = Palette.Good, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text(case.label, color = Palette.Text, fontSize = 14.sp, lineHeight = 18.sp)
+                Text(
+                    if (case.shortTitle.isBlank()) case.label else "${case.label} · ${case.shortTitle}",
+                    color = Palette.Text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
+                )
                 if (best > 0) {
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ArtImage("ui_best_score", Modifier.size(24.dp))
@@ -254,13 +258,13 @@ private fun Verification(readings: List<Reading>, minutes: Int) {
                 val before: @Composable (Modifier) -> Unit = { m ->
                     Column(m) {
                         Text("BEFORE", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(r.before, color = Palette.Muted, fontSize = 13.sp, lineHeight = 17.sp)
+                        Text(readable(r.before), color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp)
                     }
                 }
                 val after: @Composable (Modifier) -> Unit = { m ->
                     Column(m) {
                         Text("AFTER", color = HomePalette.BrassText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(r.after, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp)
+                        Text(readable(r.after), color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
                     }
                 }
                 if (stack) {
@@ -276,3 +280,11 @@ private fun Verification(readings: List<Reading>, minutes: Int) {
         }
     }
 }
+
+/** "EXPECTED · NO REPAIR NEEDED" -> "Expected · no repair needed"; mixed-case text is left as authored. */
+private fun sentenceCase(t: String): String =
+    if (t.any { it.isLowerCase() }) t else t.lowercase(java.util.Locale.US).replaceFirstChar { it.uppercase() }
+
+/** Raw device codes such as NO_ACTIVE_EVENT read as plain words ("No active event"); measured values pass through. */
+private fun readable(v: String): String =
+    if (Regex("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+").matches(v.trim())) sentenceCase(v.trim().replace('_', ' ')) else v

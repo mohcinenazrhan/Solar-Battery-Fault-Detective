@@ -105,7 +105,9 @@ fun SettingsScreen(
             StatRow("Solved without hints", "${stats.unaided}")
             StatRow("Hints used", "${stats.hints}")
             StatRow("Wrong diagnoses", "${stats.wrongDiagnoses}")
-            StatRow("Daily jobs played", "${stats.dailyDays} · best run ${stats.bestRun}")
+            // Same words as Profile: days played and the best streak, with proper singular/plural.
+            StatRow("Daily jobs played", if (stats.dailyDays == 1) "1 day" else "${stats.dailyDays} days")
+            StatRow("Best daily streak", if (stats.bestRun == 1) "1 day" else "${stats.bestRun} days")
             Text("Kept only on this device. Nothing is sent anywhere.", color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Reset all progress") { confirmReset = true },
@@ -123,7 +125,7 @@ fun SettingsScreen(
         }
         Text(
             stringResource(R.string.about_notice_body),
-            color = Palette.Muted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+            color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
         )
     }
     if (confirmReset) AlertDialog(
@@ -136,8 +138,8 @@ fun SettingsScreen(
                 color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp,
             )
         },
-        confirmButton = { TextButton({ confirmReset = false; onReset() }) { Text("Reset", color = Palette.Coral, fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton({ confirmReset = false }) { Text("Cancel", color = Palette.Text) } },
+        confirmButton = { TextButton({ confirmReset = false; onReset() }) { Text("Reset progress", color = Palette.Coral, fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton({ confirmReset = false }) { Text("Keep progress", color = Palette.Text) } },
     )
 }
 
@@ -145,6 +147,7 @@ fun SettingsScreen(
 @Composable
 fun AboutScreen(
     versionName: String, versionCode: Long, scroll: ScrollState,
+    caseCount: Int, chapterCount: Int,
     onOpenPrivacy: () -> Unit, onOpenTerms: () -> Unit, onOpenAcknowledgements: () -> Unit, onBack: () -> Unit,
 ) {
     SolarScreen(stringResource(R.string.about_title), onBack, scroll = scroll) {
@@ -166,7 +169,14 @@ fun AboutScreen(
                     "take simulated readings, prove a diagnosis, make it safe, apply a symbolic fix and verify the result.",
                 color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 20.sp,
             )
-            Text(stringResource(R.string.about_scope), color = Palette.Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+        // Three scannable facts instead of a paragraph listing every case name; the count comes from the bundled catalog.
+        Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(horizontal = 14.dp, vertical = 6.dp)) {
+            AboutFact(IconKind.Notebook, "$caseCount cases in $chapterCount chapters", "Each one a home solar or battery callout")
+            Hairline()
+            AboutFact(IconKind.Lock, "Fully offline", "No account, no ads, no data leaves the phone")
+            Hairline()
+            AboutFact(IconKind.Info, "Everything is simulated", "Virtual readings, safe states and repairs only")
         }
         Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(vertical = 4.dp)) {
             AboutRow("Privacy policy", IconKind.Lock, onOpenPrivacy)
@@ -177,7 +187,7 @@ fun AboutScreen(
         }
         Text(
             stringResource(R.string.about_notice_body) + "\n© 2026 Solar & Battery Fault Detective.",
-            color = Palette.Muted, fontSize = 11.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            color = Palette.Muted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -188,7 +198,8 @@ fun LegalDocumentScreen(title: String, resource: String, scroll: ScrollState, on
     val context = LocalContext.current
     val blocks = remember(resource) { LegalDocument.blocks(LegalDocument.load(context, resource)) }
     SolarScreen(title, onBack, scroll = scroll) {
-        blocks.forEach { b ->
+        // The top bar already names the document, so a matching first heading is not repeated.
+        blocks.filterIndexed { i, b -> !(i == 0 && b is LegalDocument.Block.Heading && b.level == 1 && b.text.equals(title, ignoreCase = true)) }.forEach { b ->
             when (b) {
                 is LegalDocument.Block.Heading -> Text(
                     b.text, color = if (b.level == 1) Color.White else Palette.Gold,
@@ -196,10 +207,10 @@ fun LegalDocumentScreen(title: String, resource: String, scroll: ScrollState, on
                     modifier = Modifier.padding(top = if (b.level == 1) 0.dp else 8.dp).semantics { heading() },
                 )
                 is LegalDocument.Block.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("•", color = Palette.SolarBlue, fontSize = 14.sp, lineHeight = 21.sp)
-                    Text(b.text, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                    Text("•", color = Palette.SolarBlue, fontSize = 15.sp, lineHeight = 22.sp)
+                    Text(b.text, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
                 }
-                is LegalDocument.Block.Paragraph -> Text(b.text, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 21.sp)
+                is LegalDocument.Block.Paragraph -> Text(b.text, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 22.sp)
             }
         }
     }
@@ -330,7 +341,29 @@ private fun AboutRow(title: String, icon: IconKind, onClick: () -> Unit) {
 }
 
 @Composable
+private fun AboutFact(icon: IconKind, title: String, detail: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.width(24.dp).height(20.dp), contentAlignment = Alignment.Center) { SolarIcon(icon, Palette.Gold, 16.dp) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+    }
+}
+
+@Composable
 private fun StatRow(title: String, value: String) {
+    // Large text: label over value, so neither side is squeezed.
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+            Text(title, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))

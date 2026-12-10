@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -38,6 +39,7 @@ import com.solarfaultdetective.game.core.engine.Observation
 import com.solarfaultdetective.game.core.engine.Telemetry
 import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
+import androidx.compose.ui.graphics.graphicsLayer
 
 /** What the player just tried: used to present the finding in a compact sheet. */
 internal data class Probe(
@@ -62,10 +64,27 @@ internal fun ObservationSheet(
     val need = case.requiredClues.size
     val have = need - Engine.missingRequired(case, state).size
     SolarSheet(onDismiss = onClose) {
+        // Tool artwork + readable label, so the player recognises which instrument produced this reading.
+        val toolChip: @Composable () -> Unit = {
+            val toolArt = drawableId("tool_${probe.toolId}")
+            Row(
+                Modifier.clip(RoundedCornerShape(Radius.Small)).background(Palette.Card).border(1.dp, Palette.Line, RoundedCornerShape(Radius.Small))
+                    .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (toolArt != 0) androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(toolArt), null,
+                    Modifier.size(32.dp).clip(RoundedCornerShape(6.dp)).background(HomePalette.Cream),
+                )
+                Text(tool?.label ?: "Tool", color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+        // Large text: the tool chip drops below the name so the component name never breaks mid-word.
+        val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumberBadge(idx + 1)
             Text(hs?.label ?: "Component", color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Pill((tool?.label ?: "Tool").uppercase(Locale.US), Palette.Muted)
+            if (!large) toolChip()
             // Dismiss affordance with a 48dp target; the same as tapping outside the sheet.
             Box(
                 Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Close reading", onClick = onClose)
@@ -73,6 +92,7 @@ internal fun ObservationSheet(
                 contentAlignment = Alignment.Center,
             ) { SolarIcon(IconKind.Close, Palette.Muted, 18.dp) }
         }
+        if (large) Box(Modifier.padding(top = 6.dp)) { toolChip() }
         Spacer(Modifier.height(6.dp))
         Text(obs?.title ?: "No finding", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
@@ -147,14 +167,28 @@ internal fun NotebookSheet(case: CaseDef, state: MissionState, onClose: () -> Un
         }
         SegmentBar(have, need, if (have >= need) Palette.Good else Palette.Gold)
         Spacer(Modifier.height(14.dp))
-        if (entries.isEmpty()) {
-            Text("Nothing noted yet. Pick a tool, then tap a numbered marker on the house.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+        if (entries.isEmpty() && state.fieldRecord.isBlank()) {
+            // Empty state: what goes here and how to fill it, with the notebook art.
+            Row(
+                Modifier.fillMaxWidth().panel(Radius.Medium).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val art = drawableId("ui_notebook")
+                if (art != 0) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(art), null, Modifier.size(64.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("No readings yet", color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Pick a tool, then tap a numbered marker on the house. Every reading lands here.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+                }
+            }
+        }
+        if (found.any { it in case.clues.map { c -> c.id } }) {
+            Text("KEY CLUES", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 6.dp))
         }
         case.clues.filter { it.id in found }.forEach { c ->
             Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SolarIcon(IconKind.Check, Palette.Good, 18.dp)
                 Spacer(Modifier.width(8.dp))
-                Text(c.label, color = Palette.Good, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(c.label, color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         if (state.fieldRecord.isNotBlank()) {
@@ -166,7 +200,10 @@ internal fun NotebookSheet(case: CaseDef, state: MissionState, onClose: () -> Un
                 Text("Virtual model · your logged comparison", color = Palette.Muted, fontSize = 11.5.sp, modifier = Modifier.padding(top = 3.dp))
             }
         }
-        if (entries.isNotEmpty()) Spacer(Modifier.height(8.dp))
+        if (entries.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("READINGS", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        }
         entries.forEach { o ->
             val i = case.hotspotIndex(o.hotspot)
             Row(
@@ -177,10 +214,18 @@ internal fun NotebookSheet(case: CaseDef, state: MissionState, onClose: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(o.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(Engine.render(case, o.text), color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
-                    Text(
-                        "${case.hotspots.getOrNull(i)?.label ?: o.hotspot} · ${case.tools.firstOrNull { it.id == o.tool }?.label ?: o.tool}",
-                        color = Palette.Muted, fontSize = 11.5.sp, modifier = Modifier.padding(top = 3.dp),
-                    )
+                    // Source line with the tool's own art, so each reading shows which instrument took it.
+                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val toolArt = drawableId("tool_${o.tool}")
+                        if (toolArt != 0) androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(toolArt), null,
+                            Modifier.size(24.dp).clip(RoundedCornerShape(5.dp)).background(HomePalette.Cream),
+                        )
+                        Text(
+                            "${case.hotspots.getOrNull(i)?.label ?: o.hotspot} · ${case.tools.firstOrNull { it.id == o.tool }?.label ?: o.tool}",
+                            color = Palette.Muted, fontSize = 13.sp, lineHeight = 17.sp,
+                        )
+                    }
                 }
             }
         }
@@ -277,10 +322,16 @@ internal fun ChoiceSheet(
                     .semantics { if (locked) disabled(); contentDescription = h.label + if (ruledOut) ", ruled out" else if (locked) ", locked" else "" }
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val art = drawableId(hypothesisArt(h.id))
+                if (art != 0) androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(art), null,
+                    Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(HomePalette.Cream),
+                    alpha = if (locked || ruledOut) 0.45f else 1f,
+                )
                 Text(
-                    h.label, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    h.label, Modifier.weight(1f).padding(vertical = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     color = if (locked) Palette.Muted else if (ruledOut) Palette.Muted else Palette.Text,
                 )
                 if (ruledOut) Pill("RULED OUT", Palette.Coral) else if (locked) SolarIcon(IconKind.Lock, Palette.Muted, 18.dp) else SolarIcon(IconKind.Chevron, Palette.Steel, 18.dp)
@@ -295,18 +346,38 @@ internal fun ChoiceSheet(
 @Composable
 private fun EvidenceRecap(case: CaseDef, state: MissionState) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).panel(Radius.Medium).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("YOUR EVIDENCE", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        // Headlines always show; the full readings fold away so the diagnosis choices stay in view.
+        var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radius.Small))
+                .clickable(role = Role.Button, onClickLabel = if (open) "Hide readings" else "Show readings") { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val toggle: @Composable () -> Unit = {
+                Text(if (open) "Hide readings" else "Show readings", color = Palette.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(4.dp))
+                SolarIcon(IconKind.Chevron, Palette.Gold, 14.dp, Modifier.graphicsLayer { rotationZ = if (open) -90f else 90f })
+            }
+            // Large text: label above the toggle so "YOUR EVIDENCE" stays on one line.
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) Column(Modifier.weight(1f)) {
+                Text("YOUR EVIDENCE", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) { toggle() }
+            } else {
+                Text("YOUR EVIDENCE", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                toggle()
+            }
+        }
         case.requiredClues.forEach { clue ->
             val obs = state.observations.firstNotNullOfOrNull { id -> case.observations.firstOrNull { it.id == id && Engine.clueOf(case, state, it) == clue } }
             if (obs == null && clue in state.fieldClues && state.fieldRecord.isNotBlank()) {
                 Column {
-                    Text(case.clues.firstOrNull { it.id == clue }?.label ?: clue, color = Palette.Violet, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                    Text(state.fieldRecord, color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)
+                    Text(case.clues.firstOrNull { it.id == clue }?.label ?: clue, color = Palette.Violet, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                    if (open) Text(state.fieldRecord, color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)
                 }
             } else if (obs != null) {
                 Column {
-                    Text(case.clues.firstOrNull { it.id == clue }?.label ?: clue, color = Palette.Violet, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                    Text(Engine.render(case, obs.text), color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)
+                    Text(case.clues.firstOrNull { it.id == clue }?.label ?: clue, color = Palette.Violet, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                    if (open) Text(Engine.render(case, obs.text), color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)
                 }
             }
         }
@@ -367,12 +438,15 @@ internal fun VerifySheet(
     val windowRan = state.sampleMinutes > 0
     val picked = state.selectedChecks.size
     SolarSheet(onDismiss = onClose) {
+        // Pill sits above the title so title and hint use the full sheet width.
+        Pill(if (windowRan) "WINDOW RUN" else "BEFORE / AFTER", if (windowRan) Palette.Good else Palette.Steel)
+        Spacer(Modifier.height(8.dp))
         SheetTitle(
             if (case.isService) "Verify the repair" else "Compare with a virtual sample",
             if (windowRan) "Window recorded: ${state.sampleMinutes} virtual min. More checks re-read it; time does not advance."
             else (if (case.verifyHint.isNotBlank()) case.verifyHint else "Prove it worked: pick checks that show power entering the battery and the charge level rising.") +
                 " One ${case.sim.sampleMinutes}-minute virtual window will run.",
-        ) { Pill(if (windowRan) "WINDOW RUN" else "BEFORE / AFTER", if (windowRan) Palette.Good else Palette.Steel) }
+        )
         if (state.feedback.isNotBlank() && windowRan) {
             var hidden by remember(state.feedback, state.selectedChecks.size) { mutableStateOf(false) }
             if (!hidden) FeedbackPanel(
@@ -400,9 +474,14 @@ internal fun VerifySheet(
                             .border(2.dp, if (on) Palette.Accent else Palette.Muted, RoundedCornerShape(Radius.Small)),
                         contentAlignment = Alignment.Center,
                     ) { if (on) SolarIcon(IconKind.Check, Palette.OnAccent, 16.dp) }
+                    val art = drawableId(checkArt(c.id))
+                    if (art != 0) androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(art), null,
+                        Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(HomePalette.Cream),
+                    )
                     Column(Modifier.weight(1f)) {
-                        Text(c.label, color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(c.detail, color = Palette.Muted, fontSize = 12.5.sp, lineHeight = 16.sp)
+                        Text(c.label, color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+                        Text(c.detail, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp)
                     }
                 }
             }
@@ -485,7 +564,10 @@ private fun InfoRow(label: String, value: String, color: Color = Palette.Text, l
 }
 
 @Composable
-internal fun PauseDialog(onResume: () -> Unit, onSaveExit: () -> Unit, exitLabel: String) {
+internal fun PauseDialog(
+    onResume: () -> Unit, onSaveExit: () -> Unit, exitLabel: String,
+    caseTitle: String = "", stepLine: String = "", goal: String = "",
+) {
     Dialog(onDismissRequest = onResume) {
         DarkSystemBars()
         // Scrollable so 200% text in landscape never clips the buttons.
@@ -494,15 +576,75 @@ internal fun PauseDialog(onResume: () -> Unit, onSaveExit: () -> Unit, exitLabel
                 .border(1.dp, Palette.Line, RoundedCornerShape(Radius.Large)).verticalScroll(rememberScrollState()).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.size(52.dp).background(Palette.CardHi, CircleShape).border(1.dp, Palette.Line, CircleShape), contentAlignment = Alignment.Center) {
+            // Large text: drop the icon, the panel label and the repeated case name (the HUD shows it), and put the
+            // save note after the buttons, so Resume stays on screen without scrolling.
+            val large = LocalDensity.current.fontScale >= 1.3f
+            if (!large) Box(Modifier.size(52.dp).background(Palette.CardHi, CircleShape).border(1.dp, Palette.Line, CircleShape), contentAlignment = Alignment.Center) {
                 SolarIcon(IconKind.Pause, Palette.Steel, 24.dp)
             }
             Text("Mission paused", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Text("Progress is saved after every action. You can resume this callout later.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+            // Where you left off: the same case, step and goal the HUD shows, so Resume and Exit are informed choices.
+            if (caseTitle.isNotBlank()) Column(
+                Modifier.fillMaxWidth().background(Palette.CardHi, RoundedCornerShape(Radius.Medium))
+                    .border(1.dp, Palette.LineSoft, RoundedCornerShape(Radius.Medium)).padding(horizontal = 14.dp, vertical = 12.dp)
+                    .semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                if (!large) Text("WHERE YOU LEFT OFF", color = Palette.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                if (!large) Text(caseTitle, color = Palette.Text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+                if (stepLine.isNotBlank()) Text(stepLine, color = Palette.Steel, fontSize = 14.sp, lineHeight = 19.sp)
+                if (goal.isNotBlank()) Text(goal, color = Palette.Gold, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium)
+            }
+            if (!large) Text("Progress is saved after every action. You can resume this callout later.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             // Same height, radius and type as every other pair; stacked here by design.
-            CtaButton("Resume", Modifier.fillMaxWidth(), onClick = onResume)
+            CtaButton("Resume mission", Modifier.fillMaxWidth(), onClick = onResume)
             GhostButton(exitLabel, Modifier.fillMaxWidth(), onClick = onSaveExit)
+            if (large) Text("Progress is saved after every action.", color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
         }
+    }
+}
+
+/** Existing kit artwork for a diagnosis choice, picked from the hypothesis id's subject. Blank when nothing fits. */
+internal fun hypothesisArt(id: String): String {
+    val k = id.uppercase(Locale.US)
+    fun has(vararg w: String) = w.any { it in k }
+    return when {
+        has("NIGHT", "EVENING") -> "diag_night"
+        has("CLOUD", "LOW_SUN") -> "diag_cloud"
+        has("SHADE") -> "diag_shade"
+        has("COLD") -> "diag_cold"
+        has("BMS", "HOLD", "INHIBIT") -> "diag_battery_hold"
+        has("FULL", "TAPER") -> "diag_battery_full"
+        has("STALE", "FEED", "SENSOR", "BIAS", "SIGN", "SOURCE") -> "diag_data_feed"
+        has("LOAD") -> "diag_house_load"
+        has("INVERTER", "CLIPPING", "THERMAL") -> "kit_inverter"
+        has("GRID", "UTILITY", "EXPORT_LIMIT") -> "kit_grid"
+        has("PV", "PANEL", "STRING", "PRODUCTION", "SUN") -> "kit_pv_array"
+        has("METER", "IMPORT", "EXPORT") -> "kit_meter"
+        has("GATEWAY", "PROFILE", "FIRMWARE") -> "kit_gateway"
+        has("PATH", "LINK") -> "kit_disconnect"
+        has("BATT", "CONTROLLER") -> "kit_battery"
+        else -> ""
+    }
+}
+
+/** Artwork for a verification check, by the subject in its id. Blank when nothing fits. */
+internal fun checkArt(id: String): String {
+    val k = id.uppercase(Locale.US)
+    fun has(vararg w: String) = w.any { it in k }
+    return when {
+        has("TEMP") -> "diag_cold"
+        has("LIGHT") -> "diag_cloud"
+        has("PV", "CLIP") -> "kit_pv_array"
+        has("INVERTER") -> "kit_inverter"
+        has("EVENT", "STATUS", "MODE", "PERMISSION", "PROFILE") -> "tool_log"
+        has("FEED", "SOURCE", "DASH", "TRACE", "LEVELS") -> "diag_data_feed"
+        has("GRID", "EXPORT", "FLOW") -> "kit_grid"
+        has("LOAD", "ENERGY") -> "diag_house_load"
+        has("ISOLATED") -> "kit_disconnect"
+        has("LOCAL") -> "kit_meter"
+        has("CHARGE", "SOC", "TAPER") -> "kit_battery"
+        else -> ""
     }
 }

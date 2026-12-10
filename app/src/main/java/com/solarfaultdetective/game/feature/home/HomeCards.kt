@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.alpha
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +66,7 @@ import com.solarfaultdetective.game.core.engine.Phase
 import com.solarfaultdetective.game.core.engine.ToolDef
 import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.Emblem
+import com.solarfaultdetective.game.designsystem.CtaButton
 import com.solarfaultdetective.game.designsystem.HomePalette
 import com.solarfaultdetective.game.designsystem.IconAction
 import com.solarfaultdetective.game.designsystem.IconKind
@@ -157,6 +162,11 @@ internal fun FieldRecordCard(
 ) {
     val k = career(cases, states, drill)
     val rep = k.reputation
+    // At large text sizes (≥130%) the three-column record squeezes the XP copy into a thin column; stack it instead.
+    if (LocalDensity.current.fontScale >= 1.3f) {
+        FieldRecordStacked(k, avatar, onOpenProfile)
+        return
+    }
     Row(
         Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
             .then(if (onOpenProfile != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open profile", onClick = onOpenProfile) else Modifier)
@@ -190,8 +200,8 @@ internal fun FieldRecordCard(
             Text("${k.xp} XP", color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFamily = SolarFonts.Sans, fontFeatureSettings = "tnum"))
             XpBar(k.progress, color = HomePalette.BrassLight)
             Text(
-                "${k.toNext} XP to level ${k.level + 1} · ${k.solved}/${k.total} solved",
-                color = HomePalette.Body, fontSize = 11.5.sp, lineHeight = 15.sp,
+                "${k.toNext} XP to level ${k.level + 1}\n${k.solved} of ${k.total} callouts solved",
+                color = HomePalette.Body, fontSize = 13.sp, lineHeight = 18.sp,
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -203,6 +213,48 @@ internal fun FieldRecordCard(
         if (onOpenProfile != null) {
             Spacer(Modifier.width(6.dp))
             SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+        }
+    }
+}
+
+@Composable
+private fun FieldRecordStacked(k: Career, avatar: String?, onOpenProfile: (() -> Unit)?) {
+    val rep = k.reputation
+    Column(
+        Modifier.fillMaxWidth().panel(Radius.Large, HomePalette.Line, HomePalette.Card)
+            .then(if (onOpenProfile != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open profile", onClick = onOpenProfile) else Modifier)
+            .padding(14.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Field record. Level ${k.level}, ${k.rank}. ${k.xp} XP, ${k.toNext} to the next level. " +
+                    (if (rep != null) "Reputation $rep, ${Progression.reputationLabel(rep)}. " else "") + "${k.solved} of ${k.total} callouts solved."
+            },
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(width = 64.dp, height = 76.dp), contentAlignment = Alignment.BottomEnd) {
+                if (avatar != null && drawableId(avatar) != 0) {
+                    val well = RoundedCornerShape(Radius.Medium)
+                    ArtImage(
+                        avatar,
+                        Modifier.fillMaxSize().clip(well)
+                            .background(Brush.verticalGradient(listOf(HomePalette.EnamelHigh, HomePalette.EnamelDeep)), well)
+                            .border(1.dp, HomePalette.BrassMid, well),
+                        ContentScale.Fit, Alignment.BottomCenter,
+                    )
+                } else ArtImage("home_field_record", Modifier.size(44.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("LEVEL ${k.level} · ${k.rank.uppercase(Locale.US)}", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                Text("${k.xp} XP", color = Palette.Text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFamily = SolarFonts.Sans, fontFeatureSettings = "tnum"))
+            }
+            if (onOpenProfile != null) SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
+        }
+        XpBar(k.progress, color = HomePalette.BrassLight)
+        Text("${k.toNext} XP to level ${k.level + 1}\n${k.solved} of ${k.total} callouts solved", color = HomePalette.Body, fontSize = 13.sp, lineHeight = 18.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ArtImage("ui_best_score", Modifier.size(24.dp))
+            Text(rep?.toString() ?: "–", color = HomePalette.Cream, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            Text(if (rep != null) Progression.reputationLabel(rep) else "Reputation", color = HomePalette.Highlight, fontSize = 13.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -223,6 +275,10 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
     val art = sceneDrawableId(case.scene)
     val action = heroAction(case, state)
     val showSolvedStatus = state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))
+    if (LocalDensity.current.fontScale >= 1.3f) {
+        DispatchHeroStacked(case, state, art, action, showSolvedStatus, modifier, onStart)
+        return
+    }
     Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val scene = if (art != 0) painterResource(art) else null
@@ -241,9 +297,9 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.30f to Color.Transparent,
-                        0.40f to Color.Transparent, 0.76f to HomePalette.Scrim.copy(alpha = 0.86f),
-                        1f to HomePalette.Scrim.copy(alpha = 0.97f),
+                        0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent,
+                        0.32f to Color.Transparent, 0.55f to HomePalette.Scrim.copy(alpha = 0.80f),
+                        0.72f to HomePalette.Scrim.copy(alpha = 0.95f), 1f to HomePalette.Scrim.copy(alpha = 0.98f),
                     ),
                 ),
             )
@@ -262,10 +318,10 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                 Column {
                     Text(
                         "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
-                        color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+                        style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
                     )
                     Text(
-                        case.shortTitle, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold,
+                        case.shortTitle, style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -274,8 +330,8 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                         val stack = maxWidth < 260.dp || fontScale >= 1.6f
                         val info: @Composable (Modifier) -> Unit = { m ->
                             Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold) }
-                                Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 16.sp)
+                                action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold) }
+                                Text(symptomLine(case), color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
                             }
                         }
                         if (stack) {
@@ -294,6 +350,38 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             }
         }
 
+    }
+}
+
+/** Large-text hero: the copy no longer fits over the picture, so the picture keeps the chips and the copy sits below it. */
+@Composable
+private fun DispatchHeroStacked(
+    case: CaseDef, state: MissionState, art: Int, action: HeroAction, showSolvedStatus: Boolean, modifier: Modifier, onStart: () -> Unit,
+) {
+    Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
+        Box(Modifier.fillMaxWidth().height(150.dp)) {
+            if (art != 0) Image(painterResource(art), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, 0.4f))
+            else Box(Modifier.matchParentSize().background(HomePalette.Selected))
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to HomePalette.Scrim.copy(alpha = 0.55f), 0.45f to Color.Transparent)))
+            FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                HomeChip(if (case.guidedDefault) "Guided" else "Practice")
+                HomeChip(
+                    statusLabel(case, state),
+                    textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
+                )
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
+                color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+            )
+            Text(case.shortTitle, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold) }
+            Text(symptomLine(case), color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(8.dp))
+            DispatchButton(action, state, Modifier.align(Alignment.End), onClick = onStart)
+        }
     }
 }
 
@@ -344,14 +432,15 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.28f to Color.Transparent,
-                    0.38f to HomePalette.Scrim.copy(alpha = 0.35f), 0.68f to HomePalette.Scrim.copy(alpha = 0.88f),
-                    1f to HomePalette.Scrim.copy(alpha = 0.97f),
+                    0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent,
+                    0.30f to HomePalette.Scrim.copy(alpha = 0.45f), 0.52f to HomePalette.Scrim.copy(alpha = 0.88f),
+                    1f to HomePalette.Scrim.copy(alpha = 0.98f),
                 ),
             ),
         )
         Column(Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+            // FlowRow: at large text the status chip drops to its own line instead of clipping its score.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 HomeChip(if (case.guidedDefault) "Guided" else "Practice")
                 Spacer(Modifier.width(8.dp))
                 HomeChip(
@@ -362,14 +451,14 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
             Column(Modifier.padding(top = 24.dp)) {
                 Text(
                     "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
-                    color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+                    style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
                 )
-                Text(case.shortTitle, color = Color.White, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
+                Text(case.shortTitle, style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = Color.White, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
                 val stack = LocalDensity.current.fontScale >= 1.3f
                 val info: @Composable (Modifier) -> Unit = { m ->
                     Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold) }
-                        Text(symptomLine(case), color = Palette.Text.copy(alpha = 0.88f), fontSize = 11.sp, lineHeight = 15.sp)
+                        subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold) }
+                        Text(symptomLine(case), color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp)
                     }
                 }
                 val button: @Composable (Modifier) -> Unit = { m ->
@@ -458,8 +547,11 @@ internal fun CasebookCard(chapters: List<RoadmapChapter>, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clip(CardShape).border(1.dp, HomePalette.Line, CardShape)
             .clickable(role = Role.Button, onClickLabel = "Open casebook", onClick = onClick),
     ) {
+        val large = LocalDensity.current.fontScale >= 1.3f
         ArtImage("home_casebook", Modifier.matchParentSize(), ContentScale.Crop, BiasAlignment(0f, 0.78f))
-        Box(
+        // Large text needs the full width, so the art becomes an even, dim backdrop instead of a clear left panel.
+        if (large) Box(Modifier.matchParentSize().background(HomePalette.Scrim.copy(alpha = 0.86f)))
+        else Box(
             Modifier.matchParentSize().background(
                 Brush.horizontalGradient(
                     0f to Color.Transparent, 0.32f to HomePalette.Scrim.copy(alpha = 0.30f),
@@ -467,7 +559,7 @@ internal fun CasebookCard(chapters: List<RoadmapChapter>, onClick: () -> Unit) {
                 ),
             ),
         )
-        val contentWidth = if (LocalDensity.current.fontScale >= 1.3f) 0.84f else 0.68f
+        val contentWidth = if (large) 1f else 0.68f
         Row(
             Modifier.fillMaxWidth(contentWidth).align(Alignment.CenterEnd)
                 .heightIn(min = 108.dp).padding(horizontal = 12.dp, vertical = 10.dp),

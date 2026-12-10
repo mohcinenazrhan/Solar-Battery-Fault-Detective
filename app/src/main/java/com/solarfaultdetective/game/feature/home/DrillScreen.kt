@@ -191,8 +191,9 @@ fun DrillScreen(
             when (stage) {
                 DailyStage.JOB -> {
                     WorkOrder(daily)
-                    QuestionCard("DIAGNOSIS", question, progress.tried, progress.solved, ::pick)
+                    // Evidence first, then the question: the player reads the power picture before seeing the answers.
                     PowerFlowCard(visual.flow, revealed = false)
+                    QuestionCard("DIAGNOSIS", question, progress.tried, progress.solved, ::pick, showArt = true)
                 }
                 DailyStage.TOOL -> {
                     DailyScenePreview(visual, daily.part)
@@ -335,7 +336,7 @@ private fun DailyHeader(daily: DailyJob, practiceOnly: Boolean, stage: DailyStag
 }
 
 @Composable
-private fun QuestionCard(eyebrow: String, q: DailyQuestion, tried: List<String>, solved: Boolean, onPick: (DailyOption) -> Unit) {
+private fun QuestionCard(eyebrow: String, q: DailyQuestion, tried: List<String>, solved: Boolean, onPick: (DailyOption) -> Unit, showArt: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().background(HomePalette.Card, RoundedCornerShape(22.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -354,8 +355,15 @@ private fun QuestionCard(eyebrow: String, q: DailyQuestion, tried: List<String>,
                     .clickable(enabled = !solved && !wrong, role = Role.Button) { onPick(o) }
                     .semantics { contentDescription = o.label + if (right) ", correct" else if (wrong) ", not right" else "" }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Same diagnosis art as the mission's Choose diagnosis sheet.
+                val art = if (showArt) drawableId(com.solarfaultdetective.game.feature.mission.hypothesisArt(o.id)) else 0
+                if (art != 0) androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(art), null,
+                    Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(HomePalette.Cream),
+                    alpha = if (wrong) 0.45f else 1f,
+                )
                 Text(o.label, color = if (wrong) Palette.Muted else Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (right || wrong) SolarIcon(if (right) IconKind.Check else IconKind.Close, tint, 20.dp)
             }
@@ -518,11 +526,11 @@ internal fun DailyJobCard(cases: List<CaseDef>, drill: DrillRecord, today: Long,
             }
             WeekStrip(drill, today)
             if (done) GhostButton("Practice today's job", Modifier.fillMaxWidth(), onClick = onOpen)
-            else CtaButton(if (resumed) "Resume today's job" else "Start today's job", Modifier.fillMaxWidth(), onClick = onOpen)
+            else GhostButton(if (resumed) "Resume today's job" else "Start today's job", Modifier.fillMaxWidth(), onClick = onOpen)
             Text(
                 (if (done) "Practice earns no additional XP." else "Up to ${if (timerOpen) Drill.TIMED_MAX_XP else Drill.STANDARD_MAX_XP} XP. One rest day keeps your run.") +
                     (if (timerOpen && !done) " Optional timed run: +${Drill.TIMED_BONUS_XP} XP if on target." else if (timerOpen) " Optional timed run available." else ""),
-                color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp,
+                color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
             )
         }
     }

@@ -30,6 +30,7 @@ import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.SolarTheme
 import com.solarfaultdetective.game.feature.home.CasebookScreen
 import com.solarfaultdetective.game.feature.home.HomeScreen
+import com.solarfaultdetective.game.feature.home.roadmap
 import com.solarfaultdetective.game.feature.home.ProfileScreen
 import com.solarfaultdetective.game.feature.home.HowToPlayScreen
 import com.solarfaultdetective.game.feature.home.DrillScreen
@@ -271,11 +272,15 @@ class MainActivity : ComponentActivity() {
                                         onReset = { host.resetAll(); drill = com.solarfaultdetective.game.core.engine.DrillRecord(); drillStore.save(drill) },
                                         onBack = ::back,
                                     )
-                                    Route.About -> AboutScreen(
+                                    Route.About -> {
+                                        val aboutChapters = remember(host.cases) { roadmap(host.cases) }
+                                        AboutScreen(
                                         versionName, versionCode, rememberScrollState(),
+                                        caseCount = aboutChapters.sumOf { it.cases.size }, chapterCount = aboutChapters.size,
                                         onOpenPrivacy = { navigate(Route.Privacy) }, onOpenTerms = { navigate(Route.Terms) },
                                         onOpenAcknowledgements = { navigate(Route.Acknowledgements) }, onBack = ::back,
-                                    )
+                                        )
+                                    }
                                     Route.Privacy -> LegalDocumentScreen("Privacy policy", "PrivacyPolicy", rememberScrollState(), onBack = ::back)
                                     Route.Terms -> LegalDocumentScreen("Terms of use", "Terms", rememberScrollState(), onBack = ::back)
                                     Route.Acknowledgements -> AcknowledgementsScreen(rememberScrollState(), onBack = ::back)
