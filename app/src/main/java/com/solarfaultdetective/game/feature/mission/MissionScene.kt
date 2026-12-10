@@ -145,16 +145,20 @@ internal fun SceneCard(
                         val p = m.measure(Constraints(maxWidth = minOf(LABEL_WIDTH.roundToPx(), (w - 8.dp).roundToPx())))
                         layout(0, 0) {
                             val pw = p.width.toDp().value; val ph = p.height.toDp().value; val gap = 4f
+                            // The recommended pill sits centred in a 48dp touch box; place and collision-test the
+                            // visible pill (text line + padding + border), then offset the box so the pill lands there.
+                            val vh = minOf(ph, 13.sp.toDp().value * 1.35f + 10f)
+                            val pad = (ph - vh) / 2
                             val spots = listOf(
-                                (x - pw / 2) to (y - 24f - gap - ph),
-                                (x - pw / 2) to (y + 24f + gap),
+                                (x - pw / 2) to (y - 24f - gap - vh - pad),
+                                (x - pw / 2) to (y + 24f + gap - pad),
                                 (x + 24f + gap) to (y - ph / 2),
                                 (x - 24f - gap - pw) to (y - ph / 2),
                             )
                             // Clamp every candidate into the scene first, then score where it really lands: hiding its own
                             // marker is worst, hiding another marker's ring next; ties keep the above/below/right/left order.
                             val r = 20f
-                            fun hits(l: Float, t: Float, ox: Float, oy: Float) = ox + r > l && ox - r < l + pw && oy + r > t && oy - r < t + ph
+                            fun hits(l: Float, t: Float, ox: Float, oy: Float) = ox + r > l && ox - r < l + pw && oy + r > t + pad && oy - r < t + pad + vh
                             val placed = spots.map { (sl, st) ->
                                 sl.coerceIn(4f, (w.value - pw - 4f).coerceAtLeast(4f)) to st.coerceIn(4f, (h.value - ph - 4f).coerceAtLeast(4f))
                             }

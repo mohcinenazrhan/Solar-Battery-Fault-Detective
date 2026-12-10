@@ -2,6 +2,7 @@
 
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -435,9 +436,14 @@ private fun BlockTile(b: ProBlock, p: ProState, r: ProReading, selected: Boolean
         // never break mid-word at 200% text. The value line below still scales fully and wraps on spaces.
         val fs = LocalDensity.current.fontScale
         val cap = if (fs > 1.35f) 1.35f / fs else 1f
+        // One word per tile: capped at 1.35x text, then shrunk step by step only if the measured name still overflows
+        // the tile, so no letter is ever clipped on narrow phones.
+        var fit by remember(fs, b.short) { mutableFloatStateOf(1f) }
+        val scale = cap * fit
         Text(
-            b.short.uppercase(Locale.US), color = b.tint(), fontSize = (10.5f * cap).sp, lineHeight = (13f * cap).sp, fontWeight = FontWeight.Bold,
-            letterSpacing = if (cap < 1f) 0.sp else 0.4.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+            b.short.uppercase(Locale.US), color = b.tint(), fontSize = (11f * scale).sp, lineHeight = (14f * scale).sp, fontWeight = FontWeight.Bold,
+            letterSpacing = if (scale < 1f) 0.sp else 0.4.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+            onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
         )
         Text(value, color = Palette.Text, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"))
     }

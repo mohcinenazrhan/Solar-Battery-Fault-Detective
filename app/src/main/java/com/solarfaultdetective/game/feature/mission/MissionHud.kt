@@ -243,7 +243,7 @@ internal fun ContextReadout(items: List<ReadoutItem>) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach {
             Column(Modifier.weight(1f)) {
-                Text(it.label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                Text(it.label.uppercase(), color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Text(it.value, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono)
             }
         }
@@ -262,7 +262,7 @@ internal fun TraceCard(rows: List<TraceRow>) {
         "${it.label}: ${kw(it.pvPowerW)} at ${it.lightWm2} watts per square metre, ${if (it.low) "low for the light" else "normal"}"
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = summary }) {
-        Text("GENERATION TRACE · LIGHT AND OUTPUT", color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        Text("GENERATION TRACE · LIGHT AND OUTPUT", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
         rows.forEach { r ->
             val tint = if (r.low) Palette.Coral else Palette.Gold
             Row(Modifier.fillMaxWidth().heightIn(min = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -281,9 +281,9 @@ internal fun TraceCard(rows: List<TraceRow>) {
 private fun MetricLine(icon: IconKind, label: String, value: String, sub: String, iconColor: Color, valueColor: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SolarIcon(icon, iconColor, 14.dp)
-        Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        Text(label.uppercase(), color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
         Text(value, color = valueColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFamily = if (icon == IconKind.Bolt) SolarFonts.Sans else SolarFonts.Mono)
-        Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        Text(sub, color = Palette.Muted, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
@@ -375,9 +375,9 @@ private fun Metric(modifier: Modifier, icon: IconKind, label: String, value: Str
         Row(verticalAlignment = Alignment.CenterVertically) {
             SolarIcon(icon, iconColor, 12.dp)
             Spacer(Modifier.width(4.dp))
-            Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, maxLines = 1)
+            Text(label.uppercase(), color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, maxLines = 1)
         }
         Text(value, color = valueColor, fontSize = 18.sp, fontWeight = FontWeight.Medium, fontFamily = if (icon == IconKind.Bolt) SolarFonts.Sans else SolarFonts.Mono, maxLines = 1, lineHeight = 22.sp)
-        Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
+        Text(sub, color = Palette.Muted, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
     }
 }

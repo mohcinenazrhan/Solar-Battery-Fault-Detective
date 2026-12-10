@@ -172,7 +172,7 @@ internal fun StagePanel(case: CaseDef, state: MissionState) {
     }
     Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // The stepper above already shows the step number; only the virtual-only reminder stays here.
-        val picked = case.hypotheses.firstOrNull { it.correct }?.takeIf { state.phase == Phase.DIAGNOSED }
+        val picked = /* Cases author exactly one correct hypothesis; MissionState does not record which one was accepted. */ case.hypotheses.firstOrNull { it.correct }?.takeIf { state.phase == Phase.DIAGNOSED }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val art = picked?.let { drawableId(hypothesisArt(it.id)) } ?: 0
             if (art != 0) androidx.compose.foundation.Image(

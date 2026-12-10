@@ -1,5 +1,6 @@
 package com.solarfaultdetective.game.feature.mission
 
+import com.solarfaultdetective.game.designsystem.Words
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,7 +97,7 @@ internal fun ObservationSheet(
         Spacer(Modifier.height(6.dp))
         Text(obs?.title ?: "No finding", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
-        Text(obs?.let { Engine.render(case, it.text) } ?: case.fallbackObservation, color = Palette.Text, fontSize = 16.sp, lineHeight = 23.sp)
+        Text(obs?.let { Words.plain(Engine.render(case, it.text)) } ?: case.fallbackObservation, color = Palette.Text, fontSize = 16.sp, lineHeight = 23.sp)
         val meaning = if (guided) Guide.stepForClue(case, obs?.clue)?.meaning else null
         if (meaning != null) {
             Spacer(Modifier.height(10.dp))
@@ -213,7 +214,7 @@ internal fun NotebookSheet(case: CaseDef, state: MissionState, onClose: () -> Un
                 NumberBadge(i + 1, 24.dp)
                 Column(Modifier.weight(1f)) {
                     Text(o.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(Engine.render(case, o.text), color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
+                    Text(Words.plain(Engine.render(case, o.text)), color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
                     // Source line with the tool's own art, so each reading shows which instrument took it.
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val toolArt = drawableId("tool_${o.tool}")
@@ -306,7 +307,7 @@ internal fun ChoiceSheet(
         if (guessed && !locked && state.feedback.isNotBlank()) {
             var hidden by remember(state.feedback, state.wrongGuesses.size) { mutableStateOf(false) }
             if (!hidden) FeedbackPanel(
-                "Not quite. Try another.", Modifier.padding(top = 10.dp), tone = Tone.Error, body = state.feedback,
+                "Not quite. Try another.", Modifier.padding(top = 10.dp), tone = Tone.Error, body = Words.plain(state.feedback),
                 onDismiss = { hidden = true },
             )
         }
@@ -377,7 +378,7 @@ private fun EvidenceRecap(case: CaseDef, state: MissionState) {
             } else if (obs != null) {
                 Column {
                     Text(case.clues.firstOrNull { it.id == clue }?.label ?: clue, color = Palette.Violet, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-                    if (open) Text(Engine.render(case, obs.text), color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)
+                    if (open) Text(Words.plain(Engine.render(case, obs.text)), color = Palette.Text, fontSize = 13.5.sp, lineHeight = 18.sp)
                 }
             }
         }
@@ -397,7 +398,7 @@ internal fun RepairSheet(
         if (tried && state.feedback.isNotBlank()) {
             var hidden by remember(state.feedback, state.wrongRepairs.size) { mutableStateOf(false) }
             if (!hidden) FeedbackPanel(
-                "No effect. Try the other repair.", Modifier.padding(bottom = 10.dp), tone = Tone.Error, body = state.feedback,
+                "No effect. Try the other repair.", Modifier.padding(bottom = 10.dp), tone = Tone.Error, body = Words.plain(state.feedback),
                 onDismiss = { hidden = true },
             )
         }
@@ -512,14 +513,14 @@ private fun MeasuredPanel(readings: List<com.solarfaultdetective.game.core.engin
             val verdict = if (r.role == "WEAK") "unchanged, not proof" else if (r.ok) "improved" else "not improved"
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "${r.label}: before ${r.before}, after ${r.after}, $verdict" },
+                    .semantics(mergeDescendants = true) { contentDescription = "${r.label}: before ${Words.status(r.before)}, after ${Words.status(r.after)}, $verdict" },
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(r.label, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(r.before, color = Palette.Muted, fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+                    Text(Words.status(r.before), color = Palette.Muted, fontSize = 13.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
                     Text("→", color = Palette.Muted, fontSize = 13.sp)
-                    Text(r.after, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, modifier = Modifier.weight(1.2f))
+                    Text(Words.status(r.after), color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, modifier = Modifier.weight(1.2f))
                 }
             }
         }
@@ -531,14 +532,14 @@ internal fun SystemInfoSheet(t: Telemetry, showBms: Boolean, onClose: () -> Unit
     val statusColor = when (t.inverterStatus) { "WARNING", "GRID WAIT" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
     SolarSheet(onDismiss = onClose) {
         SheetTitle("System info", "Synthetic readings from the simulated house") {
-            Pill(t.inverterStatus, statusColor, filled = true)
+            Pill(Words.status(t.inverterStatus), statusColor, filled = true)
         }
         Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(horizontal = 14.dp, vertical = 4.dp)) {
             InfoRow("PV array", "${t.pvVoltageV} V · ${"%.1f".format(Locale.US, t.pvPowerW / 1000.0)} kW")
             InfoRow("House load", "${t.loadW} W")
             InfoRow("Battery charge", "${"%.1f".format(Locale.US, t.socPercent).removeSuffix(".0")}%")
             InfoRow("Charge flow", "${t.batteryChargeW} W", if (t.batteryChargeW == 0) Palette.Caution else Palette.Good)
-            InfoRow("Inverter", t.inverterStatus, statusColor)
+            InfoRow("Inverter", Words.status(t.inverterStatus), statusColor)
             InfoRow("Grid", if (t.gridConnected) "Connected" else "Not available", if (t.gridConnected) Palette.Text else Palette.Caution)
             InfoRow("Grid export", "${t.exportW} W")
             if (t.feedAgeText.isNotBlank()) {
@@ -621,6 +622,7 @@ internal fun hypothesisArt(id: String): String {
         has("INVERTER", "CLIPPING", "THERMAL") -> "kit_inverter"
         has("GRID", "UTILITY", "EXPORT_LIMIT") -> "kit_grid"
         has("PV", "PANEL", "STRING", "PRODUCTION", "SUN") -> "kit_pv_array"
+        has("BATTERY") -> "kit_battery"
         has("METER", "IMPORT", "EXPORT") -> "kit_meter"
         has("GATEWAY", "PROFILE", "FIRMWARE") -> "kit_gateway"
         has("PATH", "LINK") -> "kit_disconnect"
@@ -636,11 +638,11 @@ internal fun checkArt(id: String): String {
     return when {
         has("TEMP") -> "diag_cold"
         has("LIGHT") -> "diag_cloud"
-        has("PV", "CLIP") -> "kit_pv_array"
+        has("PV", "CLIP", "TRACE") -> "kit_pv_array"
         has("INVERTER") -> "kit_inverter"
-        has("EVENT", "STATUS", "MODE", "PERMISSION", "PROFILE") -> "tool_log"
-        has("FEED", "SOURCE", "DASH", "TRACE", "LEVELS") -> "diag_data_feed"
         has("GRID", "EXPORT", "FLOW") -> "kit_grid"
+        has("EVENT", "STATUS", "MODE", "PERMISSION", "PROFILE") -> "tool_log"
+        has("FEED", "SOURCE", "DASH", "LEVELS") -> "diag_data_feed"
         has("LOAD", "ENERGY") -> "diag_house_load"
         has("ISOLATED") -> "kit_disconnect"
         has("LOCAL") -> "kit_meter"

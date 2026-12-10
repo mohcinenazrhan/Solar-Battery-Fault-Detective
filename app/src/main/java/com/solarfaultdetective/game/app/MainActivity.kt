@@ -1,5 +1,6 @@
 package com.solarfaultdetective.game.app
 
+import com.solarfaultdetective.game.feature.home.playableCases
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -276,7 +277,7 @@ class MainActivity : ComponentActivity() {
                                         val aboutChapters = remember(host.cases) { roadmap(host.cases) }
                                         AboutScreen(
                                         versionName, versionCode, rememberScrollState(),
-                                        caseCount = aboutChapters.sumOf { it.cases.size }, chapterCount = aboutChapters.size,
+                                        caseCount = aboutChapters.playableCases(), chapterCount = aboutChapters.size,
                                         onOpenPrivacy = { navigate(Route.Privacy) }, onOpenTerms = { navigate(Route.Terms) },
                                         onOpenAcknowledgements = { navigate(Route.Acknowledgements) }, onBack = ::back,
                                         )

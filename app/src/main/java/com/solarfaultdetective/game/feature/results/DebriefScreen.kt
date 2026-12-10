@@ -1,5 +1,6 @@
 package com.solarfaultdetective.game.feature.results
 
+import com.solarfaultdetective.game.designsystem.Words
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -134,7 +135,7 @@ private fun Hero(case: CaseDef, total: Int, best: Int) {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("$total", color = Palette.Text, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, lineHeight = 48.sp)
-                    if (showUnit) Text("OUT OF 100", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+                    if (showUnit) Text("OUT OF 100", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
                 }
             }
         }
@@ -159,7 +160,7 @@ private fun Hero(case: CaseDef, total: Int, best: Int) {
         if (stack) {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 arc(false)
-                Text("OUT OF 100", Modifier.clearAndSetSemantics { }, color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+                Text("OUT OF 100", Modifier.clearAndSetSemantics { }, color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
                 info(Alignment.CenterHorizontally)
             }
         } else {
@@ -257,13 +258,13 @@ private fun Verification(readings: List<Reading>, minutes: Int) {
                 }
                 val before: @Composable (Modifier) -> Unit = { m ->
                     Column(m) {
-                        Text("BEFORE", color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("BEFORE", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(readable(r.before), color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp)
                     }
                 }
                 val after: @Composable (Modifier) -> Unit = { m ->
                     Column(m) {
-                        Text("AFTER", color = HomePalette.BrassText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("AFTER", color = HomePalette.BrassText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(readable(r.after), color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
                     }
                 }
@@ -285,6 +286,5 @@ private fun Verification(readings: List<Reading>, minutes: Int) {
 private fun sentenceCase(t: String): String =
     if (t.any { it.isLowerCase() }) t else t.lowercase(java.util.Locale.US).replaceFirstChar { it.uppercase() }
 
-/** Raw device codes such as NO_ACTIVE_EVENT read as plain words ("No active event"); measured values pass through. */
-private fun readable(v: String): String =
-    if (Regex("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+").matches(v.trim())) sentenceCase(v.trim().replace('_', ' ')) else v
+/** Same spelling as the notebook and the verify sheet: codes and all-caps statuses read as plain words. */
+private fun readable(v: String): String = Words.status(v)
