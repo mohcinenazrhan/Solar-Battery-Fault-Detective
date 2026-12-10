@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +68,7 @@ private fun ProBlock.art() = when (this) {
     ProBlock.INVERTER -> "kit_inverter"
     ProBlock.BATTERY -> "kit_battery"
     ProBlock.GRID -> "kit_grid"
-    ProBlock.HOUSE -> "kit_meter"
+    ProBlock.HOUSE -> "diag_house_load"
 }
 
 private fun ProBlock.tint(): Color = when (this) {
@@ -429,8 +432,19 @@ private fun BlockTile(b: ProBlock, p: ProState, r: ProReading, selected: Boolean
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ArtImage(b.art(), Modifier.background(HomePalette.Paper, RoundedCornerShape(8.dp)).padding(3.dp).size(if (big) 24.dp else 32.dp))
-        // Labels wrap rather than clip; the tile grows and the layout re-centres it.
-        Text(b.short.uppercase(Locale.US), color = b.tint(), fontSize = 10.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp, textAlign = TextAlign.Center)
+        // Block names are single words in a fixed-width tile: their scale is capped at 1.35× so "INVERTER" and "BATTERY"
+        // never break mid-word at 200% text. The value line below still scales fully and wraps on spaces.
+        val fs = LocalDensity.current.fontScale
+        val cap = if (fs > 1.35f) 1.35f / fs else 1f
+        // One word per tile: capped at 1.35x text, then shrunk step by step only if the measured name still overflows
+        // the tile, so no letter is ever clipped on narrow phones.
+        var fit by remember(fs, b.short) { mutableFloatStateOf(1f) }
+        val scale = cap * fit
+        Text(
+            b.short.uppercase(Locale.US), color = b.tint(), fontSize = (11f * scale).sp, lineHeight = (14f * scale).sp, fontWeight = FontWeight.Bold,
+            letterSpacing = if (scale < 1f) 0.sp else 0.4.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+            onTextLayout = { if (it.didOverflowWidth && fit > 0.6f) fit -= 0.05f },
+        )
         Text(value, color = Palette.Text, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, style = TextStyle(fontFamily = SolarFonts.Mono, fontFeatureSettings = "tnum"))
     }
 }
@@ -624,7 +638,7 @@ private fun ProConditions(p: ProState, update: (ProState) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         OptionRow("Time per step", Lab.STEP_CHOICES, s.stepMinutes, label = { stepLabel(it) }) { run(s.copy(stepMinutes = it)) }
         OptionRow("Sunlight", LabSun.entries, s.sun, art = "kit_pv_array", label = { it.label }, sub = { "${it.lightWm2} W/m²" }) { run(s.copy(sun = it)) }
-        OptionRow("House load", LabLoad.entries, s.load, art = "kit_meter", label = { it.label }, sub = { w(it.watts) }) { run(s.copy(load = it)) }
+        OptionRow("House load", LabLoad.entries, s.load, art = "diag_house_load", label = { it.label }, sub = { w(it.watts) }) { run(s.copy(load = it)) }
         OptionRow("Grid supply", listOf(true, false), s.gridOn, art = "kit_grid", label = { if (it) "Live" else "Interrupted" }) { run(s.copy(gridOn = it)) }
         OptionRow("Inverter backup", listOf(false, true), p.backup, art = "kit_inverter", label = { if (it) "On" else "Off" },
             sub = { if (it) "Battery carries the house" else "Waits for the grid" }) { update(LabPro.setBackup(p, it)) }
@@ -648,11 +662,11 @@ internal fun SolarLabProCard(onClick: () -> Unit) {
     ) {
         LabCardArt("home_lab_pro")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("Solar Lab Pro", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
                 HomeChip("Workshop")
             }
-            Text("Build a block schematic, link it, then test sun, load and outages.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+            Text("Build a block schematic, link it, then test sun, load and outages.", color = HomePalette.Body, fontSize = 14.sp, lineHeight = 19.sp)
         }
         SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
     }

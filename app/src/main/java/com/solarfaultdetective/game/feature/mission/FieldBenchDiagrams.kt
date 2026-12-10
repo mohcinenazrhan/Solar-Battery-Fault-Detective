@@ -135,10 +135,13 @@ internal fun DialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: (
             }
             drawCircle(FrameCyan, 14.dp.toPx(), c, style = Stroke(2.5.dp.toPx()))
         }
+        // Decorative axis ticks (the time chips below carry the values): scale capped at 1.3× so they stay clear of the sun handle.
+        val fs = LocalDensity.current.fontScale
+        val tick = (10f * (if (fs > 1.3f) 1.3f / fs else 1f)).sp
         Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp).clearAndSetSemantics { }) {
-            Text("00:00", color = Palette.Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-            Text("12:00", color = Palette.Muted, fontSize = 10.sp)
-            Text("24:00", color = Palette.Muted, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text("00:00", color = Palette.Muted, fontSize = tick, modifier = Modifier.weight(1f))
+            Text("12:00", color = Palette.Muted, fontSize = tick)
+            Text("24:00", color = Palette.Muted, fontSize = tick, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
     }
     Text(

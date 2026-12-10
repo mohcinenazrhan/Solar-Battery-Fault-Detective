@@ -193,6 +193,14 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
             GhostButton("Back to inspecting", Modifier.fillMaxWidth().padding(top = 8.dp), minHeight = MissionCtaHeight) { overlay = Overlay.None }
         }
         Overlay.Field -> FieldBenchSheet(case, state, dispatch, onDiagnose = { guessed = false; overlay = Overlay.Choice }) { overlay = Overlay.None }
-        Overlay.Pause -> PauseDialog(onResume = { overlay = Overlay.None }, onSaveExit = onExit, exitLabel = exitLabel)
+        Overlay.Pause -> {
+            val steps = stepsFor(case); val i = stepIndex(case, state)
+            val step = if (i >= steps.size) "All steps done" else "Step ${i + 1} of ${steps.size} · ${steps[i]}"
+            PauseDialog(
+                onResume = { overlay = Overlay.None }, onSaveExit = onExit, exitLabel = exitLabel,
+                caseTitle = if (case.shortTitle.isBlank()) case.label else "${case.label} · ${case.shortTitle}",
+                stepLine = step, goal = goalText(case, state),
+            )
+        }
     }
 }

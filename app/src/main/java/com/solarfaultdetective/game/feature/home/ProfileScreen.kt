@@ -1,7 +1,13 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.solarfaultdetective.game.feature.home
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,13 +49,20 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
         ProfileHeading("Career", art = "home_field_record")
         Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             StatRow("Chapters complete", "${k.chaptersDone} of ${roadmap(cases).size}")
-            StatRow("Daily job", "Run ${Drill.currentStreak(drill, today)} · best ${drill.bestStreak} · ${drill.daysPlayed} days")
+            StatRow("Daily job streak", "${days(Drill.currentStreak(drill, today))} · best ${days(drill.bestStreak)}")
+            StatRow("Days played", days(drill.daysPlayed))
             StatRow("Career medals", "${medalsEarned(cases, states).size} of ${CareerMedal.entries.size} earned")
+            Box(Modifier.fillMaxWidth().height(1.dp).background(HomePalette.Line))
+            Text("HOW YOU EARN XP", color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                modifier = Modifier.semantics { heading() })
+            XpRule("Best score", "per callout")
+            XpRule("+${Progression.FIRST_SOLVE_XP}", "first solve of a callout")
+            XpRule("+${Progression.BADGE_XP}", "each badge")
+            XpRule("+${Progression.CHAPTER_XP}", "each chapter complete")
+            XpRule("Bonus", "daily job")
             Text(
-                "XP: best score per callout, +${Progression.FIRST_SOLVE_XP} first solve, +${Progression.BADGE_XP} per badge, " +
-                    "+${Progression.CHAPTER_XP} per chapter, plus daily job XP. Reputation is your average best score" +
-                    (if (k.reputation == null) "; solve a callout to start it." else "."),
-                color = Palette.Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                "Reputation is your average best score" + (if (k.reputation == null) ". Solve a callout to start it." else "."),
+                color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp,
             )
         }
         ProfileHeading("Badges")
@@ -67,7 +80,10 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     ArtImage(chapter.art, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)), ContentScale.Crop)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(chapter.title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(chapter.title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterVertically))
+                            if (playable.isNotEmpty() && completed == playable.size) Box(Modifier.align(Alignment.CenterVertically)) { DoneChip("Complete") }
+                        }
                         Text("$completed of ${playable.size} cases solved", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                         if (playable.isNotEmpty()) SegmentBar(completed, playable.size)
                     }
@@ -79,9 +95,13 @@ fun ProfileScreen(cases: List<CaseDef>, states: Map<String, MissionState>, drill
 
 @Composable
 private fun StatRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(0.42f))
-        Text(value, color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.58f))
+    // Large text: label over value, so neither column is squeezed to one word per line.
+    if (LocalDensity.current.fontScale >= 1.3f) Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(label, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp)
+        Text(value, color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+    } else Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, color = Palette.Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(0.42f))
+        Text(value, color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.58f))
     }
 }
 
@@ -100,10 +120,10 @@ private fun BadgeGrid(counts: Map<RunBadge, Int>) {
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 BadgeArt(b, earned = n > 0, size = 64.dp)
-                Text(b.title, color = if (n > 0) Palette.Text else Palette.Muted, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(b.detail, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
+                Text(b.title, color = if (n > 0) Palette.Text else Palette.Muted, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(b.detail, color = HomePalette.Body, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.weight(1f))
-                Text(if (n > 0) "Earned ×$n" else "Locked", color = if (n > 0) HomePalette.BrassLight else Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (n > 0) "Earned ×$n" else "Locked", color = if (n > 0) HomePalette.BrassLight else Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }) { measurables, constraints ->
@@ -140,9 +160,45 @@ private fun ProfileHeading(text: String, art: String? = null) {
 private fun ProfileMilestone(art: String, title: String, requirement: String, earned: Boolean) {
     Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(art, Modifier.size(48.dp).alpha(if (earned) 1f else 0.35f))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (earned) "Earned" else requirement, color = if (earned) Palette.Good else Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // FlowRow: at large text the chip drops under the title instead of squeezing it.
+            FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterVertically))
+                if (earned) Box(Modifier.align(Alignment.CenterVertically)) { DoneChip("Earned") }
+            }
+            // The requirement stays visible once earned, so the player remembers what the medal was for.
+            Text(requirement, color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
+    }
+}
+
+private fun days(n: Int) = if (n == 1) "1 day" else "$n days"
+
+@Composable
+private fun XpRule(amount: String, what: String) {
+    // Large text: label over value, so neither column is squeezed to one word per line.
+    if (LocalDensity.current.fontScale >= 1.3f) Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(amount, color = Palette.Gold, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
+        Text(what, color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
+    } else Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(amount, color = Palette.Gold, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.42f))
+        Text(what, color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(0.58f))
+    }
+}
+
+/** Small green check + word, so "done" is never shown by colour alone. */
+@Composable
+private fun DoneChip(label: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Palette.Good.copy(alpha = 0.14f)).padding(start = 6.dp, end = 10.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Canvas(Modifier.size(12.dp)) {
+            val w = size.width
+            drawCircle(Palette.Good)
+            drawPath(Path().apply { moveTo(w * 0.28f, w * 0.52f); lineTo(w * 0.44f, w * 0.68f); lineTo(w * 0.74f, w * 0.36f) },
+                HomePalette.Card, style = Stroke(w * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        Text(label, color = Palette.Good, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }

@@ -127,14 +127,15 @@ internal fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, 
             val inner = RoundedCornerShape(Radius.Medium - 3.dp)
             Box(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(inner)
-                    .then(if (on) Modifier.background(Palette.PrimaryBrush, inner) else Modifier)
+                    // Selected tab uses the chip style (navy + gold keyline), so the gold fill stays reserved for the primary action.
+                    .then(if (on) Modifier.background(Palette.CardHi, inner).border(2.dp, Palette.Gold, inner) else Modifier)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(o) })
                     .semantics { contentDescription = description(o) }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    label(o), color = if (on) Palette.OnPrimary else Palette.Text, fontSize = 15.sp, lineHeight = 19.sp,
+                    label(o), color = if (on) Palette.Gold else Palette.Muted, fontSize = 15.sp, lineHeight = 19.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, textAlign = TextAlign.Center,
                 )
             }

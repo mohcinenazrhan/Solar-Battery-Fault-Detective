@@ -100,3 +100,11 @@ C06 uses original ChatGPT Images artwork in `bench_grid_meter.webp` (1536 × 102
 ## Final service benches (C14, C15)
 
 The original ChatGPT Images assets `bench_service_record.webp` and `bench_bms_analyzer.webp` are 1536 × 1024. C14 uses the workbench photo as a banner above the chronology board. C15 uses the analyzer photo beside or above the native selector and readouts.
+
+## Diagnosis choice icons
+
+`diag_night`, `diag_cloud`, `diag_shade`, `diag_cold`, `diag_battery_hold`, `diag_battery_full`, `diag_data_feed`, `diag_house_load` (256 × 256 WebP, off-white tile) were sliced from one 4×2 sheet generated with ChatGPT Images via Codex CLI. They are mapped to hypothesis ids by keyword in `MissionSheets.kt` (`hypothesisArt`); other choices reuse the `kit_*` art.
+
+### Generation prompt
+
+Use case: stylized-concept. One production-ready inventory sprite sheet for a professional solar service training mobile game. Exactly eight isolated original icons in a 4 columns x 2 rows grid: night sky with moon over a cobalt panel; cloud partly covering the sun above a panel; tree branch shading half a panel; frosty battery cabinet with snowflake; battery cabinet with a steel padlock; battery cabinet with full green level bar; energy meter with broken signal and clock; house cutaway with kettle and washing machine glowing amber. Premium realistic 3D hard-surface rendering, brushed steel, white enamel, deep cobalt and restrained amber accents, readable at 40dp. Plain flat off-white #FAF6EA background. No text, numerals, labels, frames, people or ground shadows. Landscape 2:1.

@@ -28,6 +28,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.R
@@ -72,7 +76,7 @@ fun HowToPlayScreen(firstRun: Boolean, scroll: ScrollState, onBack: () -> Unit, 
             val thumbnail = when (i) {
                 0 -> R.drawable.guide_inspect
                 1 -> R.drawable.guide_evidence
-                2 -> R.drawable.ui_notebook
+                2 -> 0
                 else -> R.drawable.guide_verify
             }
             Row(
@@ -80,11 +84,12 @@ fun HowToPlayScreen(firstRun: Boolean, scroll: ScrollState, onBack: () -> Unit, 
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    painterResource(thumbnail), null,
-                    Modifier.size(width = thumbnailWidth, height = 72.dp)
-                        .clip(RoundedCornerShape(Radius.Small)).background(Palette.AppBackground),
-                )
+                val thumbModifier = Modifier.size(width = thumbnailWidth, height = 72.dp)
+                    .clip(RoundedCornerShape(Radius.Small)).background(Palette.AppBackground)
+                // Diagnose shows the same cause pictures as the Choose diagnosis sheet, instead of repeating the notebook
+                // that already stands for "Record" in the example below.
+                if (thumbnail == 0) DiagnoseThumbnail(thumbModifier)
+                else Image(painterResource(thumbnail), null, thumbModifier)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -102,12 +107,25 @@ fun HowToPlayScreen(firstRun: Boolean, scroll: ScrollState, onBack: () -> Unit, 
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(stringResource(R.string.guide_example_title), color = Palette.Gold, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                GuideExampleTile(R.drawable.tool_multimeter, R.string.guide_example_read, Modifier.weight(1f))
-                Text("→", color = Palette.Gold, modifier = Modifier.clearAndSetSemantics {})
-                GuideExampleTile(R.drawable.ui_notebook, R.string.guide_example_record, Modifier.weight(1f))
-                Text("→", color = Palette.Gold, modifier = Modifier.clearAndSetSemantics {})
-                GuideExampleTile(R.drawable.guide_verify, R.string.guide_example_compare, Modifier.weight(1f))
+            val example = listOf(
+                R.drawable.tool_multimeter to R.string.guide_example_read,
+                R.drawable.ui_notebook to R.string.guide_example_record,
+                R.drawable.guide_verify to R.string.guide_example_compare,
+            )
+            if (LocalDensity.current.fontScale >= 1.3f) {
+                // Large text: one step per line (picture, then word), so no label has to break mid-word in a third of the width.
+                example.forEachIndexed { i, (art, label) ->
+                    if (i > 0) Text("↓", color = Palette.Gold, modifier = Modifier.padding(start = 26.dp).clearAndSetSemantics {})
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Image(painterResource(art), null, Modifier.size(width = 70.dp, height = 48.dp))
+                        Text(stringResource(label), color = Palette.Text, fontSize = 12.sp)
+                    }
+                }
+            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                example.forEachIndexed { i, (art, label) ->
+                    if (i > 0) Text("→", color = Palette.Gold, modifier = Modifier.clearAndSetSemantics {})
+                    GuideExampleTile(art, label, Modifier.weight(1f))
+                }
             }
         }
         SimulationNote(stringResource(R.string.guide_simulation_note), Modifier.fillMaxWidth().padding(horizontal = 4.dp))
@@ -123,5 +141,26 @@ private fun GuideExampleTile(art: Int, label: Int, modifier: Modifier) {
     Column(modifier.padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(art), null, Modifier.size(width = 70.dp, height = 48.dp))
         Text(stringResource(label), color = Palette.Text, fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
+}
+
+/** Four cause tiles in a 2x2 grid, echoing the Choose diagnosis sheet; one is outlined as the pick. Decorative. */
+@Composable
+private fun DiagnoseThumbnail(modifier: Modifier) {
+    val arts = listOf(R.drawable.diag_night, R.drawable.diag_shade, R.drawable.diag_battery_hold, R.drawable.kit_inverter)
+    Column(modifier.padding(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        arts.chunked(2).forEachIndexed { r, pair ->
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                pair.forEachIndexed { c, art ->
+                    val picked = r == 0 && c == 0
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp))
+                            .background(com.solarfaultdetective.game.designsystem.HomePalette.Cream)
+                            .then(if (picked) Modifier.border(2.dp, Palette.Gold, RoundedCornerShape(6.dp)) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) { Image(painterResource(art), null, Modifier.fillMaxSize().padding(2.dp)) }
+                }
+            }
+        }
     }
 }

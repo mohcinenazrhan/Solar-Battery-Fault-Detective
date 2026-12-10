@@ -1,8 +1,15 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.solarfaultdetective.game.feature.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -274,6 +281,30 @@ private fun lessonStatus(l: SolarLesson, cases: List<CaseDef>, states: Map<Strin
 internal fun lessonsLearned(cases: List<CaseDef>, states: Map<String, MissionState>): Int =
     SOLAR_LESSONS.count { lessonStatus(it, cases, states) == LessonStatus.LEARNED }
 
+/** Status as shape + word + colour: a check for learned, a play triangle for ready, a ring for coming soon. */
+@Composable
+private fun StatusChip(status: LessonStatus) {
+    val c = statusColor(status)
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.14f)).padding(start = 6.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Canvas(Modifier.size(14.dp)) {
+            val w = size.width
+            when (status) {
+                LessonStatus.LEARNED -> {
+                    drawCircle(c)
+                    drawPath(Path().apply { moveTo(w * 0.28f, w * 0.52f); lineTo(w * 0.44f, w * 0.68f); lineTo(w * 0.74f, w * 0.36f) },
+                        HomePalette.Card, style = Stroke(w * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+                LessonStatus.READY -> drawPath(Path().apply { moveTo(w * 0.2f, w * 0.1f); lineTo(w * 0.9f, w * 0.5f); lineTo(w * 0.2f, w * 0.9f); close() }, c)
+                LessonStatus.SOON -> drawCircle(c, radius = w * 0.4f, style = Stroke(w * 0.12f))
+            }
+        }
+        Text(status.label, color = c, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 private fun statusColor(s: LessonStatus): Color = when (s) {
     LessonStatus.LEARNED -> Palette.Good
@@ -343,10 +374,7 @@ private fun RowScope.LessonTile(l: SolarLesson, status: LessonStatus, titleMaxLi
                 l.title, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display,
                 minLines = 2, maxLines = titleMaxLines, overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                status.label, color = c, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
-                minLines = 1, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            StatusChip(status)
         }
     }
 }
@@ -377,7 +405,7 @@ private fun LessonDetail(
     // Test tags double as resource ids: lesson_start_C03, lesson_start_C03B, lesson_labpro.
     Column(Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         LessonArt(l, Modifier.fillMaxWidth().aspectRatio(LESSON_ART_RATIO).heightIn(max = 240.dp).clip(RoundedCornerShape(Radius.Large)), pad = 6.dp)
-        Text(status.label, color = statusColor(status), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
+        StatusChip(status)
         Text(l.summary, color = Palette.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
         // Actionable practice sits right after the summary; every bundled callout (C03 A and B included) is its own row.
         Card("PRACTICE CALLOUTS") {
@@ -444,10 +472,10 @@ private fun PracticeRow(case: CaseDef, state: MissionState, first: Boolean, onCl
         Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 "CASE %02d".format(Locale.US, number) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
-                color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
+                color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
             )
             Text(case.shortTitle, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
-            Text(handsOnCue(case.field?.kind), color = Palette.Text, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(handsOnCue(case.field?.kind), color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp)
             if (state.phase != Phase.BRIEFING || isSolved(state)) Text(
                 statusLabel(case, state), color = if (isSolved(state)) Palette.Good else Palette.Muted,
                 fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
@@ -529,11 +557,11 @@ internal fun SolarLessonsCard(cases: List<CaseDef>, states: Map<String, MissionS
     ) {
         HomeEntryArt("ui_notebook")
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("Solar Lesson Deck", color = Palette.Text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Display)
                 HomeChip("$learned/${SOLAR_LESSONS.size}")
             }
-            Text("Short ideas behind the callouts, with optional quick checks.", color = HomePalette.Body, fontSize = 12.sp, lineHeight = 16.sp)
+            Text("Short ideas behind the callouts, with optional quick checks.", color = HomePalette.Body, fontSize = 14.sp, lineHeight = 19.sp)
         }
         SolarIcon(IconKind.Chevron, HomePalette.BrassLight, 18.dp)
     }

@@ -187,7 +187,11 @@ fun IconAction(
                     .background(Palette.Accent, RoundedCornerShape(9.dp))
                     .border(1.5.dp, Palette.Navy, RoundedCornerShape(9.dp)).padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
-            ) { CenteredNumeral(badge, Palette.OnAccent, 10.sp, weight = FontWeight.Bold) }
+            ) {
+                // Capped at 1.3x: at 200% text the count otherwise covers the icon. The count is in the description too.
+                val fs = LocalDensity.current.fontScale
+                CenteredNumeral(badge, Palette.OnAccent, (10f * fs.coerceAtMost(1.3f) / fs).sp, weight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -235,13 +239,25 @@ fun XpBar(fraction: Float, color: Color = Palette.Gold, modifier: Modifier = Mod
 /** Numbered badge: solid accent with a dark, geometrically centred numeral. */
 @Composable
 fun NumberBadge(number: Int, size: Dp = 28.dp) {
-    Box(Modifier.size(size).background(Palette.Gold, CircleShape), contentAlignment = Alignment.Center) {
-        CenteredNumeral("$number", Palette.OnAccent, (size.value * 0.5f).sp, weight = FontWeight.Bold)
+    // The circle grows with text size up to 1.4×, and the numeral always fills half of it, so large text never clips the digit.
+    val fs = LocalDensity.current.fontScale
+    val d = size * fs.coerceIn(1f, 1.4f)
+    Box(Modifier.size(d).background(Palette.Gold, CircleShape), contentAlignment = Alignment.Center) {
+        CenteredNumeral("$number", Palette.OnAccent, (d.value * 0.5f / fs).sp, weight = FontWeight.Bold)
     }
 }
 
 @Composable
 fun SheetTitle(title: String, subtitle: String? = null, trailing: (@Composable () -> Unit)? = null) {
+    // Large text: the trailing pill goes above the title so the subtitle keeps the full sheet width.
+    if (trailing != null && LocalDensity.current.fontScale >= 1.3f) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            trailing()
+            Text(title, color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            if (subtitle != null) Text(subtitle, color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -397,13 +413,16 @@ internal fun DarkSystemBars() {
 fun SolarSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // Status-bar padding outside the surface: a tall sheet stops below the status bar, a short one is unaffected.
+        modifier = Modifier.statusBarsPadding(),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Palette.Sheet,
         contentColor = Palette.Text,
         scrimColor = Color(0xB30E151E),
         shape = RoundedCornerShape(topStart = Radius.Large + 6.dp, topEnd = Radius.Large + 6.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Palette.Muted.copy(alpha = 0.5f)) },
-        contentWindowInsets = { WindowInsets.safeDrawing },
+        // Top inset is already outside the sheet; applying it inside left an empty band above the handle.
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom) },
     ) {
         DarkSystemBars()
         Column(

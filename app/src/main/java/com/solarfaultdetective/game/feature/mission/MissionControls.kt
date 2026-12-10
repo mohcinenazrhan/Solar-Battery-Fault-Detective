@@ -171,16 +171,33 @@ internal fun StagePanel(case: CaseDef, state: MissionState) {
         else -> ""
     }
     Column(Modifier.fillMaxWidth().panel(Radius.Large).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("STEP ${step.coerceAtMost(total)} OF $total", Palette.Gold)
-            Pill("VIRTUAL ONLY", Palette.Muted)
+        // The stepper above already shows the step number; only the virtual-only reminder stays here.
+        val picked = /* Cases author exactly one correct hypothesis; MissionState does not record which one was accepted. */ case.hypotheses.firstOrNull { it.correct }?.takeIf { state.phase == Phase.DIAGNOSED }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val art = picked?.let { drawableId(hypothesisArt(it.id)) } ?: 0
+            if (art != 0) androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(art), null,
+                Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).background(HomePalette.Cream)
+                    .border(2.dp, Palette.Good, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Pill("VIRTUAL ONLY", Palette.Muted)
+                Spacer(Modifier.height(4.dp))
+                Text(title, color = Palette.Text, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
+                picked?.let { Text(it.label, color = Palette.Good, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold) }
+            }
         }
-        Text(title, color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-        if (why.isNotBlank()) Text(why, color = Palette.Muted, fontSize = 13.5.sp, lineHeight = 19.sp)
+        if (why.isNotBlank()) Text(why, color = Palette.Muted, fontSize = 14.sp, lineHeight = 20.sp)
         if (state.feedback.isNotBlank()) {
             // A recorded sample window while still in REPAIRED means the verification attempt was incomplete or failed.
             val incomplete = state.phase == Phase.REPAIRED && state.sampleMinutes > 0
-            FeedbackPanel(state.feedback, tone = if (incomplete) Tone.Caution else Tone.Success, icon = if (incomplete) IconKind.Info else IconKind.Check)
+            // Short heading + regular body instead of a bold paragraph; drop a repeated "Diagnosis confirmed:" prefix.
+            val body = state.feedback.removePrefix("Diagnosis confirmed: ").replaceFirstChar { it.uppercase() }
+            FeedbackPanel(
+                if (incomplete) "Not proven yet" else if (state.phase == Phase.DIAGNOSED) "Your evidence agrees" else "Result",
+                tone = if (incomplete) Tone.Caution else Tone.Success, body = body,
+                icon = if (incomplete) IconKind.Info else IconKind.Check,
+            )
         }
     }
 }

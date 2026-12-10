@@ -75,12 +75,18 @@ internal fun MissionTopBar(
 ) {
     val found = Engine.cluesFound(case, state)
     val req = case.requiredClues.count { it in found }
+    // Large text: the goal moves under the bar at full width instead of wrapping to one word per line beside the icons.
+    val large = LocalDensity.current.fontScale >= 1.3f
+    Column(Modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(IconKind.Pause, "Pause mission", onClick = onPause)
         Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-            Text(case.label, color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (case.shortTitle.isBlank()) case.label else "${case.label} · ${case.shortTitle}",
+                color = Palette.Text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
             // No line cap: at 200% text the goal wraps rather than clipping.
-            Text(goalText(case, state), color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+            if (!large) Text(goalText(case, state), color = Palette.Gold, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
         }
         if (onHint != null) IconAction(
             IconKind.Help, if (state.hintText.isNotBlank()) "Hint ${state.hintLevel} of 3, open" else "Hint, costs 1 efficiency point",
@@ -90,6 +96,8 @@ internal fun MissionTopBar(
             IconKind.Notebook, "Notebook. $req of ${case.requiredClues.size} key clues found, ${state.observations.size} observations",
             badge = "$req/${case.requiredClues.size}", onClick = onNotebook,
         )
+    }
+    if (large) Text(goalText(case, state), color = Palette.Gold, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -235,7 +243,7 @@ internal fun ContextReadout(items: List<ReadoutItem>) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach {
             Column(Modifier.weight(1f)) {
-                Text(it.label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+                Text(it.label.uppercase(), color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                 Text(it.value, color = Palette.Text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, fontFamily = SolarFonts.Mono)
             }
         }
@@ -254,7 +262,7 @@ internal fun TraceCard(rows: List<TraceRow>) {
         "${it.label}: ${kw(it.pvPowerW)} at ${it.lightWm2} watts per square metre, ${if (it.low) "low for the light" else "normal"}"
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = summary }) {
-        Text("GENERATION TRACE · LIGHT AND OUTPUT", color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        Text("GENERATION TRACE · LIGHT AND OUTPUT", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
         rows.forEach { r ->
             val tint = if (r.low) Palette.Coral else Palette.Gold
             Row(Modifier.fillMaxWidth().heightIn(min = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -273,9 +281,9 @@ internal fun TraceCard(rows: List<TraceRow>) {
 private fun MetricLine(icon: IconKind, label: String, value: String, sub: String, iconColor: Color, valueColor: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SolarIcon(icon, iconColor, 14.dp)
-        Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        Text(label.uppercase(), color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
         Text(value, color = valueColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFamily = if (icon == IconKind.Bolt) SolarFonts.Sans else SolarFonts.Mono)
-        Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 13.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        Text(sub, color = Palette.Muted, fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
@@ -301,6 +309,8 @@ internal fun EvidencePanel(case: CaseDef, state: MissionState, guided: Boolean =
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Large text: drop the "Notebook" word (the whole strip opens it; the chevron and label say so) and let lines wrap.
+        val large = LocalDensity.current.fontScale >= 1.3f
         val notebookArt = drawableId("ui_notebook")
         if (notebookArt != 0) Image(painterResource(notebookArt), null, Modifier.size(36.dp), contentScale = ContentScale.Fit)
         else SolarIcon(IconKind.Notebook, Palette.Violet, 22.dp)
@@ -315,11 +325,11 @@ internal fun EvidencePanel(case: CaseDef, state: MissionState, guided: Boolean =
                     )
                 }
             }
-            Text(status, color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(latestText, color = Palette.Text, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(status, color = Palette.Muted, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = if (large) 3 else 1, overflow = TextOverflow.Ellipsis)
+            Text(latestText, color = Palette.Text, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = if (large) 3 else 1, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Notebook", color = Palette.Violet, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (!large) Text("Notebook", color = Palette.Violet, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             SolarIcon(IconKind.Chevron, Palette.Violet, 14.dp)
         }
     }
@@ -365,9 +375,9 @@ private fun Metric(modifier: Modifier, icon: IconKind, label: String, value: Str
         Row(verticalAlignment = Alignment.CenterVertically) {
             SolarIcon(icon, iconColor, 12.dp)
             Spacer(Modifier.width(4.dp))
-            Text(label.uppercase(), color = Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, maxLines = 1)
+            Text(label.uppercase(), color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, maxLines = 1)
         }
         Text(value, color = valueColor, fontSize = 18.sp, fontWeight = FontWeight.Medium, fontFamily = if (icon == IconKind.Bolt) SolarFonts.Sans else SolarFonts.Mono, maxLines = 1, lineHeight = 22.sp)
-        Text(sub, color = Palette.Muted, fontSize = 10.5.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
+        Text(sub, color = Palette.Muted, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
     }
 }
