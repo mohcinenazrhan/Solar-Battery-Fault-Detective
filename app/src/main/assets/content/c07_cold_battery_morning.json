@@ -80,7 +80,7 @@
      "meaning": "{surplusW} W of spare solar is available and the path is closed, yet the battery takes {chargeW} W."}
   ],
   "observations": [
-    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery temperature", "text": "Casing reads {battC} °C, below this model's {tempMin} °C charging minimum. Evenly cold, no hot spots.", "clue": "BATT_COLD"},
+    {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery temperature", "text": "Casing surface about {battC} °C, evenly cold with no hot spots. The BMS screen's coldest cell sensor also reads {battC} °C, below this pack's {tempMin} °C charging minimum.", "clue": "BATT_COLD"},
     {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Temperature protection", "text": "In this model the battery only accepts charge at {tempMin} °C or above. Forecast: the cabinet's utility room warms faster than the outdoor air once the morning sun reaches its wall, so about {afterBattC} °C by {afterTime}, inside the range."},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Latest event: {event} (synthetic code). Charge permission is withheld while the battery is below its allowed range. This is normal protective logic, not a fault.", "clue": "PERMISSION_COLD"},
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging."},
@@ -121,5 +121,12 @@
      "why": "The house load was the same before and after, so it cannot show the battery warmed up."}
   ],
   "debrief": "The battery read {battC} °C and the site {ambC} °C, the log showed {event} and {surplusW} W of spare solar was available with the path closed. Nothing was broken: in this model the battery will not charge below {tempMin} °C. In the virtual sample it warmed to {afterBattC} °C, permission became active and it took {afterChargeW} W under the same light and load.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. Temperatures and limits are fictional model values, not real manufacturer data. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Temperatures and limits are fictional model values, not real manufacturer data. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Lithium batteries refuse to charge when cold",
+    "text": "Charging a lithium iron phosphate battery near or below freezing can damage its cells permanently, so the battery's controller blocks or limits charging until it warms. The threshold depends on the make, commonly between 0 and 5 °C, and some packs carry a heater. Discharging is usually still allowed, which is why the battery works overnight and then will not charge at first light.",
+    "signs": ["No charging on cold, bright mornings in an unheated garage", "Charging starts by itself once the battery warms", "A low-temperature symbol or event, with no fault"],
+    "handledBy": "Nobody on the day. If it happens often, an installer can advise on where the battery sits.",
+    "art": "field_cold_battery"
+  }
 }

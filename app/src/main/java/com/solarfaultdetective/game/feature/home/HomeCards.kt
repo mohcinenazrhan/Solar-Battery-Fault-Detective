@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -282,15 +281,11 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
     Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val scene = if (art != 0) painterResource(art) else null
-            val sceneSize = scene?.intrinsicSize
-            val imageHeight = if (sceneSize != null && sceneSize.isSpecified && sceneSize.width > 0f) {
-                maxWidth * (sceneSize.height / sceneSize.width)
-            } else {
-                124.dp
-            }
+            // One 3:2 frame for every case, so a wide scene (the 2:1 utility bay) does not give a shorter card.
+            val imageHeight = maxWidth * (2f / 3f)
 
             if (scene != null) {
-                Image(scene, null, Modifier.matchParentSize(), contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter)
+                Image(scene, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
             } else {
                 Box(Modifier.matchParentSize().background(HomePalette.Selected))
             }

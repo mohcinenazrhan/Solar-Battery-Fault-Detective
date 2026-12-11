@@ -118,7 +118,7 @@ class UtilityCasesTest {
             assertTrue(step.state.feedback.isNotBlank() && !step.state.feedback.contains('{'))
         }
         val before = Engine.telemetry(c05, d)
-        assertEquals("WARNING", before.inverterStatus); assertEquals(0, before.exportW); assertEquals("Profile A · export held", before.profileText)
+        assertEquals("WARNING", before.inverterStatus); assertEquals(0, before.exportW); assertEquals("Profile A · export limit 0 W", before.profileText)
         val done = solvedC05
         assertEquals(Phase.DEBRIEF, done.phase); assertTrue(done.wrongRepairs.isEmpty())
         val v = done.verification!!
@@ -127,7 +127,7 @@ class UtilityCasesTest {
         val st = v.readings.first { it.label == "Inverter status" }
         assertEquals("WARNING", st.before); assertEquals("NORMAL", st.after)
         val t = Engine.telemetry(c05, done)
-        assertEquals(2500, t.exportW); assertEquals("Profile B · export allowed", t.profileText); assertEquals(900, t.loadW)
+        assertEquals(2500, t.exportW); assertEquals("Profile B · approved export limit", t.profileText); assertEquals(900, t.loadW)
     }
 
     @Test fun profileScoreDropsForWrongRepairs() {

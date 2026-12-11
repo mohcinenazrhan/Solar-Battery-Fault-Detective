@@ -75,7 +75,7 @@
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal warmth."},
     {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Dashboard grid figure", "text": "Dashboard: house {dashFlow}. Local meter: {localFlow}. With the oven and heat pump on, the dashboard says {loadedDashFlow} while the meter reads {loadedLocalFlow}.", "clue": "DASH_REVERSED"},
-    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Gateway log", "text": "Samples every few seconds, newest {gwAge} old. Event: {event} (synthetic code): the grid channel's direction disagrees with the inverter's export.", "clue": "FEED_LIVE"},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Gateway log", "text": "Samples every few seconds, newest {gwAge} old. Event: {event} (synthetic code): the grid channel reports import while the inverter is exporting, and export while the house is importing.", "clue": "FEED_LIVE"},
     {"id": "gateway_visual", "hotspot": "gateway", "tool": "visual", "title": "Gateway at a glance", "text": "Power and data lights blinking normally: the feed is live."},
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway sources", "text": "The dashboard's grid figure comes from the gateway's own grid channel, not from the local meter's display. On real systems a mirrored grid reading usually means that channel's current clamp faces the wrong way or its direction setting is wrong."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding."},
@@ -114,5 +114,12 @@
      "why": "The feed was fresh before and after, so its age can't show the direction is fixed."}
   ],
   "debrief": "At {time} the local meter read {localFlow}, and solar {pvW} W less the house {loadW} W added up to it, with the battery full and idle. The dashboard said {dashFlow}, and at a heavy load it said {loadedDashFlow} for {loadedLocalFlow}: the same size with the opposite sign in both directions. A fixed offset would add a constant and an old sample would not move, so the dashboard's direction convention was swapped. After the virtual direction token, the verification window compared both directions and the dashboard matched the meter at each.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "A monitoring clamp fitted backwards",
+    "text": "A current sensor has a direction, marked with an arrow. Fitted the wrong way round, or with its direction setting swapped, it reports import as export and export as import. The app's sums then stop making sense: house use looks far too high, or even negative, on sunny days.",
+    "signs": ["The app shows import on a sunny day with a full battery", "House consumption looks huge or negative when solar is strong", "The utility meter disagrees with the app about direction"],
+    "handledBy": "A qualified installer, who handles the sensor's orientation and its direction setting.",
+    "art": "field_ct_clamp"
+  }
 }

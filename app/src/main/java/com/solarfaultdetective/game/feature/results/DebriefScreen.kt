@@ -4,6 +4,11 @@ import com.solarfaultdetective.game.designsystem.Words
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import com.solarfaultdetective.game.core.engine.RealWorld
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -57,6 +62,7 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onRe
                 Text(if (case.isService) "WHY IT WORKED" else "WHAT IT MEANT", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 Text(Engine.render(case, case.debrief), color = Palette.Text, fontSize = 14.5.sp, lineHeight = 21.sp)
             }
+            case.realWorld?.let { RealWorldCard(it) }
             Breakdown(
                 sc,
                 // Observation cases have no safe state; the same 20 points reward the explicit confirmation step.
@@ -74,6 +80,40 @@ fun DebriefScreen(case: CaseDef, state: MissionState, onReplay: () -> Unit, onRe
             secondary = { m -> GhostButton("Replay case", m, onClick = onReplay) },
             primary = { m -> CtaButton(returnLabel, m, onClick = onReturn) },
         )
+    }
+}
+
+/** The real-life pattern behind the case: a field photograph, what happens at real homes, its tell-tale signs and who deals with it. */
+@Composable
+private fun RealWorldCard(rw: RealWorld) {
+    val art = drawableId(rw.art)
+    val shape = RoundedCornerShape(Radius.Large)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Palette.Card, shape)
+            .border(if (Contrast.enabled) 2.dp else 1.dp, HomePalette.BrassMid.copy(alpha = 0.6f), shape),
+    ) {
+        if (art != 0) Image(
+            painterResource(art), null, Modifier.fillMaxWidth().aspectRatio(2.2f),
+            contentScale = ContentScale.Crop,
+        )
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("IN THE REAL WORLD", color = HomePalette.BrassLight, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(rw.headline, color = Palette.Text, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            Text(rw.text, color = Palette.Text, fontSize = 14.5.sp, lineHeight = 21.sp)
+            if (rw.signs.isNotEmpty()) {
+                Text("TELL-TALE SIGNS", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.padding(top = 4.dp))
+                rw.signs.forEach { sign ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SolarIcon(IconKind.Check, HomePalette.BrassLight, 14.dp, Modifier.padding(top = 3.dp))
+                        Text(sign, Modifier.weight(1f), color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp)
+                    }
+                }
+            }
+            if (rw.handledBy.isNotBlank()) {
+                Text("WHO HANDLES IT", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.padding(top = 4.dp))
+                Text(rw.handledBy, color = Palette.Text, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
     }
 }
 

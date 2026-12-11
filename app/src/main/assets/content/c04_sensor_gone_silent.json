@@ -78,11 +78,11 @@
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway links", "text": "The diagram shows the inverter and local meter feeding the gateway. The gateway publishes the dashboard snapshot. Its local status page shows both links are healthy."},
     {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding, not overheating."},
-    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local meter display: {loadW} W now. It refreshes every few seconds and the load stays steady.", "clue": "LOCAL_STEADY"},
+    {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local house-load meter display: {loadW} W now. It refreshes every few seconds and the load stays steady.", "clue": "LOCAL_STEADY"},
     {"id": "meter_clamp", "hotspot": "meter", "tool": "clamp", "title": "Meter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W less battery charge {chargeW} W gives {loadW} W. That agrees with the local meter.", "clue": "LOCAL_STEADY"},
     {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "Counting normally. No events."},
     {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
-    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter measures the house circuits directly and reports to the gateway."},
+    {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter is a house-load meter: it measures the house circuits directly, not the net flow at the utility boundary, and reports to the gateway."},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}, solar output {pvKw} kW."},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter history", "text": "No inverter events today. It is running and reporting to the gateway."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W."},
@@ -116,5 +116,12 @@
      "why": "PV output was the same before and after, so it cannot show the dashboard feed is live."}
   ],
   "debrief": "The gateway showed {gwLoadW} W stamped {gwAge} ago, its log showed uploads had stopped, and the local meter read {loadW} W live, backed up by the inverter and battery flows. The inverter, battery and local meter were all normal, so the fault was a stale feed. After the virtual refresh, another sample showed the snapshot under 1 min old and the gateway and local meter agreeing at 1650 W.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "The monitoring stopped; the system did not",
+    "text": "The gateway only reports. When it loses its internet link the app keeps showing its last sample, and a busy house can look quiet for hours while the solar and battery carry on normally. It is one of the most common support calls and rarely means anything is wrong with the power equipment.",
+    "signs": ["The time stamp on the app's reading is old", "Flat lines or gaps in the app's charts", "The inverter and meter displays show live values that differ from the app"],
+    "handledBy": "Usually the owner: restoring the gateway's internet connection. Production is not affected meanwhile.",
+    "art": "field_gateway"
+  }
 }

@@ -207,6 +207,7 @@ object Field {
     private const val LIGHT_MATCH = 0.10
     private const val MATCH_W = 50
     private const val LEVEL_STEP_W = 500
+    private const val RATIO_MATCH_PERCENT = 3
     /** C16: two at-rating samples must differ in light by at least this much to show output ignores the light. */
     const val CLIP_LIGHT_STEP = 60
     /** C01: a sample at or below this light is dark; at or above [DAY_WM2] it is real daylight. Dawn and dusk count as neither. */
@@ -339,6 +340,8 @@ object Field {
         val reason: String = "",
     ) {
         val offsetW: Int get() = if (dashboardW >= 0) dashboardW - houseW else 0
+        /** Dashboard reading as a percentage of the local meter (meter compare); 100 when they agree or nothing is read. */
+        val ratioPercent: Int get() = if (dashboardW >= 0 && houseW > 0) Math.round(dashboardW * 100.0 / houseW).toInt() else 100
         /** 0..1 share of output lost to shade at this light (time bench). */
         val shade: Float get() = if (expectedPvW > 0) (1f - pvW.toFloat() / expectedPvW).coerceIn(0f, 1f) else 0f
     }
@@ -1213,7 +1216,18 @@ object Field {
         if (hi.houseW - lo.houseW < LEVEL_STEP_W) return no("Those loads are too close together to tell. Log pairs at least 0.5 kW apart.")
         val offsets = xs.map { it.offsetW }
         if (offsets.all { abs(it) <= MATCH_W }) return no("Dashboard and meter agree at these loads. There is no offset to record.")
-        if (offsets.max() - offsets.min() > MATCH_W) return no("The gap changes with load (${offsets.joinToString(" W, ")} W), so it is not one fixed offset.")
+        if (offsets.max() - offsets.min() > MATCH_W) {
+            // A gap that grows in step with the load is a scale error: the dashboard is the same multiple of the meter each time.
+            val ratios = xs.map { it.ratioPercent }
+            if (ratios.max() - ratios.min() > RATIO_MATCH_PERCENT)
+                return no("The gap changes with load (${offsets.joinToString(" W, ")} W) and not by one steady multiple, so these pairs show no single sensor error yet.")
+            val x = SimView.scaleText(lo.ratioPercent)
+            return Verdict(
+                true,
+                "Recorded: the dashboard read ${lo.dashboardW} W for ${lo.houseW} W and ${hi.dashboardW} W for ${hi.houseW} W. " +
+                    "The gap grows with the load but the dashboard is always $x the meter. A steady multiple points to how the feed's source clamp is scaled, not to the house.",
+            )
+        }
         val off = lo.offsetW
         return Verdict(
             true,

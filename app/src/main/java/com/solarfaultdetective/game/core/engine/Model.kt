@@ -117,12 +117,33 @@ data class SimParams(
     val trace: List<TracePoint> = emptyList(),
     /** SENSOR_BIAS: how far above the true load the fresh gateway feed reads while the source sensor is biased. */
     val sensorBiasW: Int = 0,
+    /**
+     * SENSOR_BIAS: when above 0 the fresh feed reads the true load times this percentage (200 = double), the way a real
+     * monitoring input does when it is set for a different clamp rating than the clamp fitted. Takes precedence over [sensorBiasW].
+     */
+    val sensorScalePercent: Int = 0,
     /** Service cases only: the verification window is also a clear (comparison) sample, so after-values apply once it has run. */
     val clearAfterRepair: Boolean = false,
     /** Inverter AC rating (W). Above it the model holds output flat however much light there is (C16); 0 = not modelled. */
     val inverterRatingW: Int = 0,
     /** STALE_FEED: the grid state recorded in the frozen dashboard sample; null when the case does not model it (C17). */
     val staleGridConnected: Boolean? = null,
+)
+
+/**
+ * How the case's situation shows up at real homes: shown on the debrief once the case is solved, so it never hints at the
+ * answer. It describes patterns and who deals with them, never a procedure.
+ */
+@Serializable
+data class RealWorld(
+    val headline: String,
+    val text: String,
+    /** Tell-tale signs an owner or technician sees at a real installation. */
+    val signs: List<String> = emptyList(),
+    /** Who normally deals with it: nobody, the owner, the installer or the utility. */
+    val handledBy: String = "",
+    /** Photograph resource name (drawable-nodpi); blank or missing art shows the card without a picture. */
+    val art: String = "",
 )
 
 /** The one case-specific action that closes an observation case's diagnosis (no safe state, no repair). */
@@ -188,6 +209,8 @@ data class CaseDef(
     val checks: List<CheckDef>,
     val debrief: String,
     val disclaimer: String,
+    /** The real-life pattern behind the case, shown on the debrief. */
+    val realWorld: RealWorld? = null,
     /** True for the guided callout: the guide starts on. Practice callouts start with it off. */
     val guidedDefault: Boolean = false,
     /** Scene artwork resource shown while inspecting; blank uses the default daylight house. */

@@ -118,3 +118,27 @@ The original ChatGPT Images assets `bench_service_record.webp` and `bench_bms_an
 ### Generation prompt
 
 Use case: stylized-concept. One production-ready inventory sprite sheet for a professional solar service training mobile game. Exactly eight isolated original icons in a 4 columns x 2 rows grid: night sky with moon over a cobalt panel; cloud partly covering the sun above a panel; tree branch shading half a panel; frosty battery cabinet with snowflake; battery cabinet with a steel padlock; battery cabinet with full green level bar; energy meter with broken signal and clock; house cutaway with kettle and washing machine glowing amber. Premium realistic 3D hard-surface rendering, brushed steel, white enamel, deep cobalt and restrained amber accents, readable at 40dp. Plain flat off-white #FAF6EA background. No text, numerals, labels, frames, people or ground shadows. Landscape 2:1.
+
+## Real-world field photographs (debrief)
+
+Thirteen original photoreal images (`field_*.webp`, 1080 × 720, 3:2) were generated with ChatGPT Images via Codex CLI, one generation per file, and downscaled from 1536 × 1024. Each case's `realWorld.art` in its JSON names one of them, and the debrief's "In the real world" card shows it as a 2.2:1 centre crop above the note. Nothing is drawn over the photos.
+
+| Resource | Subject | Cases |
+| --- | --- | --- |
+| `field_night` | House and array at night, windows lit | C01, C13 |
+| `field_tree_shade` | Tree shadow over most of an array | C02, C12 |
+| `field_chimney_shade` | Chimney beside a row of panels | C10 |
+| `field_battery_isolator` | Rotary isolator beside a battery cabinet | C03, C14 |
+| `field_bms_hold` | Battery cabinet with an amber status strip and data cable | C03B, C15 |
+| `field_gateway` | Monitoring gateway, router and a blank phone | C04, C17 |
+| `field_inverter_setup` | Gloved hands with a tablet at an inverter | C05 |
+| `field_outage` | Utility bucket truck at a street pole | C06 |
+| `field_cold_battery` | Battery cabinet in a frosty garage | C07 |
+| `field_battery_full` | Battery cabinet with a full level bar | C08 |
+| `field_house_load` | Tumble dryer and oven running | C09 |
+| `field_ct_clamp` | Split-core current sensor with its direction arrow | C11, C18 |
+| `field_clipping` | Large array above one compact inverter | C16 |
+
+### Shared prompt style
+
+Realistic documentary field-service photograph, natural light, clean modern residential equipment with plain unbranded white and brushed-steel housings, shallow depth of field, single clear subject centred, readable as a small phone thumbnail. No text, letters, numerals, logos, labels or overlays; no faces; no exposed conductors, open terminals or sparks; equipment covers closed. Landscape 3:2.

@@ -78,10 +78,10 @@
      "meaning": "{surplusW} W of surplus is available and the inverter reads {inverter} with no warning."}
   ],
   "observations": [
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, in the upper range. The controller {bms} charging.", "clue": "SOC_HIGH"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC, close to the pack's charge-voltage target. BMS screen: state of charge {soc}, in the upper range. The controller {bms} charging.", "clue": "SOC_HIGH"},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Latest event: {event} (synthetic code). Charge stage: {stage}. Near full, the charge limit falls toward 0 W; at this level it is about {taperW} W. This is normal, not a fault.", "clue": "TAPER_STAGE"},
     {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W of {surplusW} W available. BMS screen: charge stage {stage}."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Charge stages", "text": "Model: above {taperStart} the battery's charge limit falls smoothly toward 0 W at full; at this level it is {taperW} W. Reference: at {afterSoc} it would accept {afterChargeW} W of the same {afterSurplusW} W surplus."},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Charge stages", "text": "Model: above {taperStart} the pack nears its charge-voltage target, so its charge limit falls smoothly toward 0 W at full; at this level it is {taperW} W. Reference: at {afterSoc} it would accept {afterChargeW} W of the same {afterSurplusW} W surplus."},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Normal warmth. Nothing unusual."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, with {surplusW} W spare. Battery charge {chargeW} W, export {exportW} W. Inverter display: {inverter}, no warning.", "clue": "SURPLUS_NO_WARNING"},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "No warning raised. Mode {inverter}. Spare solar is {surplusW} W under {irr} W/m².", "clue": "SURPLUS_NO_WARNING"},
@@ -119,5 +119,12 @@
      "why": "The house load was the same in both samples, so it cannot show the taper was normal."}
   ],
   "debrief": "The battery read {soc}, the log showed {event} with stage {stage}, and the inverter had {surplusW} W of surplus with no warning. Nothing was broken: near full the battery takes only {chargeW} W and the rest ({exportW} W) is exported. At the lower reference of {afterSoc} the same battery accepted {afterChargeW} W, which shows the charge path and controller are healthy.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. Charge stages and limits are fictional model values, not real manufacturer data. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Charge stages and limits are fictional model values, not real manufacturer data. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Slow near the top is how lithium charges",
+    "text": "A charger pushes steady current until the pack reaches its target voltage, then holds that voltage while the current fades away. The last few percent therefore take much longer than the middle of the charge, and the spare solar goes to the grid instead, where the site is allowed to export.",
+    "signs": ["Charge power falls as the level passes about 90%", "Export rises by the amount the battery no longer takes", "No events, and fast charging again at a lower level"],
+    "handledBy": "Nobody: this is normal behaviour that protects the cells.",
+    "art": "field_battery_full"
+  }
 }

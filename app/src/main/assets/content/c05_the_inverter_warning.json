@@ -14,7 +14,7 @@
     "pvVoltageV": 384, "pvPowerW": 3400, "loadW": 900, "socPercent": 100.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 10, "fault": "PROFILE_MISMATCH", "gridConnected": true,
     "condition": "DAY", "irradianceWm2": 820, "timeLabel": "13:05",
-    "profileLoaded": "Profile A · export held", "profileCommissioned": "Profile B · export allowed"
+    "profileLoaded": "Profile A · export limit 0 W", "profileCommissioned": "Profile B · approved export limit"
   },
   "field": {
     "kind": "PROFILE_MAT",
@@ -122,5 +122,12 @@
      "why": "PV output was the same before and after, so it cannot show the warning cleared."}
   ],
   "debrief": "The inverter logged {event}, the commissioning record listed {commissionedProfile} while the inverter reported {loadedProfile}, and {curtailW} W of surplus was being held back. The grid read normal. The decisive test came after the virtual profile was restored: under the same light and the same 900 W reference load, the warning cleared and export resumed at 2500 W, which failed hardware would not do.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Settings lost after an update or a replacement",
+    "text": "Each inverter holds site settings from commissioning, including the export limit agreed with the network operator. A firmware update, a factory reset or a replacement unit can bring back default values, such as an export limit of zero. The inverter then looks healthy but holds power back, and its DC voltage climbs because it draws less than the array could give.",
+    "signs": ["No export on a sunny day with the battery full", "Array voltage above its usual working value", "The problem began right after an update or a service visit"],
+    "handledBy": "The installer only: these settings are protected and tied to the grid connection agreement.",
+    "art": "field_inverter_setup"
+  }
 }

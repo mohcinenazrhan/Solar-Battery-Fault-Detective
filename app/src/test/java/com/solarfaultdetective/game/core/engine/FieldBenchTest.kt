@@ -163,16 +163,20 @@ class FieldBenchTest {
     @Test fun meterCompareRecordsAConsistentOffsetAtTwoLoads() {
         val s0 = started(c11)
         val q = Field.current(c11, s0)!!
-        assertEquals(1500, q.houseW); assertEquals(2600, q.dashboardW); assertEquals(1100, q.offsetW)
+        assertEquals(1500, q.houseW); assertEquals(3000, q.dashboardW); assertEquals(1500, q.offsetW); assertEquals(200, q.ratioPercent)
         // Matches the HUD telemetry for the same load.
         assertEquals(Engine.telemetry(c11, s0).gatewayLoadW, q.dashboardW)
         val one = step(c11, run(c11, s0, Intent.FieldLog), Intent.FieldRecord)
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), one.outcome); assertTrue(one.state.feedback.contains("second pair"))
         val ok = step(c11, run(c11, s0, Intent.FieldLog, Intent.FieldAdjust("kettle"), Intent.FieldLog), Intent.FieldRecord)
         assertEquals(Outcome.Accepted, ok.outcome)
-        assertTrue(ok.state.feedback, ok.state.feedback.contains("+1100 W") && ok.state.feedback.contains("1500 W") && ok.state.feedback.contains("2400 W"))
+        assertTrue(ok.state.feedback, ok.state.feedback.contains("×2 the meter") && ok.state.feedback.contains("1500 W") && ok.state.feedback.contains("4800 W for 2400 W"))
+        // A fixed offset is still recognised as its own signature.
+        val offset = c11.copy(sim = c11.sim.copy(sensorScalePercent = 0, sensorBiasW = 1100))
+        val os = step(offset, run(offset, started(offset), Intent.FieldLog, Intent.FieldAdjust("kettle"), Intent.FieldLog), Intent.FieldRecord)
+        assertEquals(Outcome.Accepted, os.outcome); assertTrue(os.state.feedback.contains("+1100 W") && os.state.feedback.contains("fixed offset"))
         // A gap that grows with load would not be a fixed offset; nor would no gap at all.
-        val clean = c11.copy(sim = c11.sim.copy(sensorBiasW = 0))
+        val clean = c11.copy(sim = c11.sim.copy(sensorScalePercent = 0))
         val cs = run(clean, started(clean), Intent.FieldLog, Intent.FieldAdjust("oven"), Intent.FieldLog)
         assertTrue(Engine.reduce(clean, cs, Intent.FieldRecord).state.feedback.contains("agree"))
         // Loads too close together cannot separate offset from scaling.

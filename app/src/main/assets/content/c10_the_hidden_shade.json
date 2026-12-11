@@ -54,7 +54,7 @@
   "proofClue": "DIP_RECURS",
   "requiredClues": ["LIGHT_STEADY", "DIP_RECURS", "LOCAL_SHADE"],
   "clues": [
-    {"id": "LIGHT_STEADY", "label": "Ambient light stays steady all day", "required": true},
+    {"id": "LIGHT_STEADY", "label": "Ambient light stays steady through the logged hours", "required": true},
     {"id": "DIP_RECURS", "label": "Output dips at the same time on several days", "required": true},
     {"id": "LOCAL_SHADE", "label": "Part of the array is shadowed", "required": true},
     {"id": "PV_LOW_NOW", "label": "Output is low for the light right now", "required": false}
@@ -74,7 +74,7 @@
   ],
   "guide": [
     {"hotspot": "weather", "tool": "multimeter", "question": "Does the light change through the day?", "cta": "Check the light", "nextLabel": "Next: check the light",
-     "meaning": "The light sensor reads {irr} W/m² now and stays between {lightMin} and {lightMax} W/m² all day. No clouds are passing."},
+     "meaning": "The light sensor reads {irr} W/m² now and stays between {lightMin} and {lightMax} W/m² through the logged hours. No clouds are passing."},
     {"hotspot": "inverter", "tool": "log", "question": "When does output drop?", "cta": "Read output history", "nextLabel": "Next: read production history",
      "meaning": "Output drops at {dipTime} on {dipDays} days in a row and recovers on its own."},
     {"hotspot": "pv", "tool": "thermal", "question": "Is part of the array getting less light?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
@@ -88,21 +88,21 @@
     {"id": "weather_diagram", "hotspot": "weather", "tool": "diagram", "title": "Sun path", "text": "Around {dipTime} the sun, high in the south, passes behind the chimney stack just south of the array."},
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V. Inverter display: solar output {pvKw} kW. The site reference at {irr} W/m² is about {afterPvKw} kW.", "clue": "PV_LOW_NOW"},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "A cool band crosses the bottom of the lower panels while the rest is warm. The cool cells are getting less light.", "clue": "LOCAL_SHADE"},
-    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV layout", "text": "The layout shows which panels make up each string. At {dipTime} the chimney shadow crosses the bottom cells of every lower-string panel. The upper string stays in full sun. Where the shadow falls is all a layout can show; the per-string history in the inverter log shows how much the lower string drops.", "clue": "LOCAL_SHADE"},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV layout", "text": "The layout shows which panels make up each string. At {dipTime} the chimney shadow lies across every cell group of the lower-string panels, so their bypass diodes take almost the whole string out. The upper string stays in full sun. Where the shadow falls is all a layout can show; the input history on the inverter's wiring diagram shows how much the lower string drops.", "clue": "LOCAL_SHADE"},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A, well under what this light normally gives."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Production history", "text": "Output dips at {dipTime} on {dipDays} days in a row while the light stays steady, and follows the light at every other time.", "clue": "DIP_RECURS"},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W. The {surplusW} W of spare solar is charging the battery at {chargeW} W."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. It is not limiting output."},
-    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter strings", "text": "The diagram shows two strings feeding one inverter. The inverter's string history shows only the lower string dropping at {dipTime}."},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter strings", "text": "The diagram shows two strings on separate inverter inputs. Input history at {dipTime}: the upper string keeps giving about half of the clear-window {afterPvKw} kW, and the lower string falls close to 0 W."},
     {"id": "weather_visual", "hotspot": "weather", "tool": "visual", "title": "Weather & time at a glance", "text": "Steady bright light. A chimney stack rises just south of the lower string."},
-    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "At this hour a thin shadow from the chimney falls across the lower string. No damage."},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "At this hour the chimney's shadow lies across the lower string. No damage."},
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter history at a glance", "text": "Status light steady green. No warning light."}
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
-    {"id": "PASSING_CLOUD", "label": "Passing cloud", "correct": false, "feedback": "Not cloud. The light stays between {lightMin} and {lightMax} W/m² all day, and the same dip at {dipTime} repeats on {dipDays} days. Cloud would not keep time."},
+    {"id": "PASSING_CLOUD", "label": "Passing cloud", "correct": false, "feedback": "Not cloud. The light stays between {lightMin} and {lightMax} W/m² through the logged hours, and the same dip at {dipTime} repeats on {dipDays} days. Cloud would not keep time."},
     {"id": "FAILED_STRING", "label": "Failed panel string", "correct": false, "feedback": "Not a failed string. The same panels give full output at other times of day and no PV faults are logged."},
     {"id": "INVERTER_LIMIT", "label": "Inverter limiting output", "correct": false, "feedback": "Not the inverter. It reads {inverter}, runs cool, and output recovers by itself outside {dipTime}."},
     {"id": "RECURRING_SHADE", "label": "A recurring local shadow", "correct": true, "feedback": "Diagnosis confirmed: the light holds near {irr} W/m², yet output falls to {pvKw} kW at {dipTime} on {dipDays} days. A fixed object shades part of the array at that time."}
@@ -123,5 +123,12 @@
      "why": "Event status read healthy both times, so it cannot show that a shadow was the cause."}
   ],
   "debrief": "The light stayed between {lightMin} and {lightMax} W/m² on every logged day, yet output fell to about {pvKw} kW at {dipTime} on {dipDays} days in a row and followed the light at other times. The thermal scan and layout put a shadow across the lower panels at that time, and the inverter was normal. In the virtual shadow-free window at the same {afterIrr} W/m², the array gave {afterPvKw} kW. Nothing needed repair; the cause was a recurring local shadow.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "A small shadow at the same hour, every clear day",
+    "text": "Chimneys, vent pipes, dormers and aerials cast shadows that cross the array at a fixed time and shift slowly with the seasons. How much is lost depends on which cell groups the shadow touches: across one corner it costs little, across every cell group of a string it can take that whole string out until it moves on.",
+    "signs": ["A dip at the same clock time on every clear day", "One string or input drops while the other follows the light", "The dip moves or disappears between summer and winter"],
+    "handledBy": "Often nobody: the yearly loss can be small enough to accept. An installer can re-plan the strings or add panel-level electronics if it is not.",
+    "art": "field_chimney_shade"
+  }
 }

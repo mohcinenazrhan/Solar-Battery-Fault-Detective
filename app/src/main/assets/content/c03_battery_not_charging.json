@@ -66,7 +66,7 @@
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery link event", "text": "Repeated event: {event}. Charge path state: {path}.", "clue": "VIRTUAL_BATT_PATH_OPEN"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. No overheating."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). About {surplusKw} kW of surplus is going unused by the battery.", "clue": "PV_AVAILABLE"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "PV input {pvV} V DC. Battery input at the inverter: {invBattV} V DC. Pack terminals: {battV} V DC. Inverter display: {inverter}."},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "The diagram shows the house, grid and battery branches at the inverter. Inverter diagnostics show the battery path is {path}."},
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging.", "clue": "BATT_OK_TO_CHARGE"},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Cool and normal. Not working, not hot."},
@@ -105,6 +105,13 @@
     {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
      "why": "PV output was the same before and after, so it cannot show the battery is charging."}
   ],
-  "debrief": "PV was available and the battery controller permitted charging, so the fault sat in the path between inverter and battery. The VIRTUAL_BATT_PATH_OPEN event and the zero charge flow confirmed it. After the virtual path replacement and the return to virtual operation, the surplus charged the battery and the state of charge rose.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "debrief": "PV was available and the battery controller permitted charging, so the fault sat in the path between inverter and battery. The pack held its voltage while the inverter's battery input read 0 V, and the VIRTUAL_BATT_PATH_OPEN event and the zero charge flow agreed. After the virtual path replacement and the return to virtual operation, the surplus charged the battery and the state of charge rose.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "An open battery isolator, breaker or fuse",
+    "text": "Home batteries connect to the inverter through a protected DC link. If an isolator is left off, a breaker trips or a fuse opens, the battery stays healthy but cut off. On many systems the inverter then reports the battery as missing or its voltage as low, while the battery's own display looks normal; what exactly is shown depends on the make.",
+    "signs": ["The inverter reports the battery as missing, or far below its normal voltage", "The battery's own display shows a normal level and no fault", "Spare solar is exported instead of stored"],
+    "handledBy": "A qualified installer. Battery DC circuits store a lot of energy and are not for owners to open.",
+    "art": "field_battery_isolator"
+  }
 }

@@ -47,7 +47,7 @@ class SimView(
     /** What the gateway dashboard shows for house load: the old snapshot while stale, otherwise the live value. */
     val gatewayLoadW: Int get() = when {
         feedStale -> params.staleLoadW
-        sensorBiased -> loadW + params.sensorBiasW
+        sensorBiased -> if (params.sensorScalePercent > 0) loadW * params.sensorScalePercent / 100 else loadW + params.sensorBiasW
         else -> loadW
     }
     val profileText: String get() = if (profileMismatch) params.profileLoaded else params.profileCommissioned
@@ -144,7 +144,7 @@ class SimView(
         faultActive && params.fault == FaultKind.PATH_OPEN -> "VIRTUAL_BATT_PATH_OPEN"
         faultActive && params.fault == FaultKind.CONTROLLER_HOLD -> "CHG_HOLD_ACTIVE"
         !tempOk -> "CHG_INHIBIT_COLD"
-        sensorBiased -> "GW_SOURCE_OFFSET"
+        sensorBiased -> if (params.sensorScalePercent > 0) "GW_SOURCE_SCALE" else "GW_SOURCE_OFFSET"
         signInverted -> "GW_GRID_DIR_MISMATCH"
         taperActive -> "CHG_TAPER_ACTIVE"
         feedStale -> "GW_SAMPLE_STALE"
@@ -277,7 +277,10 @@ class SimView(
             "afterBattC" to "${cmp.batteryTempC ?: 0}", "afterAmbC" to "${cmp.ambientC ?: 0}",
             "stage" to chargeStage, "afterStage" to cmp.chargeStage,
             "afterSoc" to pct(cmp.startSocPercent), "taperStart" to pct(params.taperStartPercent.coerceAtLeast(0.0)), "taperW" to "$chargeLimitW",
-            "battV" to "%.1f".format(Locale.US, batteryV), "battA" to "%.1f".format(Locale.US, batteryA),
+            "battV" to "%.1f".format(Locale.US, batteryV), 
+            // What the inverter sees on its battery input: the pack voltage through a closed link, nothing through an open one.
+            "invBattV" to if (pathClosed) "%.1f".format(Locale.US, batteryV) else "0.0",
+            "battA" to "%.1f".format(Locale.US, batteryA),
             "battDcW" to "${Math.round(batteryA * batteryV)}",
             "loadA" to "%.1f".format(Locale.US, servedLoadW / AC_V), "gridA" to "%.1f".format(Locale.US, kotlin.math.abs(netGridW) / AC_V),
             "afterChargeW" to "${cmp.chargeW}", "afterSurplusW" to "${cmp.surplusW}", "afterExportW" to "${cmp.exportW}",
@@ -297,7 +300,9 @@ class SimView(
             "bms" to if (bmsPermits) "permits" else "withholds",
             "grid" to if (gridConnected) "connected" else "off",
             "event" to eventCode, "exportNote" to exportNote,
-            "biasW" to "${params.sensorBiasW}", "afterGwLoadW" to "${cmp.gatewayLoadW}",
+            "biasW" to "${if (params.sensorScalePercent > 0) params.loadW * params.sensorScalePercent / 100 - params.loadW else params.sensorBiasW}",
+            "scaleX" to scaleText(params.sensorScalePercent),
+            "afterGwLoadW" to "${cmp.gatewayLoadW}",
             "pathFixChargeW" to "${SimView(params, faultActive = false, lockout = false, minutes = 0).chargeW}",
             "clearOnlyChargeW" to "${SimView(params, faultActive = true, lockout = false, minutes = 0, after = true).chargeW}",
             "ratingKw" to kw(params.inverterRatingW), "ratingW" to "${params.inverterRatingW}", "availW" to "$availablePvW",
@@ -340,6 +345,8 @@ class SimView(
             else -> "0 W"
         }
         fun kw(w: Int) = "%.1f".format(Locale.US, w / 1000.0)
+        /** A reading ratio as "×2", "×1.5" or "×1" from a percentage. */
+        fun scaleText(percent: Int) = "×" + "%.2f".format(Locale.US, percent / 100.0).trimEnd('0').trimEnd('.')
         fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%"
     }
 }
@@ -491,7 +498,11 @@ object Sim {
             SOURCE_OFFSET -> {
                 fun off(v: SimView) = v.gatewayLoadW - v.loadW
                 fun txt(v: SimView) = (if (off(v) > 0) "+" else "") + "${off(v)} W vs local meter"
-                Reading("Feed offset", txt(b), txt(a), off(b) > MATCH_W && off(a) in -MATCH_W..MATCH_W, role)
+                // A scale error has no single gap in watts, so it is reported as the ratio of dashboard to meter.
+                fun ratio(v: SimView) = if (v.loadW > 0) SimView.scaleText(Math.round(v.gatewayLoadW * 100.0 / v.loadW).toInt()) + " the local meter" else txt(v)
+                if (case.sim.sensorScalePercent > 0)
+                    Reading("Feed scale", ratio(b), ratio(a), kotlin.math.abs(off(b)) > MATCH_W && off(a) in -MATCH_W..MATCH_W, role)
+                else Reading("Feed offset", txt(b), txt(a), off(b) > MATCH_W && off(a) in -MATCH_W..MATCH_W, role)
             }
             LEVELS_AGREE -> {
                 val bHigh = SimView(case.sim, faultActive = true, lockout = false, minutes = 0, after = true)

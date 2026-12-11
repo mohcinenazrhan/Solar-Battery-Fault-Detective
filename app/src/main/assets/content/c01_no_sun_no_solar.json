@@ -118,6 +118,13 @@
     {"id": "HOUSE_LOAD", "label": "House load", "detail": "Did the house use the same power?", "role": "WEAK",
      "why": "House load was the same before and after, so it cannot show that the array works."}
   ],
-  "debrief": "The clock read {time} and the light sensor read {irr} W/m², so the array had nothing to convert: 0 W was expected. The inverter history showed normal production and no events, which ruled out a fault. The daylight sample then showed {afterPvKw} kW at {afterIrr} W/m² with the same healthy event status. No repair was needed; the right result was to confirm the behaviour is normal.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "debrief": "The clock read {time} and the light sensor read {irr} W/m², so the array had nothing to convert: 0 W was expected. The inverter history showed normal production on earlier days and no events, and the battery was simply carrying the house load, so nothing pointed to a fault. The daylight sample then showed {afterPvKw} kW at {afterIrr} W/m² with the same healthy event status. No repair was needed; the right result was to confirm the behaviour is normal.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "A dark inverter at night is working as designed",
+    "text": "Panels need light, so every solar system reads zero after dusk, and many inverters sleep with a blank or standby screen until dawn. Installers hear this worry most in the first weeks after a system is fitted and in winter, when short days make production look broken.",
+    "signs": ["Output falls to zero at dusk and returns after dawn, every day", "No events in the inverter log", "The battery level falls overnight in step with what the house uses"],
+    "handledBy": "Nobody: there is nothing to fix. A daylight reading settles it.",
+    "art": "field_night"
+  }
 }

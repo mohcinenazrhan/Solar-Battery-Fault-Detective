@@ -143,11 +143,11 @@ class ClosingCasesTest {
 
     @Test fun conflictingReadingsShowAFreshFeedThatDisagreesWithACorroboratedLocalValue() {
         val t = Engine.telemetry(c11, started(c11))
-        assertEquals("under 1 min", t.feedAgeText); assertEquals(2600, t.gatewayLoadW); assertEquals(1500, t.loadW)
-        assertEquals("NORMAL", t.inverterStatus); assertEquals("GW_SOURCE_OFFSET", Sim.faulted(c11).eventCode)
+        assertEquals("under 1 min", t.feedAgeText); assertEquals(3000, t.gatewayLoadW); assertEquals(1500, t.loadW)
+        assertEquals("NORMAL", t.inverterStatus); assertEquals("GW_SOURCE_SCALE", Sim.faulted(c11).eventCode)
         // The local value is the one the rest of the house backs up: solar - battery charge = load.
         assertEquals(t.pvPowerW - t.batteryChargeW, t.loadW)
-        assertEquals(mapOf("Dashboard feed" to "2.6 kW", "Local meter" to "1.5 kW", "Feed age" to "under 1 min"),
+        assertEquals(mapOf("Dashboard feed" to "3.0 kW", "Local meter" to "1.5 kW", "Feed age" to "under 1 min"),
             readoutItems(c11.readout, t).associate { it.label to it.value })
     }
 
@@ -163,7 +163,7 @@ class ClosingCasesTest {
             assertEquals(Outcome.Rejected(Reject.REPAIR_MISMATCH), step.outcome); assertEquals(Phase.SAFE, step.state.phase)
             assertTrue(step.state.feedback.isNotBlank() && !step.state.feedback.contains('{'))
         }
-        assertEquals(Engine.telemetry(c11, s).gatewayLoadW, 2600) // nothing changed
+        assertEquals(Engine.telemetry(c11, s).gatewayLoadW, 3000) // nothing changed
         val twice = run(c11, s, Intent.Repair("REFRESH_FEED"), Intent.Repair("REFRESH_FEED"))
         assertEquals(1, twice.wrongRepairs.size)
         assertEquals(Phase.REPAIRED, Engine.reduce(c11, s, Intent.Repair("RECALIBRATE_SOURCE")).state.phase)
@@ -175,9 +175,9 @@ class ClosingCasesTest {
         val s = solved(c11)
         assertEquals(Phase.DEBRIEF, s.phase); assertTrue(s.verification!!.passed); assertEquals(100, s.bestScore)
         val levels = reading(s, "Dashboard vs local at two loads")
-        assertEquals("1500 W local → 2600 W dashboard · 3200 W local → 4300 W dashboard", levels.before)
+        assertEquals("1500 W local → 3000 W dashboard · 3200 W local → 6400 W dashboard", levels.before)
         assertEquals("1500 W local → 1500 W dashboard · 3200 W local → 3200 W dashboard", levels.after)
-        assertEquals("+1100 W vs local meter", reading(s, "Feed offset").before); assertEquals("0 W vs local meter", reading(s, "Feed offset").after)
+        assertEquals("×2 the local meter", reading(s, "Feed scale").before); assertEquals("×1 the local meter", reading(s, "Feed scale").after)
         val t = Engine.telemetry(c11, s)
         assertEquals(1500, t.gatewayLoadW); assertEquals(1500, t.loadW); assertEquals("under 1 min", t.feedAgeText)
         // A single lucky match (both samples at the same load) is not accepted.
@@ -185,7 +185,7 @@ class ClosingCasesTest {
         assertFalse(Sim.reading(oneLevel, oneLevel.checks.first { it.id == Sim.LEVELS_AGREE }).ok)
         assertEquals(Outcome.Rejected(Reject.VERIFICATION_FAILED), Engine.reduce(oneLevel, toRepaired(oneLevel), Intent.RunVerification).outcome)
         // No source offset, nothing to prove.
-        val clean = c11.copy(sim = c11.sim.copy(sensorBiasW = 0))
+        val clean = c11.copy(sim = c11.sim.copy(sensorScalePercent = 0))
         assertFalse(Sim.reading(clean, clean.checks.first { it.id == Sim.SOURCE_OFFSET }).ok)
         // The fresh-feed age check is weak: it reads fresh before and after.
         assertEquals("under 1 min", Sim.reading(c11, c11.checks.first { it.id == Sim.FEED_AGE }).before)

@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.text.drawText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +63,7 @@ import com.solarfaultdetective.game.core.engine.FieldKind
 import com.solarfaultdetective.game.core.engine.FieldZone
 import com.solarfaultdetective.game.core.engine.Intent
 import com.solarfaultdetective.game.core.engine.MissionState
+import com.solarfaultdetective.game.core.engine.SimView
 import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.*
 import java.util.Locale
@@ -435,15 +439,69 @@ private fun MeterBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
         MeterFace("Local meter", "kit_meter", cur.houseW, Palette.Good, Modifier.weight(1f).fillMaxHeight())
     }
     Text(
-        "Gap now: ${signed(cur.offsetW)} (dashboard minus meter)", color = if (cur.offsetW != 0) Palette.Caution else Palette.Good,
+        "Gap now: ${signed(cur.offsetW)} · dashboard is ${SimView.scaleText(cur.ratioPercent)} the meter", color = if (cur.offsetW != 0) Palette.Caution else Palette.Good,
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
     )
+    Spacer(Modifier.height(8.dp))
+    MeterPlot(Field.samples(case, state), cur, f.levels.maxOf { it.loadW })
     Spacer(Modifier.height(8.dp))
     Text("MODELLED HOUSE LOAD", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         f.levels.forEach { l ->
             Chip("${l.label} · ${kw(l.loadW)}", l.id == cur.key, Modifier.fillMaxWidth(), "${l.label}, modelled load ${l.loadW} watts") { onSelect(l.id) }
         }
+    }
+}
+
+/**
+ * Dashboard watts plotted against meter watts. The dashed diagonal is where the two would agree; logged pairs are joined
+ * from the origin, so a fixed offset shows as a parallel line and a scale error as a steeper one.
+ */
+@Composable
+private fun MeterPlot(logged: List<Field.Sample>, cur: Field.Sample, maxLoadW: Int) {
+    val pts = (logged + cur).distinctBy { it.key }.sortedBy { it.houseW }
+    val top = (maxOf(maxLoadW, pts.maxOf { maxOf(it.dashboardW, it.houseW) }) * 1.1f).coerceAtLeast(1f)
+    val grow by animateFloatAsState(1f, tween(if (LocalReduceMotion.current) 0 else 500), label = "plot")
+    val measurer = rememberTextMeasurer()
+    val label = TextStyle(color = Palette.Muted, fontSize = 11.sp)
+    val summary = "Chart of dashboard against local meter. " + pts.joinToString(". ") {
+        "${if (logged.any { l -> l.key == it.key }) "Logged" else "On screen, not logged"}: meter ${it.houseW} watts, dashboard ${it.dashboardW} watts"
+    } + ". The dashed line marks where the two would agree."
+    Column(Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(10.dp)) {
+        Text("DASHBOARD AGAINST METER", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Canvas(Modifier.fillMaxWidth().height(150.dp).padding(top = 6.dp).clearAndSetSemantics { contentDescription = summary }) {
+            val left = 6.dp.toPx(); val bottom = size.height - 2.dp.toPx(); val w = size.width - left - 6.dp.toPx(); val h = bottom - 4.dp.toPx()
+            // The meter axis spans the modelled loads; the dashboard axis has room for a reading well above them.
+            val xTop = maxLoadW * 1.1f
+            fun at(x: Int, y: Float) = Offset(left + w * x / xTop, bottom - h * (y * grow) / top)
+            drawLine(Palette.Line, Offset(left, bottom), Offset(left + w, bottom), 1.dp.toPx())
+            drawLine(Palette.Line, Offset(left, bottom), Offset(left, bottom - h), 1.dp.toPx())
+            // Where a correct dashboard would sit.
+            drawLine(
+                Palette.Good.copy(alpha = 0.8f), Offset(left, bottom), Offset(left + w, bottom - h * xTop / top), 1.5.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+            )
+            drawText(measurer, "agree", Offset(left + w - 40.dp.toPx(), bottom - h * xTop / top + 6.dp.toPx()), label.copy(color = Palette.Good))
+            val real = pts.filter { it.key in logged.map { l -> l.key } }
+            if (real.size >= 2) {
+                val path = Path().apply { real.forEachIndexed { i, p -> at(p.houseW, p.dashboardW.toFloat()).let { o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } } }
+                drawPath(path, Palette.Caution, style = Stroke(2.dp.toPx()))
+            }
+            pts.forEach { p ->
+                val o = at(p.houseW, p.dashboardW.toFloat())
+                val isLogged = logged.any { it.key == p.key }
+                // The reading on screen is a ring until it is logged.
+                if (isLogged) drawCircle(Palette.Caution, 5.dp.toPx(), o) else drawCircle(Palette.Caution, 5.dp.toPx(), o, style = Stroke(2.dp.toPx()))
+                // Drop line to the agree diagonal shows the gap at that load.
+                drawLine(Palette.Caution.copy(alpha = 0.35f), o, at(p.houseW, p.houseW.toFloat()), 1.dp.toPx())
+            }
+        }
+        Text("Across: local meter, W. Up: dashboard, W.", color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp)
+        Text(
+            if (logged.size < 2) "Log pairs at different loads to see whether the points run beside the dashed line or pull away from it."
+            else "Beside the dashed line: a fixed offset. Pulling away as load rises: a scale error.",
+            color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp,
+        )
     }
 }
 
@@ -1011,7 +1069,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
             val (a, b, c, tint) = when (f.kind) {
                 FieldKind.LOAD_TOGGLE -> Quad(r.label, "House ${r.houseW} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() }, if (r.batteryW < 0) Palette.Coral else Palette.Good)
                 FieldKind.TIME_SCRUB -> Quad(r.label, "${r.lightWm2} W/m²", "${r.pvW} W${if (r.low) " · low" else ""}", if (r.low) Palette.Coral else Palette.Gold)
-                FieldKind.METER_COMPARE -> Quad("${r.label} · meter ${r.houseW} W", "Dashboard ${r.dashboardW} W", "Gap ${signed(r.offsetW)}", if (r.offsetW != 0) Palette.Caution else Palette.Good)
+                FieldKind.METER_COMPARE -> Quad("${r.label} · meter ${r.houseW} W", "Dashboard ${r.dashboardW} W", "Gap ${signed(r.offsetW)} · ${SimView.scaleText(r.ratioPercent)}", if (r.offsetW != 0) Palette.Caution else Palette.Good)
                 FieldKind.CLIP_CURVE -> Quad(r.label, "${r.lightWm2} W/m² · could ${r.expectedPvW} W", "${r.pvW} W", Palette.Gold)
                 FieldKind.TRIAL_BENCH -> Quad(
                     r.label, "Solar ${r.pvW} W · spare ${Field.spareW(r)} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() },

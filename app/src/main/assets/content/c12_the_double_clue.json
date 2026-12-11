@@ -88,7 +88,7 @@
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, with {surplusW} W spare. The battery takes {chargeW} W.", "clue": "SURPLUS_NOT_STORED"},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter diagram", "text": "The diagram shows the branch that carries spare solar to the battery. Inverter diagnostics show that path is {path}.", "clue": "SURPLUS_NOT_STORED"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "PV input {pvV} V DC, below its usual working voltage: shaded cell groups are being bypassed. Battery input at the inverter: {invBattV} V DC. Pack terminals: {battV} V DC. Inverter display: {inverter}."},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter history", "text": "Latest event: {event}. No other events today."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. It is not limiting output."},
     {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery events", "text": "Event: {event}. The controller {bms} charging, but the path to the battery reads {path}.", "clue": "PATH_OPEN"},
@@ -126,6 +126,13 @@
     {"id": "EVENT_STATUS", "label": "Event status", "detail": "Did the log clear?", "role": "WEAK",
      "why": "A clean event log only shows the path is fixed. It says nothing about whether the shade lifted."}
   ],
-  "debrief": "Two things were wrong. Shade held the array at {pvKw} kW under {irr} W/m², and an open battery path kept the {surplusW} W of spare solar out of the battery. The path fix alone would have stored only about {pathFixChargeW} W with the shade still there; a shadow-free window alone would have raised solar to {afterPvKw} kW but stored {clearOnlyChargeW} W. With the path replaced and the clear window sampled, the array gave {afterPvKw} kW and the battery took {afterChargeW} W.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "debrief": "Two things were wrong. Shade held the array at {pvKw} kW under {irr} W/m², and an open battery path kept the {surplusW} W of spare solar out of the battery. The path fix alone would have charged at only about {pathFixChargeW} W with the shade still there; a shadow-free window alone would have raised solar to {afterPvKw} kW but charged at {clearOnlyChargeW} W. With the path replaced and the clear window sampled, the array gave {afterPvKw} kW and the battery took {afterChargeW} W.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Two faults can share one callout",
+    "text": "Real visits often turn up more than one cause, and the first one found tends to get all the credit. Fixing it and leaving is a classic mistake: the customer's complaint only half goes away, and a second visit follows. Checking each change separately shows what it really did.",
+    "signs": ["One explanation does not cover every reading", "Fixing one cause recovers only part of the loss", "Each symptom has its own independent evidence"],
+    "handledBy": "A qualified installer. The shade is a matter for the owner; the battery link is not.",
+    "art": "field_tree_shade"
+  }
 }

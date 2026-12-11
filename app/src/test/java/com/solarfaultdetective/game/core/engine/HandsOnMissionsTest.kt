@@ -267,10 +267,10 @@ class HandsOnMissionsTest {
             assertEquals(id, misread, r.outcome); assertTrue(r.state.fieldClues.isEmpty()); assertTrue(r.state.fieldAsk)
             assertFalse(id, r.state.feedback.contains('{'))
         }
-        assertTrue(Engine.reduce(c05, ready, Intent.FieldInterpret("PROFILES_MATCH")).state.feedback.let { it.contains("Profile B · export allowed") && it.contains("Profile A · export held") })
+        assertTrue(Engine.reduce(c05, ready, Intent.FieldInterpret("PROFILES_MATCH")).state.feedback.let { it.contains("Profile B · approved export limit") && it.contains("Profile A · export limit 0 W") })
         val done = run(c05, ready, Intent.FieldInterpret("BATTERY_FULL"), Intent.FieldInterpret("PROFILE_DIFFERS"))
         assertEquals(listOf("PROFILE_DIFF"), done.fieldClues); assertEquals(listOf("BATTERY_FULL"), done.fieldWrong)
-        assertTrue(done.fieldRecord.contains("Profile B · export allowed") && done.fieldRecord.contains("Profile A · export held"))
+        assertTrue(done.fieldRecord.contains("Profile B · approved export limit") && done.fieldRecord.contains("Profile A · export limit 0 W"))
         assertTrue(done.fieldRecord.contains("2500 W") && done.fieldRecord.contains("export read 0 W"))
         // The separate meter clue is not awarded by the mat.
         assertEquals(setOf("PROFILE_DIFF"), Engine.cluesFound(c05, done))

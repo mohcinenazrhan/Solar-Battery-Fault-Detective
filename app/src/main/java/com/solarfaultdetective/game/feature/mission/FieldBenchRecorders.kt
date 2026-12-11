@@ -403,6 +403,14 @@ internal fun ChargeRecorderBench(case: CaseDef, f: FieldDef, state: MissionState
                 "Available ${cur.surplusW} W = ${cur.pvW} W solar − ${cur.houseW} W house, the same at every level. Fictional controller, simplified model: not a rule for real equipment.",
                 color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp),
             )
+            run {
+                fun at(soc: Double) = SimView(case.sim.copy(socPercent = soc), faultActive = true, lockout = false, minutes = 0)
+                val views = readings.map { at(it.second.soc) }
+                PackTaperBars(
+                    voltsNow = views[idx].batteryV, voltsLow = views.minOf { it.batteryV } - 0.5, voltsTarget = views.maxOf { it.batteryV },
+                    ampsNow = views[idx].batteryA, ampsMax = views.maxOf { it.batteryA },
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton("Lower level", Modifier.weight(1f), minHeight = MissionCtaHeight) { go(idx - 1) }
@@ -516,12 +524,15 @@ private fun RecorderChart(
                 drawPath(trace, Palette.SolarBlue, style = Stroke(3.5.dp.toPx()))
                 // Reference: what the same solar and house load could give.
                 drawLine(Palette.Gold, Offset(left, ys(availableW)), Offset(left + span, ys(availableW)), strokeWidth = 1.5.dp.toPx(), pathEffect = dash(10f, 7f))
-                label(m, "available $availableW W", tick.copy(color = Palette.Gold, fontWeight = FontWeight.Bold), left + span, ys(availableW) - 3.dp.toPx(), alignX = 1f, alignY = 1f)
+                label(m, "available $availableW W", tick.copy(color = Palette.Gold, fontWeight = FontWeight.Bold), left + span, 4.dp.toPx(), alignX = 1f) // on the caption row, above the cursor line's reach
                 readings.forEach { (_, s) -> drawCircle(Palette.SolarBlue, 3.5.dp.toPx(), Offset(xs(s.soc), ys(s.batteryW))) }
                 // Reference: the inspected battery.
                 val nowAt = Offset(xs(nowSoc), ys(nowW))
                 drawCircle(Palette.Caution, 9.dp.toPx(), nowAt, style = Stroke(2.dp.toPx()))
-                label(m, "inspected ${SimView.pct(nowSoc)} · $nowW W", tick.copy(color = Palette.Caution, fontWeight = FontWeight.Bold), nowAt.x + 8.dp.toPx(), nowAt.y + 12.dp.toPx(), alignX = 1f)
+                label(m, "inspected ${SimView.pct(nowSoc)} · $nowW W", tick.copy(color = Palette.Caution, fontWeight = FontWeight.Bold),
+                    // Beside the ring, on whichever side has room, so it never runs under the cursor or the trace's last drop.
+                    if (nowAt.x - left > span / 2) nowAt.x - 14.dp.toPx() else nowAt.x + 14.dp.toPx(), nowAt.y,
+                    alignX = if (nowAt.x - left > span / 2) 1f else 0f, alignY = 0.5f)
 
                 // Cursor, then the captured readings with their letters.
                 val cur = readings[idx].second

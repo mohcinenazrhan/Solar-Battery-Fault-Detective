@@ -65,7 +65,7 @@
      "meaning": "The battery is supplying {dischargeW} W to cover what solar cannot, and it {bms} charging."}
   ],
   "observations": [
-    {"id": "dryer_clamp", "hotspot": "dryer", "tool": "clamp", "title": "Dryer branch", "text": "The dryer branch draws {branchW} W, the big step in the house load. The rest of the house uses {baseLoadW} W.", "clue": "BRANCH_HIGH"},
+    {"id": "dryer_clamp", "hotspot": "dryer", "tool": "clamp", "title": "Dryer branch", "text": "The dryer branch draws {branchW} W while its heater is on, the big step in the house load. The rest of the house uses {baseLoadW} W.", "clue": "BRANCH_HIGH"},
     {"id": "dryer_log", "hotspot": "dryer", "tool": "log", "title": "Dryer events", "text": "Heating cycle running (synthetic event). Scheduled to finish around {afterTime}."},
     {"id": "dryer_thermal", "hotspot": "dryer", "tool": "thermal", "title": "Dryer heat", "text": "Warm, as expected while the cycle runs."},
     {"id": "dryer_multimeter", "hotspot": "dryer", "tool": "multimeter", "title": "Dryer reading", "text": "Branch supplied normally. Nothing abnormal."},
@@ -112,5 +112,12 @@
      "why": "PV output was the same before and after, so it cannot show the load was the cause."}
   ],
   "debrief": "The array made {pvKw} kW normally, the dryer branch drew {branchW} W and the house load reached {loadW} W, so the battery supplied {dischargeW} W. Nothing was broken. In the virtual sample the cycle ended: the house load fell to {afterLoadW} W under the same {pvW} W of solar, leaving {afterSurplusW} W of spare power and the battery charged at {afterChargeW} W.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. Loads are fictional model values. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Loads are fictional model values. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Big appliances can outrun the roof",
+    "text": "Dryers, ovens, water heaters, heat pumps and car chargers draw 2 to 7 kW each, which is often more than a home array gives outside the middle of the day. The battery then discharges in full sunshine to make up the difference, and it looks like a charging fault.",
+    "signs": ["The battery discharges in sunshine while solar output is normal", "A step in house load that starts and stops at set times", "Charging resumes the moment the appliance finishes"],
+    "handledBy": "The owner: moving timers toward midday lets the solar cover more of the load.",
+    "art": "field_house_load"
+  }
 }

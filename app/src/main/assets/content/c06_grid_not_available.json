@@ -114,6 +114,13 @@
     {"id": "LIGHT_REF", "label": "Same light reference", "detail": "Is the comparison made in the same ambient light?", "role": "WEAK",
      "why": "The light read the same before and after, so it cannot show the utility returned."}
   ],
-  "debrief": "The array had {pvV} V under {irr} W/m² of light, the grid supply read off with the log showing {event}, and the inverter sat in {inverter} mode with no warning. Nothing was broken: this installation has no backup circuit, so with no utility present anti-islanding protection makes the inverter wait and the house goes dark with the street. In the virtual sample the supply returned, the inverter completed its reconnect delay and went back to NORMAL and 2200 W of spare solar was exported under the same 700 W load.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "debrief": "The array had {pvV} V under {irr} W/m² of light, the grid supply read off with the log showing {event}, and the inverter sat in {inverter} mode with no warning. Nothing was broken: this installation has no backup circuit, so with no utility present anti-islanding protection makes the inverter wait and the house goes dark with the street. In the virtual sample the supply returned, the house came back on from the grid at once, and the inverter watched the grid's voltage and frequency through its reconnect delay before going back to NORMAL and 2200 W of spare solar was exported under the same 700 W load.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Why most solar homes go dark in a power cut",
+    "text": "Grid-tied inverters must stop within moments of losing the utility supply. This anti-islanding rule protects the people repairing the line. Only systems fitted with a backup circuit can keep part of the house running. When the supply returns, the inverter watches voltage and frequency for a set delay, typically one to five minutes, before it reconnects.",
+    "signs": ["The whole street is dark, not just one house", "The inverter shows a waiting or standby state, with no fault", "Production restarts by itself a few minutes after power returns"],
+    "handledBy": "The utility restores the supply. Nothing at the house needs attention.",
+    "art": "field_outage"
+  }
 }

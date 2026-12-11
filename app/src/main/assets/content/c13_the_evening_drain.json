@@ -120,5 +120,12 @@
      "why": "A lower load alone cannot show the battery is healthy. It needs the event status and the battery charging again."}
   ],
   "debrief": "The sun set at 18:10, and from then on the battery carried the evening loads (1.0 kW, then 1.8 kW, then {loadW} W). The ledger adds up to 5.60 kWh at the house, about 5.9 kWh from storage with normal conversion losses: the 59% fall. Its log showed no events. A big drop in charge after a busy evening is normal use, not failure. The morning sample showed {afterPvKw} kW of solar, a clean event status and the battery charging again.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "A busy evening empties a battery quickly",
+    "text": "A 10 kWh battery is about 1 kW for ten hours. Cooking, heating and laundry can use 5 to 6 kWh in a few hours, and conversion losses take a little more. Real ageing looks different: the usable capacity shrinks slowly over years, not in one evening.",
+    "signs": ["The level falls in step with the house load", "No events in the battery log", "The battery fills again on the next sunny day"],
+    "handledBy": "Nobody. A battery that fills and empties on schedule is doing its job.",
+    "art": "field_night"
+  }
 }

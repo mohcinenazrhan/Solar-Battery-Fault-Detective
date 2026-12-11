@@ -54,14 +54,15 @@ private data class SnapshotV2(val version: Int = SnapshotCodec.VERSION, val acti
  *    v1/v2 saves have their measurements refreshed to that model on load when the cases are given (see [ModelRefresh]).
  */
 object SnapshotCodec {
-    const val VERSION = 3
-    private const val SAME_SHAPE_V2 = 2
+    const val VERSION = 4
+    /** Versions 2 and 3 share the current shape; their measurements come from older models and are re-read on load. */
+    private val SAME_SHAPE = setOf(2, 3)
 
     fun encode(p: SavedProgress): String =
         json.encodeToString(SnapshotV2.serializer(), SnapshotV2(VERSION, p.activeCaseId, p.states))
 
     /**
-     * Returns null when the text is corrupt or from an unknown version. With [cases], a save from before v3 has its saved
+     * Returns null when the text is corrupt or from an unknown version. With [cases], a save from before v4 has its saved
      * measurements re-read from the current model; without them (or for a case no longer bundled) states load as saved.
      */
     fun decode(text: String, cases: List<CaseDef> = emptyList()): SavedProgress? = try {
@@ -70,7 +71,7 @@ object SnapshotCodec {
             1 -> json.decodeFromString(SnapshotV1.serializer(), text).let {
                 SavedProgress(it.caseId, mapOf(it.caseId to migrateV1(it.state)))
             }
-            SAME_SHAPE_V2, VERSION -> json.decodeFromString(SnapshotV2.serializer(), text).let { SavedProgress(it.activeCaseId, it.cases) }
+            in SAME_SHAPE, VERSION -> json.decodeFromString(SnapshotV2.serializer(), text).let { SavedProgress(it.activeCaseId, it.cases) }
             else -> null
         }
         if (p != null && version != VERSION) refresh(p, cases) else p
@@ -78,7 +79,7 @@ object SnapshotCodec {
         null
     }
 
-    /** Re-reads every saved measurement from the current model (pre-v3 saves). */
+    /** Re-reads every saved measurement from the current model (saves from before the current version). */
     fun refresh(p: SavedProgress, cases: List<CaseDef>): SavedProgress {
         val byId = cases.associateBy { it.id }
         return p.copy(states = p.states.mapValues { (id, s) -> byId[id]?.let { ModelRefresh.refresh(it, s) } ?: s })

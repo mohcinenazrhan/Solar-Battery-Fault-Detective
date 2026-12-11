@@ -87,8 +87,8 @@
     {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Meter reading", "text": "AC voltage at the meter is normal. Local meter display: grid {grid}."},
     {"id": "meter_log", "hotspot": "meter", "tool": "log", "title": "Meter log", "text": "No grid events. Export jumped from near 0 W to about 1.8 kW at 10:05, when the inverter came back from the update, and has followed the sun since."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, battery charge {chargeW} W, export {exportW} W.", "clue": "SURPLUS_EXPORTED"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "DC input {pvV} V. Inverter display: {inverter}, PV input {pvA} A. Firmware was updated today."},
-    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Warmer than usual because it is exporting everything, but inside the normal band."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "PV input {pvV} V DC, {pvA} A. Battery input at the inverter: {invBattV} V DC. Pack terminals: {battV} V DC. Inverter display: {inverter}. Firmware was updated today."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Evenly warm and inside the normal band. The inverter reports no thermal derate."},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "10:02 firmware update finished, self-test passed. 10:04 {event}: battery branch {path}.", "clue": "PATH_OPEN_LOG"},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "The diagram shows the house, grid and battery branches. Inverter diagnostics show house and grid active, with the battery path {path}."},
     {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Service record", "text": "Visit 09:30 to 10:05: firmware updated, all checks passed, battery link isolated for the update and marked restored."},
@@ -130,6 +130,13 @@
     {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
      "why": "PV output was the same before and after, so it cannot show the battery is charging."}
   ],
-  "debrief": "The service record said the battery link was restored, but the readings disagreed: the link read open from 10:04, the controller still permitted charging, and the surplus went to the grid. The firmware was a red herring; it passed its self-test and the inverter ran normally. After the virtual link was restored and the system returned to virtual operation, the battery charged and its level rose. Records are useful clues, but readings decide.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "debrief": "The service record said the battery link was restored, but the readings disagreed: the link read open from 10:04, the controller still permitted charging, and the surplus went to the grid. The firmware was a red herring: the inverter ran normally on the new version, while the pack's voltage never reached the inverter's battery input. After the virtual link was restored and the system returned to virtual operation, the battery charged and its level rose. Records are useful clues, but readings decide.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Trouble that starts right after a service visit",
+    "text": "When a fault appears just after maintenance, the last thing touched is the best suspect, and it is more often a switch left open or a connection not restored than the new software. Service work on a battery system includes isolating the battery, so a link left open afterwards is a known slip. Records say what was meant to happen; readings show what did.",
+    "signs": ["The fault begins within minutes of the visit", "The inverter reports the battery as missing, or far below its normal voltage", "The work record and the readings disagree"],
+    "handledBy": "The installer who made the visit, as a return call.",
+    "art": "field_battery_isolator"
+  }
 }

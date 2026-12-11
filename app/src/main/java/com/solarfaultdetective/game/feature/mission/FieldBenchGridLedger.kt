@@ -155,9 +155,16 @@ internal fun GridStationBench(case: CaseDef, f: FieldDef, state: MissionState, o
                 if (loggedHere) "Logged · ${cur.label}" else "Log ${ports[portIdx].label.lowercase()} · ${condition.label.lowercase()}",
                 Modifier.fillMaxWidth().padding(top = 8.dp), icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
             )
+            // Once the comparison is on record, the player can watch what the return of the utility looks like.
+            if (state.fieldRecord.isNotBlank()) ReconnectTracks(
+                clockMinus(case.sim.afterTimeLabel, RECONNECT_DELAY_MIN), case.sim.afterTimeLabel, RECONNECT_DELAY_MIN, case.sim.afterPvPowerW,
+            )
         }
     }
 }
+
+/** This virtual site's reconnect delay, as shown in the C06 return replay. */
+private const val RECONNECT_DELAY_MIN = 5
 
 /** The two stored conditions as a radio pair. Each says how many of the ports are logged in it. 56 dp or taller. */
 @Composable

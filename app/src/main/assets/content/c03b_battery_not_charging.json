@@ -12,30 +12,30 @@
     "kind": "REQUEST_STEPS",
     "clue": "CTRL_HOLD_LOG",
     "title": "Charge requests",
-    "intro": "A short virtual log of charge requests and the controller's answers. Step or scrub through the requests, then pair a refused one with the log line stamped at the same moment. Nothing at the real house is touched.",
+    "intro": "A short virtual log of the inverter's charge requests and the charge limit the controller answered with. Step or scrub through the requests, then pair one that was limited to 0 A with the log line stamped at the same moment. Nothing at the real house is touched.",
     "cta": "Open charge requests",
-    "instruction": "Open the charge requests. Step to a refused request, pick the log line from the same moment, and log the pair. Do it for a second refusal, record the comparison, then say what it shows.",
-    "question": "Each refused request lines up with a hold entry while the path reads closed. What does that show?",
+    "instruction": "Open the charge requests. Step to a request limited to 0 A, pick the log line from the same moment, and log the pair. Do it for a second one, record the comparison, then say what it shows.",
+    "question": "Each request limited to 0 A lines up with a hold entry while the path reads closed. What does that show?",
     "requests": [
-      {"id": "q1", "time": "10:00", "watts": 1500, "granted": false, "response": "Refused"},
-      {"id": "q2", "time": "10:05", "watts": 1800, "granted": false, "response": "Refused"},
-      {"id": "q3", "time": "10:10", "watts": 1700, "granted": false, "response": "Refused"},
-      {"id": "q4", "time": "10:15", "watts": 1600, "granted": false, "response": "Refused"}
+      {"id": "q1", "time": "10:00", "watts": 1500, "granted": false, "response": "Limited to 0 A"},
+      {"id": "q2", "time": "10:05", "watts": 1800, "granted": false, "response": "Limited to 0 A"},
+      {"id": "q3", "time": "10:10", "watts": 1700, "granted": false, "response": "Limited to 0 A"},
+      {"id": "q4", "time": "10:15", "watts": 1600, "granted": false, "response": "Limited to 0 A"}
     ],
     "logLines": [
-      {"id": "l1", "time": "10:00", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q1"},
+      {"id": "l1", "time": "10:00", "code": "CHG_HOLD_ACTIVE", "text": "Charge limit 0 A applied · path closed", "hold": true, "requestId": "q1"},
       {"id": "l2", "time": "10:03", "code": "PV_OK", "text": "Solar surplus available", "hold": false},
-      {"id": "l3", "time": "10:05", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q2"},
-      {"id": "l4", "time": "10:08", "code": "PATH_CHECK", "text": "Battery link continuity check: closed", "hold": false},
-      {"id": "l5", "time": "10:10", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q3"},
-      {"id": "l6", "time": "10:15", "code": "CHG_HOLD_ACTIVE", "text": "Charge request not applied · path closed", "hold": true, "requestId": "q4"}
+      {"id": "l3", "time": "10:05", "code": "CHG_HOLD_ACTIVE", "text": "Charge limit 0 A applied · path closed", "hold": true, "requestId": "q2"},
+      {"id": "l4", "time": "10:08", "code": "PATH_CHECK", "text": "Battery data current · pack offers 40 A · link closed", "hold": false},
+      {"id": "l5", "time": "10:10", "code": "CHG_HOLD_ACTIVE", "text": "Charge limit 0 A applied · path closed", "hold": true, "requestId": "q3"},
+      {"id": "l6", "time": "10:15", "code": "CHG_HOLD_ACTIVE", "text": "Charge limit 0 A applied · path closed", "hold": true, "requestId": "q4"}
     ],
     "interpretations": [
       {"id": "HOLD_NOT_PATH", "label": "The controller is holding charge back while the path is closed", "correct": true, "feedback": "Right."},
       {"id": "PATH_OPEN", "label": "The charge path is open, so the requests cannot get through", "correct": false,
        "feedback": "Check the path in your pairs: it reads {path} at every request, and the log line says the path is closed. A hold entry is the controller's own answer."},
       {"id": "NO_SOLAR", "label": "There was not enough solar to charge", "correct": false,
-       "feedback": "Solar was {pvKw} against a {loadW} W house, so {surplusKw} was spare. The request was refused anyway."},
+       "feedback": "Solar was {pvKw} against a {loadW} W house, so {surplusKw} was spare. The request was limited to 0 A anyway."},
       {"id": "BATTERY_FULL", "label": "The battery is full, so it refuses charge", "correct": false,
        "feedback": "State of charge is only {soc}. A nearly empty battery is not refusing because it is full."}
     ]
@@ -45,7 +45,7 @@
   "requiredClues": ["PV_AVAILABLE", "BATT_CHARGE_HELD", "CTRL_HOLD_LOG"],
   "clues": [
     {"id": "PV_AVAILABLE", "label": "PV surplus is available", "required": true},
-    {"id": "BATT_CHARGE_HELD", "label": "Battery controller withholds charge permission", "required": true},
+    {"id": "BATT_CHARGE_HELD", "label": "Site controller withholds charge although the pack could take it", "required": true},
     {"id": "CTRL_HOLD_LOG", "label": "Controller log: CHG_HOLD_ACTIVE, path closed", "required": true}
   ],
   "hotspots": [
@@ -68,16 +68,16 @@
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels look evenly warm. No hot spots."},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "PV feeds the inverter, which splits power between house load, grid and battery."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter event log", "text": "Latest event: {event} (synthetic code). Battery branch path: {path}. The charge request is being held back at the controller.", "clue": "CTRL_HOLD_LOG"},
-    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery link event", "text": "Repeated event: {event}. Path continuity: {path}. Charge permission: {bms}.", "clue": "CTRL_HOLD_LOG"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter event log", "text": "Latest event: {event} (synthetic code). Battery branch path: {path}. The controller answers every charge request with a limit of 0 A. The pack itself offers 40 A, but the site charge limit is set to 0 A, so the effective limit is 0 A.", "clue": "CTRL_HOLD_LOG"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery link event", "text": "Repeated event: {event}. Battery link: {path}, with pack voltage present at the inverter. Charge permission: {bms}. Battery data is current: pack limit 40 A, site charge limit 0 A.", "clue": "CTRL_HOLD_LOG"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. No overheating."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). About {surplusKw} kW of surplus is going unused by the battery.", "clue": "PV_AVAILABLE"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "PV input {pvV} V DC. Battery input at the inverter: {invBattV} V DC. Pack terminals: {battV} V DC. Inverter display: {inverter}."},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "The diagram shows the house, grid and battery branches at the inverter. Inverter diagnostics show the battery path is {path}."},
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging.", "clue": "BATT_CHARGE_HELD"},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Cool and normal. Not working, not hot."},
     {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W with {surplusW} W of surplus available."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "The diagram shows the control link between battery and inverter. The inverter's battery page shows the BMS {bms} charging.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "The diagram shows the control link between battery and inverter. The inverter's battery page shows the site controller {bms} charging, while the pack itself reports it could take 40 A.", "clue": "BATT_CHARGE_HELD"},
     {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "AC voltage at the grid connection is normal. Inverter grid status: {grid}."},
     {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Export about {exportW} W.{exportNote}"},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
@@ -92,7 +92,7 @@
   "hypotheses": [
     {"id": "LOW_SUN", "label": "Low sun", "correct": false, "feedback": "Not low sun. PV shows {pvKw} kW available, well above the {loadW} W load. Look at where the surplus goes."},
     {"id": "FULL_BATTERY", "label": "Battery is full", "correct": false, "feedback": "Not full. State of charge is only {soc}. A full battery would stop charging, but this one is nearly empty."},
-    {"id": "CONTROLLER_INHIBIT", "label": "Controller / BMS charge hold", "correct": true, "feedback": "Diagnosis confirmed: the virtual controller is withholding charge permission. PV surplus is available, the path reads {path}, and the log reports CHG_HOLD_ACTIVE."},
+    {"id": "CONTROLLER_INHIBIT", "label": "Controller / BMS charge hold", "correct": true, "feedback": "Diagnosis confirmed: the virtual controller is withholding charge permission. PV surplus is available, the path reads {path}, and the log reports CHG_HOLD_ACTIVE: the site charge limit is 0 A although the pack offers 40 A."},
     {"id": "BATT_PATH_INTERRUPTED", "label": "Interrupted battery path", "correct": false, "feedback": "Not an open path. The path reads {path} and the controller {bms} charging, so the charge command is being held, not cut off."}
   ],
   "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
@@ -100,8 +100,8 @@
     {"id": "REPLACE_PATH", "label": "Replace virtual battery path", "detail": "Symbolic: restore the simulated link between inverter and battery.", "fixes": "PATH_OPEN",
      "appliedText": "Abstract repair applied: the virtual battery path was replaced in the simulation. The system stays locked out until you verify. No real procedure is shown or implied.",
      "wrongText": "That did not clear the fault: the path reads {path} and the controller {bms} charging, so the problem is elsewhere. Re-check your evidence."},
-    {"id": "CLEAR_HOLD", "label": "Clear virtual charge hold", "detail": "Symbolic: reset the simulated controller's charge permission.", "fixes": "CONTROLLER_HOLD",
-     "appliedText": "Abstract repair applied: the simulated controller's charge hold was cleared. The system stays locked out until you verify. No real procedure is shown or implied.",
+    {"id": "CLEAR_HOLD", "label": "Clear virtual charge hold", "detail": "Symbolic: restore the commissioned charge limit in the simulated controller.", "fixes": "CONTROLLER_HOLD",
+     "appliedText": "Abstract repair applied: the simulated controller's commissioned charge limit was restored, which cleared the hold. The system stays locked out until you verify. No real procedure is shown or implied.",
      "wrongText": "That did not clear the fault: the controller {bms} charging and the path reads {path}, so a hold is not what is stopping the charge. Re-check your evidence."}
   ],
   "checks": [
@@ -111,6 +111,13 @@
     {"id": "PV_OUTPUT", "label": "PV output", "detail": "Is the array still producing?", "role": "WEAK",
      "why": "PV output was the same before and after, so it cannot show the battery is charging."}
   ],
-  "debrief": "PV was available and the battery path read closed, so the fault was the controller withholding charge permission. The CHG_HOLD_ACTIVE event with a closed path separated this from an open-path fault. After the virtual hold was cleared and the system returned to virtual operation, the surplus charged the battery and the state of charge rose.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "debrief": "PV was available, the battery path read closed and the pack's voltage reached the inverter's battery input, so the fault was a setting, not the battery: the site charge limit stood at 0 A although the pack itself offered 40 A. The CHG_HOLD_ACTIVE event with a closed path separated this from an open-path fault. After the virtual hold was cleared and the system returned to virtual operation, the surplus charged the battery and the state of charge rose.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "The battery's own controller says no",
+    "text": "Charging needs two permissions: the battery's own management system and the site's charge limit. Real holds come from cell protection, temperature limits, a site charge limit set to zero, or lost data between battery and inverter. The link is intact and the pack voltage is present, yet no current flows.",
+    "signs": ["Pack voltage present at the inverter, but zero charge current", "A controller or communication event in the log, not a wiring event", "The hold survives sunny hours with plenty of spare solar"],
+    "handledBy": "The installer or the manufacturer's support, often with remote diagnostics.",
+    "art": "field_bms_hold"
+  }
 }

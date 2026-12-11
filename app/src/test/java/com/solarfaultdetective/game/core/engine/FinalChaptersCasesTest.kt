@@ -173,7 +173,7 @@ class FinalChaptersCasesTest {
     @Test fun c16ModelIsClippingNotShadeOrShutdown() {
         val v = Sim.faulted(c16)
         val r = c16.sim.inverterRatingW
-        for (slot in c16.field!!.slots) assertEquals(slot.id, minOf((slot.lightWm2 * 4781.0 / 850).roundToInt(), r), slot.pvPowerW)
+        for (slot in c16.field!!.slots) assertEquals(slot.id, minOf((slot.lightWm2 * 4500.0 / 850).roundToInt(), r), slot.pvPowerW)
         assertTrue(v.atRating && v.availablePvW > r && !v.isLow(v.lightWm2, v.pvPowerW))
         assertEquals("NO_ACTIVE_EVENT", v.eventCode); assertEquals("NORMAL", v.inverterStatus)
         assertEquals(r, Engine.telemetry(c16, started(c16)).ratingW)
@@ -248,7 +248,7 @@ class FinalChaptersCasesTest {
         assertTrue(failed.state.feedback.contains("Grid direction at two operating points"))
         // Likewise a C16 whose later sample still sits at the rating does not verify as clipping.
         val ready16 = run(c16, resolve(c16, run(c16, walk(c16, started(c16)), correct(c16))), *required(c16))
-        val flat = c16.copy(sim = c16.sim.copy(afterIrradianceWm2 = 980, afterPvPowerW = 5000))
+        val flat = c16.copy(sim = c16.sim.copy(afterIrradianceWm2 = 980, afterPvPowerW = 4600))
         assertEquals(Outcome.Rejected(Reject.VERIFICATION_FAILED), Engine.reduce(flat, ready16, Intent.RunVerification).outcome)
     }
 

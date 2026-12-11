@@ -18,7 +18,7 @@
     "batteryCapacityWh": 10000, "sampleMinutes": 10, "fault": "STALE_FEED", "gridConnected": true,
     "condition": "DAY", "irradianceWm2": 520, "afterLoadW": 750,
     "timeLabel": "08:30", "afterTimeLabel": "08:40",
-    "staleAgeMin": 138, "staleLoadW": 300, "staleGridConnected": false
+    "staleAgeMin": 138, "staleLoadW": 300, "staleGridConnected": false, "backupCircuit": true
   },
   "field": {
     "kind": "RECOVERY_TIMELINE",
@@ -87,7 +87,7 @@
     {"id": "meter_visual", "hotspot": "meter", "tool": "visual", "title": "Local meter at a glance", "text": "Display lit and updating. The supply indicator is on."},
     {"id": "meter_thermal", "hotspot": "meter", "tool": "thermal", "title": "Meter heat", "text": "Normal temperature."},
     {"id": "meter_diagram", "hotspot": "meter", "tool": "diagram", "title": "Meter in the diagram", "text": "The local meter measures the house circuits and the utility supply and reports to the gateway."},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "06:12 grid lost: switched to backup, essentials only. 08:05 grid back, reconnect countdown. 08:10 reconnected to the grid. Now {inverter}, no warning.", "clue": "INVERTER_RUNNING"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "06:12 grid connection lost: switched to backup, essentials only. 08:05 grid back, reconnect countdown. 08:10 reconnected to the grid. Now {inverter}, no warning.", "clue": "INVERTER_RUNNING"},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter display", "text": "DC input {pvV} V. Inverter display: {inverter}, solar output {pvKw} kW.", "clue": "INVERTER_RUNNING"},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar {pvW} W, battery charge {chargeW} W."},
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
@@ -127,5 +127,12 @@
      "why": "The grid was already back before the restart, so its status can't show that reporting recovered."}
   ],
   "debrief": "The utility was lost at 06:12 and the dashboard's last sample, sent that minute, recorded it correctly. Power came back at 08:05 and the inverter reconnected at 08:10, but the gateway's upload session stayed stalled, so at {time} the dashboard still showed {feedStatus} from a {gwAge}-old sample while the local meter read the grid {grid}. Power state and data freshness are separate: after the virtual upload restart, a fresh sample showed {afterFeedStatus} and the dashboard matched the house at {afterLoadW} W.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "After an outage, monitoring is often the last thing back",
+    "text": "When power returns, the inverter reconnects within minutes, but the home router and the gateway restart on their own schedule. A gateway can rejoin the home network and still fail to resume its uploads, so the app goes on showing the outage. Missing history usually fills in within hours once the link is back.",
+    "signs": ["The app shows offline or grid lost while the lights are on", "The last app sample dates from the minute of the outage", "The inverter's own display shows normal operation"],
+    "handledBy": "Usually the owner, sometimes with the installer's support line, by getting the gateway reporting again.",
+    "art": "field_gateway"
+  }
 }

@@ -84,7 +84,7 @@
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV layout", "text": "The layout shows where the tree stands relative to the rows. At this hour its shadow covers the lower rows and the west end of the upper row. Only the upper east panels are in full sun.", "clue": "LOCAL_SHADE"},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter history", "text": "No events today. Latest event: {event}."},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V. Inverter display: {inverter}."},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "DC input {pvV} V, below its usual working voltage: shaded cell groups are being bypassed. Inverter display: {inverter}."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. It is not limiting output."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Solar input {pvW} W."},
     {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. Plenty of room to charge."},
@@ -119,5 +119,12 @@
      "why": "Event status read healthy both times, so it cannot show that the shadow passed."}
   ],
   "debrief": "The light sensor read {irr} W/m², yet the array gave only {pvKw} kW where this light normally gives about {afterPvKw} kW. The thermal scan and layout put a shadow across most of the array, and the inverter, battery and grid were all normal. After the shadow passed, the same {afterIrr} W/m² reference gave {afterPvKw} kW. Nothing needed repair; the cause was local shade.",
-  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions."
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "Trees grow, and shade arrives years after the install",
+    "text": "Cells in a panel are wired in series, so shade on part of a panel holds back far more than the shaded area. Bypass diodes switch the shaded cell groups out, which is why the string voltage drops in steps. A roof that was clear at installation can lose a large share of midday output once nearby trees fill out.",
+    "signs": ["Low output under a clear sky while the light sensor reads high", "String voltage below its usual working value", "The loss changes with the season as the sun angle and the leaves change"],
+    "handledBy": "The owner and the installer together: trimming, or panel-level electronics where the shade cannot be removed.",
+    "art": "field_tree_shade"
+  }
 }
