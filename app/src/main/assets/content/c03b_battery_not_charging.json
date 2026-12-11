@@ -6,7 +6,7 @@
   "briefing": "A homeowner reports the home battery sits at {soc} and never charges, even in bright sun. The inverter shows a warning. Inspect the virtual house, gather independent evidence, then form a diagnosis. Everything here is a simulation.",
   "sim": {
     "pvVoltageV": 376, "pvPowerW": 2600, "loadW": 900, "socPercent": 12.0,
-    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true, "irradianceWm2": 700
+    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "holdSource": "SITE_LIMIT", "gridConnected": true, "irradianceWm2": 700
   },
   "field": {
     "kind": "REQUEST_STEPS",
@@ -62,6 +62,14 @@
     {"id": "log", "label": "Event log", "drawable": "tool_log"},
     {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
   ],
+  "guide": [
+    {"hotspot": "pv", "tool": "multimeter", "question": "Is there spare solar power?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
+     "meaning": "The array is producing {pvKw} kW against a {loadW} W house load, so there is solar power to spare."},
+    {"hotspot": "battery", "tool": "multimeter", "question": "Does the battery itself allow charging?", "cta": "Check battery permission", "nextLabel": "Next: check battery",
+     "meaning": "The pack's own screen permits charging, yet no charge flows. Something other than the pack is holding the charge back."},
+    {"hotspot": "inverter", "tool": "log", "question": "What did the system report?", "cta": "Read inverter log", "nextLabel": "Next: read inverter log",
+     "meaning": "The log records what the system last did with the charge request. Compare it with your other two readings."}
+  ],
   "observations": [
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "PV string voltage {pvV} V DC. Inverter display: solar output {pvKw} kW. Solar power is available.", "clue": "PV_AVAILABLE"},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "Healthy virtual PV current, about {pvA} A. Power is available.", "clue": "PV_AVAILABLE"},
@@ -69,12 +77,12 @@
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "PV feeds the inverter, which splits power between house load, grid and battery."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter event log", "text": "Latest event: {event} (synthetic code). Battery branch path: {path}. The controller answers every charge request with a limit of 0 A. The pack itself offers 40 A, but the site charge limit is set to 0 A, so the effective limit is 0 A.", "clue": "CTRL_HOLD_LOG"},
-    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery link event", "text": "Repeated event: {event}. Battery link: {path}, with pack voltage present at the inverter. Charge permission: {bms}. Battery data is current: pack limit 40 A, site charge limit 0 A.", "clue": "CTRL_HOLD_LOG"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery link event", "text": "Repeated event: {event}. Battery link: {path}, with pack voltage present at the inverter. Battery data is current: the pack permits up to 40 A, but the site charge limit is 0 A, so charging is withheld.", "clue": "CTRL_HOLD_LOG"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature. No overheating."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). About {surplusKw} kW of surplus is going unused by the battery.", "clue": "PV_AVAILABLE"},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "PV input {pvV} V DC. Battery input at the inverter: {invBattV} V DC. Pack terminals: {battV} V DC. Inverter display: {inverter}."},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "The diagram shows the house, grid and battery branches at the inverter. Inverter diagnostics show the battery path is {path}."},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, charging permitted up to 40 A. Charge flow is still 0 W.", "clue": "BATT_CHARGE_HELD"},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "Cool and normal. Not working, not hot."},
     {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W with {surplusW} W of surplus available."},
     {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "The diagram shows the control link between battery and inverter. The inverter's battery page shows the site controller {bms} charging, while the pack itself reports it could take 40 A.", "clue": "BATT_CHARGE_HELD"},
@@ -114,7 +122,7 @@
   "debrief": "PV was available, the battery path read closed and the pack's voltage reached the inverter's battery input, so the fault was a setting, not the battery: the site charge limit stood at 0 A although the pack itself offered 40 A. The CHG_HOLD_ACTIVE event with a closed path separated this from an open-path fault. After the virtual hold was cleared and the system returned to virtual operation, the surplus charged the battery and the state of charge rose.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
   "realWorld": {
-    "headline": "The battery's own controller says no",
+    "headline": "A charge limit set to zero",
     "text": "Charging needs two permissions: the battery's own management system and the site's charge limit. Real holds come from cell protection, temperature limits, a site charge limit set to zero, or lost data between battery and inverter. The link is intact and the pack voltage is present, yet no current flows.",
     "signs": ["Pack voltage present at the inverter, but zero charge current", "A controller or communication event in the log, not a wiring event", "The hold survives sunny hours with plenty of spare solar"],
     "handledBy": "The installer or the manufacturer's support, often with remote diagnostics.",

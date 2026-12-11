@@ -18,6 +18,13 @@ object Engine {
     fun bmsRevealed(case: CaseDef, s: MissionState): Boolean =
         s.phase >= Phase.DIAGNOSED || case.permissionClue in cluesFound(case, s)
 
+    /**
+     * Whether the HUD may name what holds charge (a site or stale limit, see [SimParams.holdSource]). That is the answer to
+     * C03B and C15, so it stays hidden until the proof clue is found or the case is diagnosed.
+     */
+    fun holdRevealed(case: CaseDef, s: MissionState): Boolean =
+        s.phase >= Phase.DIAGNOSED || (case.proofClue.isNotBlank() && case.proofClue in cluesFound(case, s))
+
     /** Authored text with simulation tokens resolved against the inspected (fault present) system. */
     fun render(case: CaseDef, text: String): String = Sim.faulted(case).fill(text)
 

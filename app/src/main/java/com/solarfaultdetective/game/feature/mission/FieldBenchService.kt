@@ -496,6 +496,14 @@ internal fun AnalyzerBench(case: CaseDef, f: FieldDef, state: MissionState, onLo
                     listOf(Triple("EVENT", cur.event, Palette.Text)),
                     listOf(Triple("REASON", cur.reason, Palette.Text)),
                 )
+                Spacer(Modifier.height(8.dp))
+                // A warm pack in a cooler room: the casing images between the cells and the room air. The case sets no charge
+                // minimum, so none is drawn (07:10 is only when the cold inhibit was logged clearing).
+                PackThermal(surfaceC = (cur.battC + cur.ambC + 1) / 2, cellC = cur.battC, minC = case.sim.chargeMinTempC)
+                if (mode.bmsLimitA >= 0 && mode.invLimitA >= 0) {
+                    Spacer(Modifier.height(8.dp))
+                    LimitLink(mode.bmsLimitA, mode.invLimitA, Engine.render(case, mode.invLimitNote), fresh = mode.invLimitFresh)
+                }
             }
             GhostButton(
                 if (loggedHere) "Logged · ${mode.label}" else "Log ${mode.label.lowercase()}", Modifier.fillMaxWidth().padding(top = 8.dp),

@@ -52,7 +52,7 @@ class EngineTest {
         // Distinct permission and log evidence.
         val sa = withClues(a); val sb = withClues(b)
         assertTrue(Engine.render(a, a.observations.first { it.id == "battery_multimeter" }.text).contains("permits"))
-        assertTrue(Engine.render(b, b.observations.first { it.id == "battery_multimeter" }.text).contains("withholds"))
+        assertTrue(Engine.render(b, b.observations.first { it.id == "battery_multimeter" }.text).contains("permitted up to 40 A"))
         assertEquals(setOf("PV_AVAILABLE", "BATT_OK_TO_CHARGE", "VIRTUAL_BATT_PATH_OPEN"), Engine.cluesFound(a, sa))
         assertEquals(setOf("PV_AVAILABLE", "BATT_CHARGE_HELD", "CTRL_HOLD_LOG"), Engine.cluesFound(b, sb))
     }
@@ -261,7 +261,7 @@ class EngineTest {
         val full = run(c, repaired(c), *required, Intent.ToggleCheck(Sim.CONTROLLER_STATUS), Intent.RunVerification)
         assertEquals(Phase.DEBRIEF, full.phase)
         val ctl = full.verification!!.readings.last()
-        assertEquals("path closed · BMS holds", ctl.before); assertEquals("path closed · BMS permits", ctl.after)
+        assertEquals("path closed · Pack permits · site charge limit 0 A", ctl.before); assertEquals("path closed · BMS permits", ctl.after)
         assertEquals(100, Engine.score(c, full))
     }
 

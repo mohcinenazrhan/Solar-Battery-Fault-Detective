@@ -126,7 +126,7 @@
     {"id": "EVENT_STATUS", "label": "Event status", "detail": "Did the log clear?", "role": "WEAK",
      "why": "A clean event log only shows the path is fixed. It says nothing about whether the shade lifted."}
   ],
-  "debrief": "Two things were wrong. Shade held the array at {pvKw} kW under {irr} W/m², and an open battery path kept the {surplusW} W of spare solar out of the battery. The path fix alone would have charged at only about {pathFixChargeW} W with the shade still there; a shadow-free window alone would have raised solar to {afterPvKw} kW but charged at {clearOnlyChargeW} W. With the path replaced and the clear window sampled, the array gave {afterPvKw} kW and the battery took {afterChargeW} W.",
+  "debrief": "The battery path read OPEN: pack side {battV} V DC, inverter side {invBattV} V DC, so no charge could flow despite the spare solar; in the model that surplus went to the grid. The trials separated the two causes. With only the path restored, solar stayed at {pvKw} kW in {irr} W/m² light and the battery charged at about {pathFixChargeW} W. A shadow-free window alone raised solar to {afterPvKw} kW, with charging still at {clearOnlyChargeW} W. With both, solar reached {afterPvKw} kW and the battery charged at {afterChargeW} W.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. This game gives no real electrical, wiring or repair instructions.",
   "realWorld": {
     "headline": "Two faults can share one callout",

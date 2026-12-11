@@ -70,6 +70,8 @@ data class FieldEvent(
 data class FieldMode(
     val id: String, val label: String, val note: String, val source: String,
     val time: String = "", val batteryC: Int = 0, val event: String = "", val reason: String = "", val detail: String = "",
+    /** Model positions only: the charge limit the battery's screen offers, the last one the inverter received, and when (-1 = not shown). */
+    val bmsLimitA: Int = -1, val invLimitA: Int = -1, val invLimitNote: String = "", val invLimitFresh: Boolean = false,
 )
 
 /**
@@ -95,21 +97,29 @@ data class FieldMoment(
 /** A modelled appliance that can be paused in the model. Loads not listed are the always-on remainder. */
 @Serializable data class FieldLoad(val id: String, val label: String, val watts: Int)
 
-/** One logged production sample on the day timeline. */
-@Serializable data class FieldSlot(val id: String, val day: String, val time: String, val lightWm2: Int, val pvPowerW: Int)
+/**
+ * One logged production sample on the day timeline. [stringW] optionally splits [pvPowerW] across the inverter's string
+ * inputs, in the order of [FieldDef.stringLabels] (C10: upper and lower string); the parts add up to [pvPowerW].
+ */
+@Serializable
+data class FieldSlot(
+    val id: String, val day: String, val time: String, val lightWm2: Int, val pvPowerW: Int,
+    val stringW: List<Int> = emptyList(),
+)
 
 /** A modelled house-load level for the meter comparison. */
 @Serializable data class FieldLevel(val id: String, val label: String, val loadW: Int)
 
 /**
  * A panel group on the roof (C02). [u0]..[u1] and [v0]..[v1] place it inside the array outline of the scene art (0..1
- * along and down the array). [shaded] groups share what the shaded part of the array makes; clear groups give their
- * full share for the light. Group outputs always add up to the case's inspected PV output.
+ * along and down the array). [shaded] describes visible tree cover. Zones with the same named [input] share
+ * one inverter reading.
  */
 @Serializable
 data class FieldZone(
     val id: String, val label: String, val panels: Int, val shaded: Boolean,
     val u0: Float, val u1: Float, val v0: Float = 0f, val v1: Float = 1f,
+    val input: String = "",
 )
 
 /**
@@ -171,6 +181,8 @@ data class FieldDef(
     /** Label of the always-on remainder of the house load. */
     val baseLabel: String = "",
     val slots: List<FieldSlot> = emptyList(),
+    /** Names of the string inputs a [FieldSlot.stringW] split refers to, e.g. "Upper string", "Lower string". */
+    val stringLabels: List<String> = emptyList(),
     val levels: List<FieldLevel> = emptyList(),
     val moments: List<FieldMoment> = emptyList(),
     val zones: List<FieldZone> = emptyList(),
@@ -270,6 +282,8 @@ object Field {
         /** C18: signed grid flow (+ export, − import) at the local meter and on the dashboard. */
         val gridW: Int = 0,
         val dashGridW: Int = 0,
+        /** C10: output of each string input at this time, in the order of [FieldDef.stringLabels]; empty when not split. */
+        val stringW: List<Int> = emptyList(),
         /** C02: panels in the framed group and output per panel; the ambient light is the same for every group. */
         val panels: Int = 0,
         val perPanelW: Int = -1,
@@ -486,6 +500,7 @@ object Field {
                 Sample(
                     key, "${slot.day} ${slot.time}", pvW = slot.pvPowerW, lightWm2 = slot.lightWm2,
                     expectedPvW = v.expectedPvW(slot.lightWm2), low = v.isLow(slot.lightWm2, slot.pvPowerW), day = slot.day, time = slot.time,
+                    stringW = slot.stringW,
                 )
             }
             FieldKind.METER_COMPARE -> {
@@ -519,7 +534,9 @@ object Field {
             FieldKind.SHADE_FRAME -> {
                 val z = f.zones.firstOrNull { it.id == key } ?: return null
                 val w = zoneW(case, z)
-                Sample(key, z.label, pvW = w, lightWm2 = sim.irradianceWm2, panels = z.panels, perPanelW = Math.round(w.toFloat() / z.panels.coerceAtLeast(1)))
+                val panels = zonesForReading(f.zones, z).sumOf { it.panels }
+                val label = if (z.input.isBlank()) z.label else "${z.input} · seen at ${z.label.lowercase()}"
+                Sample(key, label, pvW = w, lightWm2 = sim.irradianceWm2, panels = panels, perPanelW = Math.round(w.toFloat() / panels.coerceAtLeast(1)))
             }
             FieldKind.TRIAL_BENCH -> {
                 if (!key.startsWith("trial:")) return null
@@ -704,18 +721,21 @@ object Field {
         }
     }
 
-    /**
-     * C02 model: clear groups give their full share of what this light normally gives; the shaded groups share the rest
-     * of the inspected output by panel count. The ambient light is the inspected sample's for every group.
-     */
+    private fun zonesForReading(zones: List<FieldZone>, z: FieldZone): List<FieldZone> =
+        if (z.input.isBlank()) listOf(z) else zones.filter { it.input == z.input }
+
+    /** Clear panels contribute their full share. The remaining power is shared by shaded panels. */
     fun zoneW(case: CaseDef, z: FieldZone): Int {
         val zones = case.field?.zones.orEmpty()
         val total = zones.sumOf { it.panels }.coerceAtLeast(1)
         val full = Sim.faulted(case).expectedPvW(case.sim.irradianceWm2).toDouble() / total
-        if (!z.shaded) return Math.round(full * z.panels).toInt()
+        val readingZones = zonesForReading(zones, z)
+        val readingClearW = readingZones.filter { !it.shaded }.sumOf { Math.round(full * it.panels).toInt() }
+        val readingShadedPanels = readingZones.filter { it.shaded }.sumOf { it.panels }
+        if (readingShadedPanels == 0) return readingClearW
         val clearW = zones.filter { !it.shaded }.sumOf { Math.round(full * it.panels).toInt() }
         val shadedPanels = zones.filter { it.shaded }.sumOf { it.panels }.coerceAtLeast(1)
-        return Math.round((case.sim.pvPowerW - clearW).coerceAtLeast(0).toDouble() * z.panels / shadedPanels).toInt()
+        return readingClearW + Math.round((case.sim.pvPowerW - clearW).coerceAtLeast(0).toDouble() * readingShadedPanels / shadedPanels).toInt()
     }
 
     /** "14:20" style clock text for a minute count (wraps past midnight). */
@@ -741,7 +761,7 @@ object Field {
             FieldKind.CLIP_CURVE -> clipVerdict(xs)
             FieldKind.RECOVERY_TIMELINE -> timelineVerdict(xs)
             FieldKind.FLOW_COMPARE -> flowVerdict(xs)
-            FieldKind.SHADE_FRAME -> frameVerdict(xs)
+            FieldKind.SHADE_FRAME -> frameVerdict(f, xs)
             FieldKind.TRIAL_BENCH -> trialVerdict(xs)
             FieldKind.DAYLIGHT_DIAL -> dialVerdict(xs)
             FieldKind.PATH_TRACE -> traceVerdict(xs)
@@ -1088,15 +1108,27 @@ object Field {
     /** C02: per-panel outputs this far apart in the same ambient light are a real difference, not noise. */
     private const val FRAME_GAP = 0.5
 
-    private fun frameVerdict(xs: List<Sample>): Verdict {
-        if (xs.size < 2) return no("Log a second panel group. One reading has nothing to compare with.")
-        val hi = xs.maxBy { it.perPanelW }; val lo = xs.minBy { it.perPanelW }
+    private fun frameVerdict(f: FieldDef, xs: List<Sample>): Verdict {
+        val inputs = f.zones.filter { it.input.isNotBlank() }.associate { it.id to it.input }
+        val readings = if (inputs.isEmpty()) xs else xs.filter { it.key in inputs }.distinctBy { inputs[it.key] }
+        if (readings.size < 2) return no(
+            when {
+                inputs.isEmpty() -> "Log a second panel group. One reading has nothing to compare with."
+                readings.isEmpty() -> "Log a roof zone from each of the inverter's two inputs."
+                else -> "Log a zone on the other inverter input. Zones on the same input share one reading."
+            },
+        )
+        val hi = readings.maxBy { it.perPanelW }
+        val lo = readings.minBy { it.perPanelW }
+        val hiName = inputs[hi.key] ?: "the ${hi.label.lowercase()}"
+        val loName = inputs[lo.key] ?: "the ${lo.label.lowercase()}"
         if (lo.perPanelW >= hi.perPanelW * FRAME_GAP)
-            return no("These groups give about the same output per panel in the same light. Frame another part of the array and compare again.")
+            return no(if (inputs.isEmpty()) "These groups give about the same output per panel in the same light. Frame another part of the array and compare again."
+                else "These inputs give about the same output per panel in the same light. Compare readings with a larger difference.")
         return Verdict(
             true,
-            "Recorded: in the same ${hi.lightWm2} W/m² ambient light, the ${hi.label.lowercase()} gave ${hi.perPanelW} W per panel but the " +
-                "${lo.label.lowercase()} gave only ${lo.perPanelW} W per panel. The light at the sensor is the same, so part of the array " +
+            "Recorded: in the same ${hi.lightWm2} W/m² ambient light, $hiName gave ${hi.perPanelW} W per panel but " +
+                "$loName gave only ${lo.perPanelW} W per panel. The light at the sensor is the same, so part of the array " +
                 "is getting less light than the rest: shade on part of the array.",
         )
     }

@@ -106,7 +106,7 @@ class ClosingCasesTest {
         // Light stays within a narrow band while output swings: the shadow is local, not weather.
         assertTrue(rows.maxOf { it.lightWm2 } - rows.minOf { it.lightWm2 } <= 60)
         val t = Engine.telemetry(c10, s)
-        assertEquals(810, t.lightWm2); assertEquals(1400, t.pvPowerW); assertEquals(800, t.batteryChargeW)
+        assertEquals(810, t.lightWm2); assertEquals(1700, t.pvPowerW); assertEquals(1100, t.batteryChargeW)
     }
 
     @Test fun hiddenShadeVerificationMeasuresPatternAndMatchedLightReference() {
@@ -117,7 +117,7 @@ class ClosingCasesTest {
         assertEquals(Phase.DEBRIEF, s.phase); assertTrue(s.verification!!.passed); assertEquals(100, s.bestScore)
         assertEquals("Low at 12:15 on 3 days · light 760–815 W/m²", reading(s, "Output pattern over time").before)
         assertEquals("13:40: 3000 W at 810 W/m² (normal for the light)", reading(s, "Output pattern over time").after)
-        assertEquals("1400 W at 810 W/m² · 12:15", reading(s, "Solar output").before)
+        assertEquals("1700 W at 810 W/m² · 12:15", reading(s, "Solar output").before)
         assertEquals("3000 W at 810 W/m² · 13:40", reading(s, "Solar output").after)
         assertEquals("810 W/m²", reading(s, "Light reference").before)
         assertTrue(reading(s, "Light reference").after.contains("same reference"))
@@ -305,7 +305,7 @@ class ClosingCasesTest {
 
     @Test fun readoutFollowsTheSharedSimulation() {
         fun items(c: CaseDef, s: MissionState) = readoutItems(c.readout, Engine.telemetry(c, s)).associate { it.label to it.value }
-        assertEquals(mapOf("Light" to "810 W/m²", "Solar" to "1.4 kW", "Battery charging" to "800 W"), items(c10, started(c10)))
+        assertEquals(mapOf("Light" to "810 W/m²", "Solar" to "1.7 kW", "Battery charging" to "1100 W"), items(c10, started(c10)))
         assertEquals("3.0 kW", items(c10, solved(c10))["Solar"])
         assertEquals(mapOf("Solar" to "0.9 kW", "Spare solar" to "0.3 kW", "Battery flow" to "0 W"), items(c12, started(c12)))
         assertEquals("2600 W", items(c12, solved(c12))["Battery charging"])

@@ -33,7 +33,12 @@ data class Telemetry(
     /** Signed grid flow (+ export, − import) at the local meter and on the dashboard, for direction cases (C18); null otherwise. */
     val gridFlowW: Int? = null,
     val dashGridW: Int? = null,
+    /** Who holds charge when a configured or stale limit (not the pack) does it; blank when the pack itself decides. */
+    val holdNote: String = "",
 )
+
+const val HOLD_SITE_LIMIT = "SITE_LIMIT"
+const val HOLD_STALE_LIMIT = "STALE_LIMIT"
 
 /** The single injected fault of a callout. Resolved only by the matching symbolic repair. */
 @Serializable
@@ -122,6 +127,12 @@ data class SimParams(
      * monitoring input does when it is set for a different clamp rating than the clamp fitted. Takes precedence over [sensorBiasW].
      */
     val sensorScalePercent: Int = 0,
+    /**
+     * CONTROLLER_HOLD only: where the 0 A charge limit comes from. Blank = the battery's own controller holds charge.
+     * [HOLD_SITE_LIMIT] = the pack permits charging but the site's configured charge limit is 0 A (C03B);
+     * [HOLD_STALE_LIMIT] = the pack permits charging but the inverter keeps a stale 0 A limit from the link (C15).
+     */
+    val holdSource: String = "",
     /** Service cases only: the verification window is also a clear (comparison) sample, so after-values apply once it has run. */
     val clearAfterRepair: Boolean = false,
     /** Inverter AC rating (W). Above it the model holds output flat however much light there is (C16); 0 = not modelled. */

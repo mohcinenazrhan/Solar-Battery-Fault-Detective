@@ -9,7 +9,7 @@
   "question": "Is the cold still stopping the battery, or something else?",
   "sim": {
     "pvVoltageV": 378, "pvPowerW": 3000, "loadW": 700, "socPercent": 47.0,
-    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "gridConnected": true, "irradianceWm2": 720,
+    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "CONTROLLER_HOLD", "holdSource": "STALE_LIMIT", "gridConnected": true, "irradianceWm2": 720,
     "batteryTempC": 21, "ambientC": 17
   },
   "field": {
@@ -27,8 +27,8 @@
       {"id": "clear", "label": "Cold cleared", "note": "Stored history · 07:10", "source": "history", "time": "07:10", "batteryC": 6,
        "event": "CHG_INHIBIT_COLD cleared", "reason": "Cold reason gone; battery back in range",
        "detail": "The controller's own log. The cold inhibit cleared at 6 °C. From 07:10 the log shows {event} and charging has stayed withheld."},
-      {"id": "found", "label": "Incident", "note": "As found · inspected state", "source": "found"},
-      {"id": "reference", "label": "Reference", "note": "Stored run · same temperature", "source": "reference"}
+      {"id": "found", "label": "Incident", "note": "As found · inspected state", "source": "found", "bmsLimitA": 45, "invLimitA": 0, "invLimitNote": "stamped 07:10 · no battery data since"},
+      {"id": "reference", "label": "Reference", "note": "Stored run · same temperature", "source": "reference", "bmsLimitA": 45, "invLimitA": 45, "invLimitNote": "refreshed every few seconds", "invLimitFresh": true}
     ],
     "interpretations": [
       {"id": "STILL_COLD", "label": "It is still too cold for the battery to charge", "correct": false,
@@ -46,7 +46,7 @@
   "requiredClues": ["PV_AVAILABLE", "BATT_CHARGE_HELD", "HOLD_OUTLASTED_COLD"],
   "clues": [
     {"id": "PV_AVAILABLE", "label": "PV surplus is available", "required": true},
-    {"id": "BATT_CHARGE_HELD", "label": "Battery controller withholds charging", "required": true},
+    {"id": "BATT_CHARGE_HELD", "label": "Charging held at 0 A while the pack is warm", "required": true},
     {"id": "HOLD_OUTLASTED_COLD", "label": "The hold stayed after the cold cleared", "required": true},
     {"id": "BATTERY_WARM", "label": "Battery is at a normal temperature", "required": false}
   ],
@@ -68,7 +68,7 @@
     {"hotspot": "pv", "tool": "multimeter", "question": "Is there spare solar power?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
      "meaning": "The array makes {pvKw} kW against a {loadW} W house load, so there is power to spare."},
     {"hotspot": "battery", "tool": "multimeter", "question": "Is the battery allowed to charge?", "cta": "Check battery permission", "nextLabel": "Next: check battery",
-     "meaning": "The controller {bms} charging at {soc}. Something is holding it back."},
+     "meaning": "The pack is warm and its screen offers charge, yet nothing flows at {soc}. Something between pack and inverter is holding it back."},
     {"hotspot": "battery", "tool": "log", "question": "Did the cold hold ever release?", "cta": "Read battery log", "nextLabel": "Next: read battery log",
      "meaning": "The cold event cleared at 07:10, but {event} has stayed active since. Compare it with the battery temperature."}
   ],
@@ -78,15 +78,15 @@
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Evenly warm. Last night's frost has gone."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults. Output normal since 08:30."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "House feed {loadA} A AC ({loadW} W). Battery charge {chargeW} W. About {surplusKw} kW of surplus is failing to reach the battery.", "clue": "PV_AVAILABLE"},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Charge requests sent every 5 minutes since 07:10. No fresh reply. Inverter status: {event}. Last charge limit received from the battery: 0 A, stamped 07:10. Battery branch path {path}."},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Charge requests sent every 5 minutes since 07:10. No fresh reply. Inverter status: {event}. Last charge limit received from the battery: 0 A, stamped 07:10. Battery data marked stale since 07:10. Battery branch path {path}."},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "PV input {pvV} V DC. Battery input at the inverter: {invBattV} V DC. Pack terminals: {battV} V DC. Inverter display: {inverter}."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal temperature."},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter branches", "text": "The diagram shows the battery branch and control link. Inverter diagnostics show the path is {path} and the inverter is still working to a 0 A charge limit from the battery controller."},
-    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}. The controller {bms} charging.", "clue": "BATT_CHARGE_HELD"},
-    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery controller log", "text": "02:40 CHG_INHIBIT_COLD set at 1 °C. 07:10 cold inhibit cleared at 6 °C. Since 07:10: {event}, never released. The pack's own screen now offers a 45 A charge limit, but the limit the inverter last received is still the 0 A sent during the cold, and that data has not refreshed since 07:10.", "clue": "HOLD_OUTLASTED_COLD"},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, offering a 45 A charge limit. Charge flow is still 0 W.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "battery_log", "hotspot": "battery", "tool": "log", "title": "Battery controller log", "text": "02:40 CHG_INHIBIT_COLD set at 1 °C. 07:10 cold inhibit cleared at 6 °C. Since 07:10 the pack offers a 45 A charge limit, but the inverter still applies the 0 A it received during the cold and reports {event}: its battery data, temperature and charge limit included, has not refreshed since 07:10.", "clue": "HOLD_OUTLASTED_COLD"},
     {"id": "battery_thermal", "hotspot": "battery", "tool": "thermal", "title": "Battery heat", "text": "The casing looks evenly warm. Room sensor: {ambC} °C. BMS screen: battery {battC} °C, well within the charging range.", "clue": "BATTERY_WARM"},
     {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W with {surplusW} W of surplus available."},
-    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "The diagram shows the battery's control and power links. The inverter's battery page shows the BMS {bms} charging and the power path is {path}.", "clue": "BATT_CHARGE_HELD"},
+    {"id": "battery_diagram", "hotspot": "battery", "tool": "diagram", "title": "Battery controller link", "text": "The diagram shows the battery's control and power links. The inverter's battery page still shows the 0 A limit last received at 07:10, so it {bms} charging, and the power path is {path}.", "clue": "BATT_CHARGE_HELD"},
     {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid reading", "text": "AC voltage at the grid connection is normal. Inverter grid status: {grid}."},
     {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Export about {exportW} W.{exportNote}"},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "No grid faults logged."},
@@ -100,7 +100,7 @@
     {"id": "STILL_TOO_COLD", "label": "Still too cold to charge", "correct": false, "feedback": "Not the cold any more. The battery is at {battC} °C and the cold inhibit cleared at 07:10. Something else kept the hold."},
     {"id": "PATH_OPEN", "label": "Interrupted battery path", "correct": false, "feedback": "Not the path. It reads {path}; pack voltage is present at the inverter, which is still holding the 0 A charge limit it received at 07:10."},
     {"id": "TAPER", "label": "Battery nearly full", "correct": false, "feedback": "Not nearly full. State of charge is {soc}, far from the top."},
-    {"id": "HOLD_STUCK", "label": "Charge hold never released", "correct": true, "feedback": "Diagnosis confirmed: the cold inhibit cleared at 07:10, but the controller kept {event} and {bms} charging ever since, even at {battC} °C."}
+    {"id": "HOLD_STUCK", "label": "Charge hold never released", "correct": true, "feedback": "Diagnosis confirmed: the cold inhibit cleared at 07:10, but the inverter kept the stale 0 A limit from the cold, logging {event}, and has held charging ever since, even at {battC} °C."}
   ],
   "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
   "repairs": [
@@ -109,7 +109,7 @@
      "wrongText": "Waiting will not help: the battery is already {battC} °C and the hold is still active. Re-check your evidence."},
     {"id": "REPLACE_PATH", "label": "Replace virtual battery path", "detail": "Symbolic: restore the simulated link between inverter and battery.", "fixes": "PATH_OPEN",
      "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
-     "wrongText": "That did not help: the path already reads {path} and the controller still {bms} charging. Re-check your evidence."},
+     "wrongText": "That did not help: the path already reads {path} and the inverter still holds the stale 0 A limit. Re-check your evidence."},
     {"id": "CLEAR_HOLD", "label": "Clear virtual charge hold", "detail": "Symbolic: restart the simulated controller link so the inverter takes the battery's current charge limit.", "fixes": "CONTROLLER_HOLD",
      "appliedText": "Abstract repair applied: the simulated controller's stuck hold was cleared. The system stays locked out until you verify. No real procedure is shown or implied.",
      "wrongText": "That did not clear the fault. Re-check your evidence."}

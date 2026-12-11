@@ -142,9 +142,9 @@ class FieldBenchTest {
         val s0 = started(c10)
         assertEquals("today-1215", Field.setting(c10, s0).single())
         val now = Field.current(c10, s0)!!
-        assertTrue(now.low); assertEquals(1400, now.pvW); assertEquals(3000, now.expectedPvW)
+        assertTrue(now.low); assertEquals(1700, now.pvW); assertEquals(3000, now.expectedPvW)
         val shades = c10.field!!.slots.filter { it.day == "Mon" }.map { Field.sampleAt(c10, it.id)!!.shade }
-        assertTrue("shadow grows into 12:15 and leaves by 13:40: $shades", shades[2] > 0.5f && shades[1] < 0.15f && shades[4] < 0.05f && shades[3] in 0.1f..0.2f)
+        assertTrue("shadow grows into 12:15 and leaves by 13:40: $shades", shades[2] > 0.35f && shades[1] < 0.15f && shades[4] < 0.05f && shades[3] in 0.1f..0.2f)
         fun record(vararg ids: String) = step(c10, run(c10, s0, *ids.flatMap { listOf(Intent.FieldAdjust(it), Intent.FieldLog) }.toTypedArray()), Intent.FieldRecord)
         assertTrue(record("mon-1030", "mon-1340").state.feedback.contains("None of your samples dips"))
         assertTrue(record("mon-1215", "tue-1215").state.feedback.contains("Every sample you logged dips"))

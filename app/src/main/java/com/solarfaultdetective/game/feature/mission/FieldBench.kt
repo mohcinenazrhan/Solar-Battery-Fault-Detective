@@ -3,6 +3,9 @@ package com.solarfaultdetective.game.feature.mission
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import com.solarfaultdetective.game.core.engine.FieldSlot
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -308,7 +311,7 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect:
     val daySlots = f.slots.filter { it.day == cur.day }
     val idx = daySlots.indexOfFirst { it.id == cur.key }.coerceAtLeast(0)
     val times = f.slots.map { it.time }.distinct().sorted()
-    ShadeScene(case, cur, times.indexOf(cur.time).toFloat() / (times.size - 1).coerceAtLeast(1))
+    ShadeScene(case, cur, times.indexOf(cur.time).toFloat() / (times.size - 1).coerceAtLeast(1), f.stringLabels)
     Spacer(Modifier.height(8.dp))
     // Day selector: keeps the same time on the new day when it exists, otherwise its latest slot.
     Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -355,6 +358,10 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect:
     }
     Spacer(Modifier.height(6.dp))
     Pill(if (cur.low) "LOW FOR THE LIGHT" else "NORMAL FOR THE LIGHT", if (cur.low) Palette.Coral else Palette.Good)
+    if (f.stringLabels.size == 2 && daySlots.any { it.stringW.size == 2 }) {
+        Spacer(Modifier.height(8.dp))
+        StringTraces(f.stringLabels, daySlots, times, cur)
+    }
 }
 
 @Composable
@@ -376,9 +383,17 @@ internal fun Chip(text: String, selected: Boolean, modifier: Modifier, descripti
  * selected time, and the sun's position across the day. Anchors are normalised to the artwork (see ARTWORK.md).
  */
 @Composable
-private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float) {
+private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float, stringLabels: List<String> = emptyList()) {
     val artId = sceneDrawableId(case.scene)
-    val desc = "${cur.label}. ${if (cur.shade > 0.05f) "A shadow covers about ${Math.round(cur.shade * 100)} percent of the array's output" else "The array is in full light"}."
+    // With a two-string split (C10) the shadow is drawn on the string that loses output; otherwise on the array as a whole.
+    val split = stringLabels.size == 2 && cur.stringW.size == 2
+    val lowerLoss = if (split) (1f - cur.stringW[1].toFloat() / cur.stringW[0].coerceAtLeast(1)).coerceIn(0f, 1f) else 0f
+    val desc = "${cur.label}. " + when {
+        split && lowerLoss > 0.05f -> "The chimney shadow lies across the ${stringLabels[1].lowercase()}, which gives ${Math.round((1f - lowerLoss) * 100)} percent of the ${stringLabels[0].lowercase()}'s output"
+        split -> "Both strings are in full light"
+        cur.shade > 0.05f -> "A shadow covers about ${Math.round(cur.shade * 100)} percent of the array's output"
+        else -> "The array is in full light"
+    } + "."
     if (artId == 0) {
         Text(desc, color = Palette.Muted, fontSize = 13.sp)
         return
@@ -405,7 +420,22 @@ private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float) {
             }
             val outline = Path().apply { moveTo(tl.x, tl.y); lineTo(tr.x, tr.y); lineTo(br.x, br.y); lineTo(bl.x, bl.y); close() }
             drawPath(outline, Palette.Gold.copy(alpha = 0.9f), style = Stroke(width = 2.dp.toPx()))
-            if (cur.shade > 0.02f) {
+            if (split) {
+                // The two strings are the two panel rows. A thin rule divides them; the shadow sweeps along the lower row
+                // with the sun and covers more of its cell groups as that string's output falls.
+                val m0 = at(0f, 0.5f); val m1 = at(1f, 0.5f)
+                drawLine(FrameCyan.copy(alpha = 0.9f), m0, m1, strokeWidth = 1.5.dp.toPx(), pathEffect = dash(8f, 6f))
+                if (lowerLoss > 0.02f) {
+                    val width = (0.2f + 0.8f * lowerLoss).coerceAtMost(1f)
+                    val start = (dayFraction * (1f - width)).coerceIn(0f, 1f - width)
+                    val top = 1f - 0.5f * (0.35f + 0.65f * lowerLoss)
+                    val band = Path().apply {
+                        val a = at(start, top); val b = at(start + width, top); val c = at(start + width, 1f); val d = at(start, 1f)
+                        moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
+                    }
+                    drawPath(band, Color(0xFF0B1220).copy(alpha = 0.4f + 0.4f * lowerLoss))
+                }
+            } else if (cur.shade > 0.02f) {
                 // The band deepens up the lower panels and widens with the loss, sweeping with the sun.
                 val depth = (0.25f + cur.shade).coerceAtMost(0.95f)
                 val width = (0.3f + cur.shade).coerceAtMost(1f)
@@ -849,6 +879,8 @@ private fun zoneCenter(z: FieldZone) = roofAt((z.u0 + z.u1) / 2f, (z.v0 + z.v1) 
 private fun FrameBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
     val cur = Field.current(case, state) ?: return
     val zone = f.zones.firstOrNull { it.id == cur.key } ?: return
+    val shadeCoverage = if (zone.shaded) "Tree shadow present" else "Full sun"
+    val hasInput = zone.input.isNotBlank()
     val artId = sceneDrawableId(case.scene)
     var drag by remember { mutableStateOf<Offset?>(null) }
     // The gesture keeps running across zone changes, so it reads the latest selection and callback instead of restarting.
@@ -888,7 +920,7 @@ private fun FrameBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
                 }
                 .semantics(mergeDescendants = true) {
                     contentDescription = "Roof with inspection frame on the ${zone.label.lowercase(Locale.US)} panel group. " +
-                        "Drag the frame or tap a panel group to read it. Group buttons below do the same."
+                        "Drag the frame or tap a panel group to view its shade coverage. Group buttons below do the same."
                     customActions = f.zones.filter { it.id != zone.id }.map { z ->
                         CustomAccessibilityAction("Move frame to ${z.label.lowercase(Locale.US)}") { onSelect(z.id); true }
                     }
@@ -937,22 +969,34 @@ private fun FrameBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
         // Two per row on a phone at normal text; one per row at large text so labels never truncate.
         f.zones.chunked(if (big) 1 else 2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { z -> Chip(z.label, z.id == zone.id, Modifier.weight(1f), "${z.label} panel group") { onSelect(z.id) } }
+                row.forEach { z ->
+                    val description = if (z.input.isBlank()) "${z.label} panel group" else "${z.label} panel group, ${z.input}"
+                    Chip(z.label, z.id == zone.id, Modifier.weight(1f), description) { onSelect(z.id) }
+                }
                 if (row.size == 1 && !big) Spacer(Modifier.weight(1f))
             }
         }
     }
     Spacer(Modifier.height(8.dp))
-    val desc = "${zone.label}, ${cur.panels} panels: ambient light ${cur.lightWm2} watts per square metre, the same for every reading. " +
-        "Group output ${cur.pvW} watts, ${cur.perPanelW} watts per panel."
-    ReadoutRow(
-        desc, big,
-        Triple("AMBIENT LIGHT", "${cur.lightWm2} W/m²", Palette.Text),
-        Triple("GROUP OUTPUT", "${cur.pvW} W", Palette.Gold),
-        Triple("PER PANEL", "${cur.perPanelW} W", Palette.Gold),
-    )
+    Text("Visible shade coverage: $shadeCoverage", color = Palette.Text, fontSize = 13.sp)
+    val source = if (hasInput) "Inverter ${zone.input}" else "${zone.label} panel group"
+    val desc = "$source, ${cur.panels} panels, ${cur.pvW} watts, ${cur.perPanelW} watts per panel. " +
+        "Ambient light ${cur.lightWm2} watts per square metre, the same for every reading."
+    if (hasInput) {
+        Text(
+            "${zone.input} · ${cur.panels} panels · ${cur.pvW} W", color = Palette.Gold, fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 4.dp).clearAndSetSemantics { },
+        )
+    }
+    val readings = buildList {
+        add(Triple("AMBIENT LIGHT", "${cur.lightWm2} W/m²", Palette.Text))
+        if (!hasInput) add(Triple("GROUP OUTPUT", "${cur.pvW} W", Palette.Gold))
+        add(Triple("PER PANEL", "${cur.perPanelW} W", Palette.Gold))
+    }
+    ReadoutRow(desc, big, *readings.toTypedArray())
     Text(
-        "Ambient light is held at the same value for every group, so only the group changes between readings.",
+        if (hasInput) "Power readings come from the inverter. Ambient light stays the same across inputs."
+        else "Ambient light stays the same across panel groups.",
         color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp),
     )
 }
@@ -1152,3 +1196,68 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
 }
 
 private data class Quad(val a: String, val b: String, val c: String, val tint: Color)
+
+/**
+ * The inverter's two string inputs over the selected day (C10): one line per string, the cursor on the selected time. A
+ * recurring shadow shows as one string dropping while the other keeps following the light. Points sit at their clock time
+ * on the span of every logged time, so the same time lines up on every day; a slot without a reading leaves a gap.
+ */
+@Composable
+private fun StringTraces(labels: List<String>, daySlots: List<FieldSlot>, allTimes: List<String>, cur: Field.Sample) {
+    val measurer = rememberTextMeasurer()
+    fun mins(t: String) = t.substringBefore(':').toIntOrNull()?.times(60)?.plus(t.substringAfter(':').toIntOrNull() ?: 0) ?: 0
+    val t0 = allTimes.minOf(::mins); val t1 = allTimes.maxOf(::mins)
+    fun reading(s: FieldSlot, i: Int): Int? = if (s.stringW.size == labels.size) s.stringW[i] else null
+    val top = (daySlots.maxOf { it.stringW.maxOrNull() ?: 0 } * 1.15f).coerceAtLeast(1f)
+    val colors = listOf(Palette.Gold, FrameCyan)
+    val summary = "String inputs on ${cur.day}. " + daySlots.joinToString(". ") { s ->
+        "${s.time}: " + labels.indices.joinToString(", ") { i -> reading(s, i)?.let { "${labels[i]} $it watts" } ?: "${labels[i]} not recorded" }
+    } + ". Selected ${cur.time}."
+    val tick = TextStyle(color = Palette.Muted, fontSize = 11.sp, fontFamily = SolarFonts.Mono)
+    val tickH = with(LocalDensity.current) { measurer.measure("00:00", tick).size.height.toDp() }
+    Column(Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(10.dp)) {
+        Text("INVERTER STRING INPUTS", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            labels.forEachIndexed { i, l ->
+                val w = cur.stringW.getOrNull(i)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).background(colors[i % colors.size], RoundedCornerShape(50)))
+                    Spacer(Modifier.width(6.dp))
+                    Column {
+                        Text(l, color = Palette.Muted, fontSize = 12.sp)
+                        Text(w?.let { kw(it) } ?: "—", color = colors[i % colors.size], fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = SolarFonts.Mono)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Canvas(Modifier.fillMaxWidth().height(100.dp + tickH + 6.dp).semantics { contentDescription = summary }) {
+            val pad = 6.dp.toPx(); val y0 = 6.dp.toPx(); val y1 = size.height - tickH.toPx() - 6.dp.toPx()
+            val span = (size.width - 2 * pad).coerceAtLeast(1f)
+            fun xs(t: String) = pad + if (t1 > t0) span * (mins(t) - t0) / (t1 - t0) else span / 2
+            fun ys(w: Int) = y1 - (w / top) * (y1 - y0)
+            drawLine(Palette.LineSoft, Offset(pad, y1), Offset(pad + span, y1), strokeWidth = 1.dp.toPx())
+            if (daySlots.any { it.time == cur.time }) drawLine(Palette.Text.copy(alpha = 0.7f), Offset(xs(cur.time), y0), Offset(xs(cur.time), y1), strokeWidth = 1.5.dp.toPx())
+            labels.indices.forEach { li ->
+                val c = colors[li % colors.size]
+                daySlots.zipWithNext().forEach { (a, b) ->
+                    val wa = reading(a, li); val wb = reading(b, li)
+                    if (wa != null && wb != null) drawLine(c, Offset(xs(a.time), ys(wa)), Offset(xs(b.time), ys(wb)), strokeWidth = 3.dp.toPx())
+                }
+                daySlots.forEach { s -> reading(s, li)?.let { drawCircle(c, if (s.time == cur.time) 5.dp.toPx() else 3.dp.toPx(), Offset(xs(s.time), ys(it))) } }
+            }
+            // Time labels: measured, kept inside the canvas, and skipped where they would collide with the previous one.
+            var lastRight = Float.NEGATIVE_INFINITY
+            daySlots.forEach { s ->
+                val t = measurer.measure(s.time, tick)
+                if (t.size.width > size.width) return@forEach
+                val x = (xs(s.time) - t.size.width / 2f).coerceIn(0f, size.width - t.size.width)
+                if (x >= lastRight + 4.dp.toPx()) {
+                    drawText(t, topLeft = Offset(x, y1 + 4.dp.toPx()))
+                    lastRight = x + t.size.width
+                }
+            }
+        }
+    }
+}

@@ -181,6 +181,9 @@ internal fun ColdLogBench(case: CaseDef, f: FieldDef, state: MissionState, onSel
                 monitor()
             }
             Spacer(Modifier.height(8.dp))
+            // The pack has stood in the cold all night, so casing and cells read alike (see the battery thermal observation).
+            PackThermal(surfaceC = cur.battC, cellC = cur.battC, minC = case.sim.chargeMinTempC)
+            Spacer(Modifier.height(8.dp))
             // Legend, native so it scales with text; wraps rather than scrolls.
             FlowRow(
                 Modifier.fillMaxWidth().clearAndSetSemantics { },

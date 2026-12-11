@@ -187,6 +187,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
         Overlay.SystemInfo -> SystemInfoSheet(
             Engine.telemetry(case, state),
             showBms = Engine.bmsRevealed(case, state),
+            showHold = Engine.holdRevealed(case, state),
         ) { overlay = Overlay.None }
         Overlay.Hint -> SolarSheet({ overlay = Overlay.None }) {
             HintPanel(state) { dispatch(Intent.RequestHint) }

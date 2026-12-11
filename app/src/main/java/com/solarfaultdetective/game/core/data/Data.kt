@@ -54,15 +54,15 @@ private data class SnapshotV2(val version: Int = SnapshotCodec.VERSION, val acti
  *    v1/v2 saves have their measurements refreshed to that model on load when the cases are given (see [ModelRefresh]).
  */
 object SnapshotCodec {
-    const val VERSION = 4
-    /** Versions 2 and 3 share the current shape; their measurements come from older models and are re-read on load. */
-    private val SAME_SHAPE = setOf(2, 3)
+    const val VERSION = 5
+    /** Versions 2 to 4 share the current shape; their measurements come from older models and are re-read on load. */
+    private val SAME_SHAPE = setOf(2, 3, 4)
 
     fun encode(p: SavedProgress): String =
         json.encodeToString(SnapshotV2.serializer(), SnapshotV2(VERSION, p.activeCaseId, p.states))
 
     /**
-     * Returns null when the text is corrupt or from an unknown version. With [cases], a save from before v4 has its saved
+     * Returns null when the text is corrupt or from an unknown version. With [cases], a save from before v5 has its saved
      * measurements re-read from the current model; without them (or for a case no longer bundled) states load as saved.
      */
     fun decode(text: String, cases: List<CaseDef> = emptyList()): SavedProgress? = try {

@@ -23,18 +23,30 @@ class ShadeFrameTest {
         val f = c02.field!!
         assertEquals(FieldKind.SHADE_FRAME, f.kind)
         assertEquals("LOCAL_SHADE", f.clue); assertTrue(f.clue in c02.requiredClues)
-        val xs = f.zones.map { Field.sampleAt(c02, it.id)!! }
-        // Every group reads at the same ambient light, and the groups add up to the HUD's PV output.
-        assertTrue(xs.all { it.lightWm2 == c02.sim.irradianceWm2 })
-        assertEquals(Engine.telemetry(c02, started(c02)).pvPowerW, xs.sumOf { it.pvW })
-        // A clear group gives its full share of what this light normally gives; shaded groups give far less per panel.
-        val clear = xs.single { s -> f.zones.first { it.id == s.key }.let { !it.shaded } }
-        assertEquals(Math.round(Sim.faulted(c02).expectedPvW(820) / 12.0).toInt(), clear.perPanelW)
-        assertTrue(xs.filter { it !== clear }.all { it.perPanelW < clear.perPanelW / 2 })
+        assertEquals(12, f.zones.sumOf { it.panels })
+        val shaded = listOf("upper_west", "lower_west", "lower_east").map { Field.sampleAt(c02, it)!! }
+        val clear = Field.sampleAt(c02, "upper_east")!!
+        assertTrue(shaded.all { it.pvW == 100 && it.panels == 9 && it.perPanelW == 11 && it.label.startsWith("Input 1 · seen at ") })
+        assertEquals(800, clear.pvW)
+        assertEquals(3, clear.panels)
+        assertEquals(267, clear.perPanelW)
+        assertEquals("Input 2 · seen at upper row, east", clear.label)
+        assertTrue((shaded + clear).all { it.lightWm2 == 820 })
+        assertEquals(Engine.telemetry(c02, started(c02)).pvPowerW, shaded.first().pvW + clear.pvW)
         // Every option a player can pick is authored and exactly one is right.
         assertEquals(1, f.interpretations.count { it.correct })
         assertTrue(f.question.isNotBlank())
         for (ch in f.interpretations) assertFalse(Engine.render(c02, ch.feedback).contains('{'))
+    }
+
+    @Test fun unnamedZonesStillReportTheirOwnPanelGroup() {
+        val field = c02.field!!
+        val legacy = c02.copy(field = field.copy(zones = field.zones.map { it.copy(input = "") }))
+        val west = Field.sampleAt(legacy, "upper_west")!!
+        assertEquals("Upper row, west", west.label)
+        assertEquals(3, west.panels)
+        assertEquals(33, west.pvW)
+        assertTrue(Field.verdict(legacy, log(legacy, started(legacy), "upper_west", "upper_east")).ok)
     }
 
     @Test fun freshRunNeedsTheFrameForTheShadeClue() {
@@ -52,11 +64,12 @@ class ShadeFrameTest {
     @Test fun wrongComparisonIsInconclusiveAndAwardsNothing() {
         val one = log(c02, started(c02), "upper_west")
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), Engine.reduce(c02, one, Intent.FieldRecord).outcome)
-        // Two shaded groups in the same light look alike: nothing to record, and the answer is not given away.
+        // Two logged zones on Input 1 still represent one inverter reading.
         val alike = log(c02, started(c02), "upper_west", "lower_east")
         val st = Engine.reduce(c02, alike, Intent.FieldRecord)
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), st.outcome)
         assertFalse(st.state.fieldAsk)
+        assertTrue(st.state.feedback.contains("other inverter input"))
         assertFalse(st.state.feedback.lowercase().contains("shade"))
         // Interpreting without a valid comparison is refused.
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), Engine.reduce(c02, alike, answer02).outcome)
@@ -81,7 +94,8 @@ class ShadeFrameTest {
         assertEquals(Outcome.Accepted, right.outcome)
         assertEquals(listOf("LOCAL_SHADE"), right.state.fieldClues)
         assertFalse(right.state.fieldAsk)
-        assertTrue(right.state.fieldRecord, right.state.fieldRecord.contains("267 W per panel") && right.state.fieldRecord.contains("37 W per panel"))
+        assertTrue(right.state.fieldRecord, right.state.fieldRecord.contains("Input 2 gave 267 W per panel") &&
+            right.state.fieldRecord.contains("Input 1 gave only 11 W per panel"))
         // Changing the readings needs a fresh comparison check.
         assertFalse(run(c02, asked.state, Intent.FieldAdjust("upper_west"), Intent.FieldLog).fieldAsk)
         assertFalse(run(c02, asked.state, Intent.FieldClear).fieldAsk)

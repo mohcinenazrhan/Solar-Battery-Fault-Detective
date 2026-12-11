@@ -528,7 +528,7 @@ private fun MeasuredPanel(readings: List<com.solarfaultdetective.game.core.engin
 }
 
 @Composable
-internal fun SystemInfoSheet(t: Telemetry, showBms: Boolean, onClose: () -> Unit) {
+internal fun SystemInfoSheet(t: Telemetry, showBms: Boolean, showHold: Boolean = false, onClose: () -> Unit) {
     val statusColor = when (t.inverterStatus) { "WARNING", "GRID WAIT" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
     SolarSheet(onDismiss = onClose) {
         SheetTitle("System info", "Synthetic readings from the simulated house") {
@@ -549,7 +549,8 @@ internal fun SystemInfoSheet(t: Telemetry, showBms: Boolean, onClose: () -> Unit
             }
             if (t.profileText.isNotBlank()) InfoRow("Control profile", t.profileText)
             // The permission reading is hidden until the player has read it, so the HUD never leaks the cause.
-            if (showBms) InfoRow("Battery permission", if (t.bmsAllowsCharging) "Permits charging" else "Withholds charging", last = true)
+            if (showBms && showHold && t.holdNote.isNotBlank()) InfoRow("Charge permission", t.holdNote, Palette.Caution, last = true)
+            else if (showBms) InfoRow("Battery permission", if (t.bmsAllowsCharging) "Permits charging" else "Withholds charging", last = true)
             else InfoRow("Battery permission", "Not read yet", Palette.Muted, last = true)
         }
     }

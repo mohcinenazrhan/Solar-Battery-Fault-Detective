@@ -111,15 +111,18 @@ class SnapshotCodecTest {
             fieldRecord = solved.fieldRecord.replace("450 W", "400 W"), bestScore = 97,
         )
         assertTrue(old.verification!!.readings.any { "400 W" in it.before }); assertTrue("400 W" in old.fieldRecord)
-        val v2 = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old))).replace("\"version\":4", "\"version\":2")
+        val v2 = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old))).replace("\"version\":5", "\"version\":2")
         val back = SnapshotCodec.decode(v2, listOf(c08))!!.states.getValue("C08")
         assertEquals(solved.verification!!.readings, back.verification!!.readings)
         assertEquals(solved.fieldRecord, back.fieldRecord)
         // Only measurements change: phase, choices and best score are the player's.
         assertEquals(Phase.DEBRIEF, back.phase); assertEquals(97, back.bestScore); assertEquals(old.selectedChecks, back.selectedChecks)
         // A v3 save predates the clamp-rating and resized-inverter models, so it is re-read too.
-        val v3old = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old))).replace("\"version\":4", "\"version\":3")
+        val v3old = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old))).replace("\"version\":5", "\"version\":3")
         assertEquals(solved.fieldRecord, SnapshotCodec.decode(v3old, listOf(c08))!!.states.getValue("C08").fieldRecord)
+        // A v4 save predates per-input C02 readings, per-string C10 readings and the site / stale limit wording.
+        val v4old = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old))).replace("\"version\":5", "\"version\":4")
+        assertEquals(solved.fieldRecord, SnapshotCodec.decode(v4old, listOf(c08))!!.states.getValue("C08").fieldRecord)
         // A current save is trusted as written.
         val v3 = SnapshotCodec.encode(SavedProgress("C08", mapOf("C08" to old)))
         assertEquals(old, SnapshotCodec.decode(v3, listOf(c08))!!.states.getValue("C08"))

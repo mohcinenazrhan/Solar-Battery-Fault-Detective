@@ -52,7 +52,16 @@ class SimView(
     }
     val profileText: String get() = if (profileMismatch) params.profileLoaded else params.profileCommissioned
     val pathClosed: Boolean get() = !(faultActive && params.fault == FaultKind.PATH_OPEN)
+    /** Whether charging is allowed overall: the pack's own permission and any configured or received charge limit. */
     val bmsPermits: Boolean get() = !(faultActive && params.fault == FaultKind.CONTROLLER_HOLD) && tempOk
+    /** The pack's own permission only. With a site or stale limit holding (see [SimParams.holdSource]) the pack still permits. */
+    val packPermits: Boolean get() = tempOk && !(faultActive && params.fault == FaultKind.CONTROLLER_HOLD && params.holdSource.isBlank())
+    /** Plain text naming what holds charge when it is a limit rather than the pack; blank otherwise. */
+    val holdNote: String get() = if (!(faultActive && params.fault == FaultKind.CONTROLLER_HOLD) || !tempOk) "" else when (params.holdSource) {
+        HOLD_SITE_LIMIT -> "Pack permits · site charge limit 0 A"
+        HOLD_STALE_LIMIT -> "Pack permits · inverter keeps a stale 0 A limit"
+        else -> ""
+    }
 
     /** What the array would deliver at its maximum power point in this sample, before anything limits it. */
     private val mppPvW: Int get() = if (after && params.afterPvPowerW >= 0) params.afterPvPowerW else params.pvPowerW
@@ -205,7 +214,7 @@ class SimView(
     fun telemetry() = Telemetry(
         pvVoltageV = pvVoltageV, pvPowerW = pvPowerW, loadW = servedLoadW,
         socPercent = socPercent, inverterStatus = inverterStatus, gridConnected = gridConnected,
-        bmsAllowsCharging = bmsPermits, batteryChargeW = chargeW, exportW = exportW,
+        bmsAllowsCharging = bmsPermits, batteryChargeW = chargeW, exportW = exportW, holdNote = holdNote,
         feedAgeText = if (feedFault) age(feedAgeMin) else "",
         gatewayLoadW = if (feedFault) gatewayLoadW else -1,
         lightWm2 = lightWm2,
@@ -261,7 +270,7 @@ class SimView(
 
     /** Short controller status used by the optional verification check. */
     fun controllerStatus(): String =
-        "path ${if (pathClosed) "closed" else "open"} · BMS ${if (bmsPermits) "permits" else "holds"}"
+        "path ${if (pathClosed) "closed" else "open"} · " + holdNote.ifBlank { "BMS ${if (bmsPermits) "permits" else "holds"}" }
 
     /** Replaces simulation tokens in authored text with values from this state. */
     fun fill(template: String): String {
@@ -393,6 +402,7 @@ object Sim {
     private fun permission(v: SimView) = when {
         v.bmsPermits -> "Active"
         !v.tempOk -> "Withheld (battery below allowed range)"
+        v.holdNote.isNotBlank() -> "Withheld (${v.holdNote.substringAfter("· ")})"
         else -> "Withheld"
     }
 
