@@ -520,4 +520,15 @@ class FinalChaptersCasesTest {
         assertNull(Field.logBlocked(c03b, paired))
         assertNotNull(Field.logBlocked(c03b, run(c03b, paired, Intent.FieldAdjust(line))))
     }
+
+    /** Each bench with its own Log button shows a refused log right under that button (one note per button). */
+    @Test fun ownLogBenchesShowRefusalsInline() {
+        val dir = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+            .resolve("com/solarfaultdetective/game/feature/mission")
+        val src = dir.listFiles()!!.filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        val buttons = Regex("onClick = onLog,|\\) \\{ onLog\\(\\) \\}").findAll(src).count()
+        val notes = Regex("^\\s*LogRefusalNote\\(\\)$", RegexOption.MULTILINE).findAll(src).count()
+        assertEquals(FieldKind.entries.count { com.solarfaultdetective.game.feature.mission.benchHasOwnLog(it) }, buttons)
+        assertEquals(buttons, notes)
+    }
 }

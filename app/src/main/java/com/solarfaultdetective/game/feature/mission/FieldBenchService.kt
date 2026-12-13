@@ -252,6 +252,7 @@ internal fun ChronologyBench(
                 if (logged) "Logged · ${cur.label}" else "Log board · ${cur.label.substringAfter("· ")}", Modifier.fillMaxWidth().padding(top = 4.dp),
                 icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
             )
+            LogRefusalNote()
 
             Spacer(Modifier.height(12.dp))
             Text("EVIDENCE TRAY", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
@@ -509,6 +510,7 @@ internal fun AnalyzerBench(case: CaseDef, f: FieldDef, state: MissionState, onLo
                 if (loggedHere) "Logged · ${mode.label}" else "Log ${mode.label.lowercase()}", Modifier.fillMaxWidth().padding(top = 8.dp),
                 icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
             )
+            LogRefusalNote()
 
             Spacer(Modifier.height(12.dp))
             Text("SELECTOR POSITIONS", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })

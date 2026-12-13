@@ -26,6 +26,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.drawText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +84,19 @@ private fun signed(w: Int) = (if (w > 0) "+" else "") + "$w W"
 
 /** True once the bench clue is held in this run (from the bench, or from an older save's observation). */
 internal fun benchDone(case: CaseDef, s: MissionState) = case.field?.let { it.clue in Engine.cluesFound(case, s) } == true
+
+/** A refused log on a bench with its own Log control, shown right under that control (see [LogRefusalNote]). */
+internal val LocalLogRefusal = compositionLocalOf<String?> { null }
+
+/** The engine's reason for a refused log, placed under a bench's own Log button so it shows where the player tapped. */
+@Composable
+internal fun LogRefusalNote() {
+    val reason = LocalLogRefusal.current ?: return
+    FeedbackPanel(
+        "Not conclusive yet", Modifier.fillMaxWidth().padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        tone = Tone.Caution, body = reason,
+    )
+}
 
 /** Bench kinds that draw their own Log control, so the sheet footer must not add a second one. */
 internal fun benchHasOwnLog(kind: FieldKind): Boolean = kind in setOf(
@@ -143,7 +158,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     val boardRefused = boardAction && state.feedback.isNotBlank() && state.fieldSetting == before
     val captureAction = f.kind == FieldKind.CHARGE_TRACE && acted && last is Intent.FieldPlace
     val captureRefused = captureAction && state.feedback.isNotBlank() && state.fieldSetting == before
-    // A refused log's caution lands below the bench: each refused tap asks once for it to be scrolled into view.
+    // On footer-log benches a refused log's caution lands below the bench: each refused tap asks once for it to be
+    // scrolled into view. Benches with their own Log button show the refusal under it instead (LogRefusalNote).
     // The request is consumed when served and dropped by any other action, so it never fires for later feedback.
     var refusalTap by remember { mutableIntStateOf(0) }
     var scrollPending by remember { mutableStateOf(false) }
@@ -152,7 +168,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     fun log() {
         val refused = Field.logBlocked(case, state) != null
         act(Intent.FieldLog, if (refused) Tone.Caution else Tone.Neutral)
-        if (refused) { refusalTap++; scrollPending = true }
+        if (refused && !benchHasOwnLog(f.kind)) { refusalTap++; scrollPending = true }
     }
     // Mat actions: the engine leaves the setting untouched when it refuses a card; a repeated export check is not a refusal.
     val matAction = f.kind == FieldKind.PROFILE_MAT && acted && (last is Intent.FieldPlace || last == Intent.FieldAdjust(Field.EXPORT))
@@ -160,39 +176,45 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         (last is Intent.FieldPlace || before.getOrNull(2) != Field.EXPORT)
     SolarSheet(onDismiss = onClose) {
         SheetTitle(f.title, f.intro) { Pill(if (done) "RECORDED" else "VIRTUAL", if (done) Palette.Good else Palette.Steel) }
-        when (f.kind) {
-            FieldKind.LOAD_TOGGLE -> LoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.TIME_SCRUB -> TimeBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.METER_COMPARE -> MeterBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.CLIP_CURVE -> CurveBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.FLOW_COMPARE -> FlowBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.SHADE_FRAME -> FrameBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.TRIAL_BENCH -> TrialBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.DAYLIGHT_DIAL -> DialBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.REFERENCE_LOAD -> ReferenceLoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.GRID_PROBE -> GridStationBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.ENERGY_LEDGER -> EnergyLedgerBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.CHRONOLOGY -> ChronologyBench(
-                case, f, state, rejection = if (boardRefused) state.feedback else null,
-                onPlace = { entry, slot -> before = state.fieldSetting; act(Intent.FieldPlace(entry, slot)) },
-                onMove = { id -> before = state.fieldSetting; act(Intent.FieldAdjust(id)) },
-                onLog = { log() },
-            )
-            FieldKind.CONTROLLER_ANALYZER -> AnalyzerBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.TEMP_LOG -> ColdLogBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.CHARGE_TRACE -> ChargeRecorderBench(
-                case, f, state,
-                onCursor = { act(Intent.FieldAdjust(it)) },
-                onCapture = { point, slot -> before = state.fieldSetting; act(Intent.FieldPlace(point, slot)) },
-            )
-            FieldKind.PROFILE_MAT -> ProfileMatBench(
-                case, f, state, rejection = if (matRefused) state.feedback else null,
-                onPlace ={ card, slot -> before = state.fieldSetting; act(Intent.FieldPlace(card, slot)) },
-                onExport = { before = state.fieldSetting; act(Intent.FieldAdjust(Field.EXPORT)) },
-            )
+        // A refused log on a bench with its own Log button is shown under that button, not in the panel below.
+        val logRefusal = state.feedback.takeIf {
+            benchHasOwnLog(f.kind) && acted && last == Intent.FieldLog && tone == Tone.Caution && it.isNotBlank()
+        }
+        CompositionLocalProvider(LocalLogRefusal provides logRefusal) {
+            when (f.kind) {
+                FieldKind.LOAD_TOGGLE -> LoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.TIME_SCRUB -> TimeBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.METER_COMPARE -> MeterBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.CLIP_CURVE -> CurveBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.FLOW_COMPARE -> FlowBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.SHADE_FRAME -> FrameBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.TRIAL_BENCH -> TrialBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.DAYLIGHT_DIAL -> DialBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.REFERENCE_LOAD -> ReferenceLoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.GRID_PROBE -> GridStationBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.ENERGY_LEDGER -> EnergyLedgerBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.CHRONOLOGY -> ChronologyBench(
+                    case, f, state, rejection = if (boardRefused) state.feedback else null,
+                    onPlace = { entry, slot -> before = state.fieldSetting; act(Intent.FieldPlace(entry, slot)) },
+                    onMove = { id -> before = state.fieldSetting; act(Intent.FieldAdjust(id)) },
+                    onLog = { log() },
+                )
+                FieldKind.CONTROLLER_ANALYZER -> AnalyzerBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+                FieldKind.TEMP_LOG -> ColdLogBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                FieldKind.CHARGE_TRACE -> ChargeRecorderBench(
+                    case, f, state,
+                    onCursor = { act(Intent.FieldAdjust(it)) },
+                    onCapture = { point, slot -> before = state.fieldSetting; act(Intent.FieldPlace(point, slot)) },
+                )
+                FieldKind.PROFILE_MAT -> ProfileMatBench(
+                    case, f, state, rejection = if (matRefused) state.feedback else null,
+                    onPlace ={ card, slot -> before = state.fieldSetting; act(Intent.FieldPlace(card, slot)) },
+                    onExport = { before = state.fieldSetting; act(Intent.FieldAdjust(Field.EXPORT)) },
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         val current = Field.current(case, state)
@@ -214,7 +236,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.
         if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question), f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
         // A refused mat action is shown inline under the slots instead.
-        if (acted && state.feedback.isNotBlank() && !matRefused && !boardRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
+        if (acted && state.feedback.isNotBlank() && logRefusal == null && !matRefused && !boardRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord
             val bringLog = remember { BringIntoViewRequester() }
             LaunchedEffect(refusalTap) { if (scrollPending) { scrollPending = false; bringLog.bringIntoView() } }
@@ -834,6 +856,7 @@ private fun TimelineBench(case: CaseDef, f: FieldDef, state: MissionState, onLog
         if (loggedHere) "Flagged · ${cur.time} logged" else "Log ${cur.time} reading", Modifier.fillMaxWidth().padding(top = 6.dp),
         icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
     )
+    LogRefusalNote()
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StateFace(
@@ -1120,6 +1143,7 @@ private fun TrialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: (
         if (logged) "Logged · ${cur.label}" else "Log this trial", Modifier.fillMaxWidth().padding(top = 4.dp),
         icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
     )
+    LogRefusalNote()
     Spacer(Modifier.height(8.dp))
     val big = LocalDensity.current.fontScale >= 1.3f
     val spare = Field.spareW(cur)

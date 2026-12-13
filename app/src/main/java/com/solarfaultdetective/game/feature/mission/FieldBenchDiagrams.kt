@@ -162,6 +162,7 @@ internal fun DialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: (
         if (cur.key in logged) "Logged · ${cur.time}" else "Log ${cur.time} sample", Modifier.fillMaxWidth().padding(top = 6.dp),
         icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
     )
+    LogRefusalNote()
     Spacer(Modifier.height(8.dp))
     val big = LocalDensity.current.fontScale >= 1.3f
     ReadoutRow(
@@ -314,6 +315,7 @@ internal fun TraceBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: 
         if (cur.key in loggedKeys) "Logged · ${cur.label}" else "Log ${cur.label.lowercase()}", Modifier.fillMaxWidth().padding(top = 6.dp),
         icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
     )
+    LogRefusalNote()
     Spacer(Modifier.height(8.dp))
     val big = LocalDensity.current.fontScale >= 1.3f
     val tint = if (cur.linkOk) Palette.Good else Palette.Coral
@@ -444,4 +446,5 @@ internal fun RequestBench(case: CaseDef, f: FieldDef, state: MissionState, onLog
         },
         Modifier.fillMaxWidth().padding(top = 8.dp), icon = IconKind.Notebook, minHeight = MissionCtaHeight,
     ) { onLog() } // the engine refuses an unpaired request and says why
+    LogRefusalNote()
 }

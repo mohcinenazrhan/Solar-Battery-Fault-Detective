@@ -155,6 +155,7 @@ internal fun GridStationBench(case: CaseDef, f: FieldDef, state: MissionState, o
                 if (loggedHere) "Logged · ${cur.label}" else "Log ${ports[portIdx].label.lowercase()} · ${condition.label.lowercase()}",
                 Modifier.fillMaxWidth().padding(top = 8.dp), icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
             )
+            LogRefusalNote()
             // Once the comparison is on record, the player can watch what the return of the utility looks like.
             if (state.fieldRecord.isNotBlank()) ReconnectTracks(
                 clockMinus(case.sim.afterTimeLabel, RECONNECT_DELAY_MIN), case.sim.afterTimeLabel, RECONNECT_DELAY_MIN, case.sim.afterPvPowerW,
@@ -360,6 +361,7 @@ internal fun EnergyLedgerBench(case: CaseDef, f: FieldDef, state: MissionState, 
                 if (loggedHere) "Logged · ${cur.label}" else "Log ${cur.label}", Modifier.fillMaxWidth().padding(top = 8.dp),
                 icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
             )
+            LogRefusalNote()
             Spacer(Modifier.height(8.dp))
             MonitorPanel(
                 "Window ${cur.fromTime} to ${cur.toTime}, ${Field.hoursText(mins)}, average ${Field.kwText(avgW)}. Energy used ${Field.kwhText(cur.energyWh)}. " +

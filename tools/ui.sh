@@ -39,8 +39,10 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
  save-restore) "$ADB" $S shell am force-stop $PKG; "$ADB" $S exec-in run-as $PKG tar xf - < .scratch/save_backup.tar && "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null && echo "restored";;
  bench) [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo 'usage: tools/ui.sh bench "Ch N" "<case title>" (add ", Callout A|B" for case 3)'; exit 2; }
       "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; sleep 5
-      "$0" find "Casebook" >/dev/null || exit 1
-      "$ADB" $S shell input swipe 900 800 100 800 300; sleep 1; "$0" tap "$2" >/dev/null
+      "$0" find "Casebook" >/dev/null || { echo "Casebook button not found on the home screen"; exit 1; }
+      "$ADB" $S shell input swipe 900 800 100 800 300; sleep 1
+      "$0" dump | grep -q "^$2 @" || { echo "chapter tab not found: $2"; exit 1; }
+      "$0" tap "$2" >/dev/null
       # Case cards: "<Start|Resume|Replay|Results> <title>…", matched literally (titles may contain ? or parentheses).
       T="$3"; cards(){ "$0" dump | awk -v t="$T" '{ l = tolower($0); n = split("start resume replay results", v, " ")
         for (i = 1; i <= n; i++) if (index(l, v[i] " " tolower(t)) == 1) { print; break } }'; }
@@ -55,7 +57,7 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
       # Case 3 has two callouts with the same title; one may be off screen, so insist on the callout suffix.
       case "$hits" in *", Callout "*) case "$3" in *Callout*) ;; *) echo "case 3 has two callouts: add \", Callout A\" or \", Callout B\""; exit 1;; esac;; esac
       [ "$(printf '%s\n' "$hits" | wc -l)" -eq 1 ] || { echo "ambiguous case title, add more of the label:"; printf '%s\n' "$hits"; exit 1; }
-      case "$hits" in Results*|Replay*) echo "case is solved or diagnosed, no bench to open: $hits"; exit 1;; esac
+      case "$hits" in Results*) echo "case is diagnosed or solved (Results card), no bench to open: $hits"; exit 1;; esac
       "$ADB" $S shell input tap $(printf '%s' "$hits" | sed 's/.* @ //'); sleep 4
       "$0" dump | grep -q "^Pause mission" || { echo "the case did not open"; exit 1; }
       for i in 1 2 3 4 5 6; do
