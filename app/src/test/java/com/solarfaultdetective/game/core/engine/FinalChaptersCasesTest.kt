@@ -484,4 +484,35 @@ class FinalChaptersCasesTest {
         val c14 = cases.single { it.field?.kind == FieldKind.CHRONOLOGY }
         assertNotNull(Field.logBlocked(c14, started(c14)))
     }
+
+    /**
+     * Log preconditions: the four refusals keep their wording, every log in a correct run is allowed (so partial and
+     * complete settings both behave), and un-pairing a C03B line blocks the log again.
+     */
+    @Test fun logPreconditionsAcrossARun() {
+        val messages = mapOf(
+            FieldKind.PROFILE_MAT to "Place a card in both slots first.",
+            FieldKind.CHARGE_TRACE to "Capture a level in both slot A and slot B first.",
+            FieldKind.REQUEST_STEPS to "Pick a log line to pair with the request first.",
+            FieldKind.CHRONOLOGY to "Place at least one evidence entry on the board first.",
+        )
+        for ((kind, start) in messages) {
+            val c = cases.first { it.field?.kind == kind }
+            val step = Engine.reduce(c, started(c), Intent.FieldLog)
+            assertTrue(kind.name, step.outcome is Outcome.Rejected)
+            assertTrue(step.state.feedback, step.state.feedback.startsWith(start))
+        }
+        for (c in cases.filter { it.field?.kind in messages.keys }) {
+            var s = started(c)
+            for (i in Field.demo(c)) {
+                if (i == Intent.FieldLog) assertNull("${c.id} demo log blocked", Field.logBlocked(c, s))
+                s = Engine.reduce(c, s, i).state
+            }
+        }
+        val c03b = cases.single { it.field?.kind == FieldKind.REQUEST_STEPS }
+        val line = c03b.field!!.logLines.first().id
+        val paired = run(c03b, started(c03b), Intent.FieldAdjust(line))
+        assertNull(Field.logBlocked(c03b, paired))
+        assertNotNull(Field.logBlocked(c03b, run(c03b, paired, Intent.FieldAdjust(line))))
+    }
 }

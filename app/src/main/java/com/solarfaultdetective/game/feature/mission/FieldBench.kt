@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -144,7 +145,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     val captureRefused = captureAction && state.feedback.isNotBlank() && state.fieldSetting == before
     fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; dispatch(i) }
     // A refused log (the engine says why) is shown as a caution, the same on every bench.
-    fun log() = act(Intent.FieldLog, if (Field.logBlocked(case, state) != null) Tone.Caution else Tone.Neutral)
+    var logTaps by remember { mutableIntStateOf(0) }
+    fun log() { logTaps++; act(Intent.FieldLog, if (Field.logBlocked(case, state) != null) Tone.Caution else Tone.Neutral) }
     // Mat actions: the engine leaves the setting untouched when it refuses a card; a repeated export check is not a refusal.
     val matAction = f.kind == FieldKind.PROFILE_MAT && acted && (last is Intent.FieldPlace || last == Intent.FieldAdjust(Field.EXPORT))
     val matRefused = matAction && state.feedback.isNotBlank() && state.fieldSetting == before &&
@@ -207,6 +209,9 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         // A refused mat action is shown inline under the slots instead.
         if (acted && state.feedback.isNotBlank() && !matRefused && !boardRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord
+            // A log refusal lands below the bench; scroll it into view on every refused tap so it never seems ignored.
+            val bringLog = remember { BringIntoViewRequester() }
+            LaunchedEffect(logTaps) { if (logTaps > 0 && tone == Tone.Caution) bringLog.bringIntoView() }
             FeedbackPanel(
                 when {
                     recorded -> "New clue recorded"
@@ -217,7 +222,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
                     tone == Tone.Caution -> "Not conclusive yet"
                     else -> "Bench"
                 },
-                Modifier.padding(top = 10.dp),
+                Modifier.padding(top = 10.dp).bringIntoViewRequester(bringLog),
                 tone = if (recorded) Tone.Success else if (captureRefused) Tone.Caution else if (matAction || captureAction || boardAction) Tone.Neutral else tone,
                 body = state.feedback,
             )

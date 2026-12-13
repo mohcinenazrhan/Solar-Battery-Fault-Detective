@@ -37,19 +37,32 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
  save-fresh) [ -s .scratch/save_backup.tar ] || { echo "run save-backup first"; exit 1; }
       "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell run-as $PKG rm -f files/mission_snapshot.json; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; echo "fresh mission save";;
  save-restore) "$ADB" $S shell am force-stop $PKG; "$ADB" $S exec-in run-as $PKG tar xf - < .scratch/save_backup.tar && "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null && echo "restored";;
- bench) "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; sleep 5
+ bench) [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo 'usage: tools/ui.sh bench "Ch N" "<case title>" (add ", Callout A|B" for case 3)'; exit 2; }
+      "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; sleep 5
       "$0" find "Casebook" >/dev/null || exit 1
       "$ADB" $S shell input swipe 900 800 100 800 300; sleep 1; "$0" tap "$2" >/dev/null
+      # Case cards: "<Start|Resume|Replay|Results> <title>…", matched literally (titles may contain ? or parentheses).
+      T="$3"; cards(){ "$0" dump | awk -v t="$T" '{ l = tolower($0); n = split("start resume replay results", v, " ")
+        for (i = 1; i <= n; i++) if (index(l, v[i] " " tolower(t)) == 1) { print; break } }'; }
       for i in 1 2 3 4 5 6 7 8; do
-        if dump | grep -qiE -- "(Start|Resume|Replay) $3"; then break; fi
-        "$ADB" $S shell input swipe 540 1650 540 900 600; sleep 1
+        hits=$(cards)
+        # A card clipped at the screen edge dumps as "@ 0 0": keep scrolling until it is fully on screen.
+        if [ -n "$hits" ] && ! printf '%s' "$hits" | grep -q '@ 0 0$'; then break; fi
+        "$ADB" $S shell input swipe 540 1500 540 1000 400; sleep 1
       done
-      "$ADB" $S shell input swipe 540 1500 540 1000 400; sleep 1  # lift a card found at the bottom edge into view
-      for v in Resume Start Replay; do dump | grep -qi -- "$v $3" && { "$0" tap "$v $3" >/dev/null; break; }; done; sleep 4
+      [ -n "$hits" ] || { echo "case not found: $3"; exit 1; }
+      [ "$(printf '%s\n' "$hits" | wc -l)" -eq 1 ] || { echo "ambiguous case title, add more of the label:"; printf '%s\n' "$hits"; exit 1; }
+      case "$hits" in Results*|Replay*) echo "case is solved or diagnosed, no bench to open: $hits"; exit 1;; esac
+      "$ADB" $S shell input tap $(printf '%s' "$hits" | sed 's/.* @ //'); sleep 4
+      "$0" dump | grep -q "^Pause mission" || { echo "the case did not open"; exit 1; }
       for i in 1 2 3 4 5 6; do
         xy=$("$0" dump | grep -m1 -E '^Open [^.]* @' | sed 's/.* @ //')
-        [ -n "$xy" ] && { "$ADB" $S shell input tap $xy; sleep 2; echo "opened bench at $xy"; exit 0; }
+        if [ -n "$xy" ]; then
+          "$ADB" $S shell input tap $xy; sleep 2
+          "$0" dump | grep -q "^Close sheet" && { echo "opened bench"; exit 0; }
+          echo "tapped the bench button but no sheet opened (case past inspection?)"; exit 1
+        fi
         "$ADB" $S shell input swipe 540 1300 540 600 300; sleep 1
-      done; echo "no bench button found"; exit 1;;
+      done; echo "no bench button found (case past inspection?)"; exit 1;;
  font) "$ADB" $S shell settings put system font_scale "${2:-1.0}" && echo "font_scale ${2:-1.0}";;
 esac
