@@ -5,8 +5,8 @@
   "guidedDefault": false,
   "title": "C18 · The Reversed Reading",
   "briefing": "Bright midday, battery full, and the homeowner's dashboard says the house is {dashFlow} from the grid. When the oven and heat pump run it says the opposite. Inspect the virtual utility bay, find which way power really flows, then work out what the dashboard is doing with it. Everything here is a simulation.",
-  "symptom": "The dashboard shows grid import and export the wrong way round.",
-  "question": "Why does the dashboard show the grid flowing the wrong way?",
+  "symptom": "The dashboard's grid reading disagrees with what the house is doing.",
+  "question": "Why does the dashboard's grid reading disagree with the house?",
   "verifyHint": "Prove the direction is right at two operating points, one exporting and one importing, and that the dashboard's numbers add up with solar and the house.",
   "scene": "scene_utility_bay",
   "afterScene": "scene_utility_bay",
@@ -23,7 +23,14 @@
     "title": "Flow compare",
     "intro": "Set the virtual house to a modelled operating point and read the dashboard's grid figure beside the local meter's. Log each point and compare direction and size. Nothing at the real house is switched.",
     "cta": "Open flow compare",
-    "instruction": "Open flow compare. Log one point where the house exports and one where it imports, then record how the dashboard's direction compares with the local meter.",
+    "instruction": "Open flow compare. Log one point where the house exports and one where it imports, then record how the dashboard's direction compares with the local meter and say what it shows.",
+    "question": "At each point the dashboard and the local meter show the same amount of power. What does the direction tell you?",
+    "interpretations": [
+      {"id": "FROZEN", "label": "The dashboard is stuck on an old reading", "correct": false, "feedback": "An old reading would not change. The dashboard changed when you moved from one point to the other."},
+      {"id": "OFFSET", "label": "The dashboard adds a fixed amount to every reading", "correct": false, "feedback": "A fixed offset keeps the same gap at every point. Here the size matches the meter each time; only the direction differs."},
+      {"id": "METER_BACKWARDS", "label": "The dashboard's direction is right and the local meter is backwards", "correct": false, "feedback": "The local meter agrees with solar output less house load at both points, so its direction is the real one. The dashboard is the odd one out."},
+      {"id": "SIGN_SWAPPED", "label": "The dashboard reports import as export and export as import", "correct": true, "feedback": "Right: same size, opposite direction at both points. The reading's sign is reversed."}
+    ],
     "levels": [
       {"id": "light", "label": "Light use", "loadW": 900},
       {"id": "oven", "label": "Oven on", "loadW": 3100},
@@ -59,7 +66,7 @@
     {"hotspot": "inverter", "tool": "clamp", "question": "Does the rest of the house back up the meter?", "cta": "Check the flows", "nextLabel": "Next: check the flows",
      "meaning": "Solar {pvW} W less the house {loadW} W, with the battery idle, leaves {exportW} W that must leave the house. That matches the local meter."},
     {"hotspot": "gateway", "tool": "multimeter", "question": "How does the dashboard compare in both directions?", "cta": "Read the dashboard", "nextLabel": "Next: read the dashboard",
-     "meaning": "The dashboard says {dashFlow} while the meter reads {localFlow}: the same size, the opposite way."}
+     "meaning": "The dashboard says {dashFlow} while the meter reads {localFlow}: Compare how the two readings relate at a second operating point."}
   ],
   "observations": [
     {"id": "meter_multimeter", "hotspot": "meter", "tool": "multimeter", "title": "Local meter", "text": "Local meter display: {localFlow}. The arrow points out to the grid and the export register is counting up.", "clue": "LOCAL_EXPORT"},
@@ -75,7 +82,7 @@
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. No warning light."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Normal warmth."},
     {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Dashboard grid figure", "text": "Dashboard: house {dashFlow}. Local meter: {localFlow}. With the oven and heat pump on, the dashboard says {loadedDashFlow} while the meter reads {loadedLocalFlow}.", "clue": "DASH_REVERSED"},
-    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Gateway log", "text": "Samples every few seconds, newest {gwAge} old. Event: {event} (synthetic code): the grid channel reports import while the inverter is exporting, and export while the house is importing.", "clue": "FEED_LIVE"},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Gateway log", "text": "Samples every few seconds, newest {gwAge} old. Event: {event} (synthetic code). Grid channel samples arrive normally.", "clue": "FEED_LIVE"},
     {"id": "gateway_visual", "hotspot": "gateway", "tool": "visual", "title": "Gateway at a glance", "text": "Power and data lights blinking normally: the feed is live."},
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway sources", "text": "The dashboard's grid figure comes from the gateway's own grid channel, not from the local meter's display. On real systems a mirrored grid reading usually means that channel's current clamp faces the wrong way or its direction setting is wrong."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding."},

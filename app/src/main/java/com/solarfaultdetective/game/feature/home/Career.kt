@@ -33,7 +33,7 @@ internal fun badgeCounts(cases: List<CaseDef>, states: Map<String, MissionState>
 /** Career medals with the pack's medal art. Each is earned from real saved progress. */
 internal enum class CareerMedal(val title: String, val requirement: String, val art: String) {
     FIRST_DIAGNOSIS("First Diagnosis", "Solve any callout", "medal_first_diagnosis"),
-    BATTERY_INVESTIGATOR("Battery Investigator", "Solve every Battery Mysteries case and both C03 callouts", "medal_battery_investigator"),
+    BATTERY_INVESTIGATOR("Battery Investigator", "Solve every Battery Behaviour case and both C03 callouts", "medal_battery_investigator"),
     SAFE_OPERATOR("Safe Operator", "Solve every case that needs a virtual repair", "medal_safe_operator"),
     EVIDENCE_HUNTER("Evidence Hunter", "Use all six tools and every kind of equipment", "medal_evidence_hunter"),
     CLEAN_SWEEP("Clean Sweep", "Score 100 on any callout", "medal_clean_sweep"),

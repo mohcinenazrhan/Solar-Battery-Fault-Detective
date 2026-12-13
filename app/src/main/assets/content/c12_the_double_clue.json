@@ -69,11 +69,11 @@
     {"hotspot": "pv", "tool": "multimeter", "question": "Is the array making what this light should give?", "cta": "Check solar output", "nextLabel": "Next: check solar output",
      "meaning": "The array gives {pvKw} kW, but {irr} W/m² normally gives about {afterPvKw} kW. Output is low for the light."},
     {"hotspot": "pv", "tool": "thermal", "question": "Is something covering part of the array?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
-     "meaning": "A cool band crosses part of the array while the rest is warm: those cells get less light. That explains the low output."},
+     "meaning": "A cool band crosses part of the array while the rest is warm: those cells get less light. Use the trial bench to see how much of the missing output it accounts for."},
     {"hotspot": "inverter", "tool": "clamp", "question": "Is there spare solar, and where does it go?", "cta": "Check the power flow", "nextLabel": "Next: check the power flow",
-     "meaning": "Solar {pvW} W less the {loadW} W house load leaves {surplusW} W spare, yet the battery takes {chargeW} W. Shade does not explain that."},
+     "meaning": "Solar {pvW} W less the {loadW} W house load leaves {surplusW} W spare, yet the battery takes {chargeW} W. Keep this in mind: the trial bench will show whether one cause or two is at work."},
     {"hotspot": "battery", "tool": "log", "question": "Why does the battery take nothing?", "cta": "Read battery events", "nextLabel": "Next: read battery events",
-     "meaning": "The log reads {event}: the controller {bms} charging but the path to the battery is {path}."}
+     "meaning": "The log reads {event}: the controller {bms} charging and the battery path reads {path}. Test each change on its own at the trial bench."}
   ],
   "observations": [
     {"id": "weather_multimeter", "hotspot": "weather", "tool": "multimeter", "title": "Light sensor", "text": "Weather display: {time}, light {irr} W/m². Clear and bright.", "clue": "LIGHT_BRIGHT"},

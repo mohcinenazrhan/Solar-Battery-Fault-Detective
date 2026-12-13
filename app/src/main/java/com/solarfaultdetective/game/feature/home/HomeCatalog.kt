@@ -20,27 +20,32 @@ internal data class RoadmapChapter(val number: Int, val title: String, val art: 
 
 private data class PreviewCase(val number: Int, val title: String)
 
-private data class PreviewChapter(val number: Int, val title: String, val cases: List<PreviewCase>)
+private data class PreviewChapter(val number: Int, val title: String, val art: String, val cases: List<PreviewCase>)
 
-/** Six authored chapters covering eighteen cases (three each). Preview titles are working names and promise no mechanics. */
+/**
+ * Six authored chapters covering eighteen cases (three each), ordered so difficulty rises along the route and every case
+ * that combines earlier ideas comes after them (C02→C10→C12, C03→C14, C07→C15, C04→C11→C18, C04 and C06→C17).
+ * Case ids, saves and [ScenarioLoader.FILES] order are untouched; only map position changes. [art] names the chapter crest.
+ * Preview titles are working names and promise no mechanics.
+ */
 private val PREVIEW = listOf(
-    PreviewChapter(1, "First Signals", listOf(
+    PreviewChapter(1, "First Signals", "home_chapter_01", listOf(
         PreviewCase(1, "No Sun, No Solar?"), PreviewCase(2, "The Shaded Roof"), PreviewCase(3, "Battery Not Charging"),
     )),
-    PreviewChapter(2, "The Inverter Files", listOf(
-        PreviewCase(4, "Sensor Gone Silent"), PreviewCase(5, "The Inverter Warning"), PreviewCase(6, "Grid Not Available"),
+    PreviewChapter(2, "Battery Behaviour", "home_chapter_03", listOf(
+        PreviewCase(9, "Unexpected House Load"), PreviewCase(8, "Battery Nearly Full"), PreviewCase(7, "Cold Battery Morning"),
     )),
-    PreviewChapter(3, "Battery Mysteries", listOf(
-        PreviewCase(7, "Cold Battery Morning"), PreviewCase(8, "Battery Nearly Full"), PreviewCase(9, "Unexpected House Load"),
+    PreviewChapter(3, "Inverter and Grid", "home_chapter_02", listOf(
+        PreviewCase(4, "Sensor Gone Silent"), PreviewCase(6, "Grid Not Available"), PreviewCase(5, "The Inverter Warning"),
     )),
-    PreviewChapter(4, "Lost Production", listOf(
-        PreviewCase(10, "The Hidden Shade"), PreviewCase(11, "Conflicting Readings"), PreviewCase(16, "Flat at Noon"),
+    PreviewChapter(4, "Power Over Time", "home_chapter_04", listOf(
+        PreviewCase(16, "Flat at Noon"), PreviewCase(13, "The Evening Drain"), PreviewCase(10, "The Hidden Shade"),
     )),
-    PreviewChapter(5, "Final Diagnosis", listOf(
-        PreviewCase(12, "The Double Clue"), PreviewCase(17, "Back Online, Still Dark"), PreviewCase(18, "The Reversed Reading"),
+    PreviewChapter(5, "When Readings Disagree", "home_chapter_05", listOf(
+        PreviewCase(17, "Back Online, Still Dark"), PreviewCase(11, "Conflicting Readings"), PreviewCase(18, "The Reversed Reading"),
     )),
-    PreviewChapter(6, "Field Service", listOf(
-        PreviewCase(13, "The Evening Drain"), PreviewCase(14, "After the Service Visit"), PreviewCase(15, "The Hold That Stayed"),
+    PreviewChapter(6, "Final Diagnosis", "home_chapter_06", listOf(
+        PreviewCase(14, "After the Service Visit"), PreviewCase(12, "The Double Clue"), PreviewCase(15, "The Hold That Stayed"),
     )),
 )
 
@@ -54,7 +59,7 @@ internal fun roadmap(cases: List<CaseDef>): List<RoadmapChapter> {
     val byNumber = cases.mapNotNull { c -> caseNumber(c.id)?.let { it to c } }.groupBy({ it.first }, { it.second })
     return PREVIEW.map { ch ->
         RoadmapChapter(
-            ch.number, ch.title, "home_chapter_%02d".format(Locale.US, ch.number),
+            ch.number, ch.title, ch.art,
             ch.cases.map { pc ->
                 val live = byNumber[pc.number].orEmpty()
                 RoadmapCase(pc.number, live.firstOrNull()?.shortTitle ?: pc.title, "home_case_%02d".format(Locale.US, pc.number), live)

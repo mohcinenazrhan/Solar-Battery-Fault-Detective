@@ -135,12 +135,12 @@ private fun AtlasHeader(solved: Int, live: Int, previews: Int) {
     }
 }
 
-/** Five chapter crests; scrolls sideways when the screen is narrow or text is large. Selection never leaves this screen. */
+/** One crest per chapter; scrolls sideways when the screen is narrow or text is large. Selection never leaves this screen. */
 @Composable
 private fun ChapterSelector(chapters: List<RoadmapChapter>, states: Map<String, MissionState>, selectedNumber: Int, onSelect: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Equal-weight tabs when all five fit at 56dp or more; otherwise scroll sideways at 64dp minimum width.
-        val fitsAll = maxWidth >= 312.dp && LocalDensity.current.fontScale <= 1.3f
+        // Equal-weight tabs when every chapter fits at 48dp or more (8dp gaps); otherwise scroll sideways at 64dp minimum width.
+        val fitsAll = maxWidth >= 48.dp * chapters.size + 8.dp * (chapters.size - 1) && LocalDensity.current.fontScale <= 1.3f
         val rowModifier = if (fitsAll) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
         Row(rowModifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             chapters.forEachIndexed { i, ch ->

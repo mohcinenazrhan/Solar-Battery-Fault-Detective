@@ -32,9 +32,16 @@
     "kind": "TIME_SCRUB",
     "clue": "DIP_RECURS",
     "title": "Day timeline",
-    "intro": "Logged production for the last days. Scrub the timeline to watch the chimney shadow cross the panels while the inverter's two string inputs update, log samples, and compare times that had the same light.",
+    "intro": "Logged production for the last days. Scrub the timeline to watch the array while the inverter's two string inputs update, log samples, and compare times that had the same light.",
     "cta": "Open day timeline",
-    "instruction": "Open the day timeline. Log the dip on two different days at the same time, plus a normal time with matching light, then record the pattern.",
+    "instruction": "Open the day timeline. Log the dip on two different days at the same time, plus a normal time with matching light, then record the pattern and say what it shows.",
+    "question": "Output fell at the same time on two days while the light stayed about the same, and was normal at another time with matching light. What does that show?",
+    "interpretations": [
+      {"id": "PASSING_CLOUD", "label": "Clouds passed over at that time", "correct": false, "feedback": "Clouds would lower the light reading too, and would not come back at the same time each day. The light stayed steady through the dip."},
+      {"id": "FAILED_STRING", "label": "Part of the array has failed", "correct": false, "feedback": "A failed string would stay low all day. Output was normal at another time with the same light, so the panels still work."},
+      {"id": "INVERTER_LIMIT", "label": "The inverter is clipping at its rated power", "correct": false, "feedback": "A cap flattens output at the inverter's rating whenever the light is high. This dip falls far below what the same light gives at other times."},
+      {"id": "RECURRING_SHADE", "label": "Something shades part of the array at the same time every day", "correct": true, "feedback": "Right: same time, same light, same loss. A fixed object's shadow comes back with the sun's position."}
+    ],
     "stringLabels": ["Upper string", "Lower string"],
     "slots": [
       {"id": "mon-1030", "day": "Mon", "time": "10:30", "lightWm2": 760, "pvPowerW": 2800, "stringW": [1400, 1400]},

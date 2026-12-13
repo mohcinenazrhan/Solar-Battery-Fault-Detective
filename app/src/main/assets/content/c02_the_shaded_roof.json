@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "id": "C02",
   "callout": "",
-  "guidedDefault": false,
+  "guidedDefault": true,
   "title": "C02 · The Shaded Roof",
   "briefing": "A homeowner says the panels make only {pvKw} kW at {time}, even though the day looks bright. Inspect the virtual house, gather three independent facts, then decide what is holding production down. Everything here is a simulation.",
   "symptom": "Solar output is low in bright midday light.",

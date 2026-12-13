@@ -23,7 +23,14 @@
     "title": "Meter compare",
     "intro": "Set the virtual house to a modelled load level and read the dashboard feed beside the local meter. Log a pair at each level and compare them: does the gap stay the same, or does it grow with the load? Nothing at the real house is switched.",
     "cta": "Open meter compare",
-    "instruction": "Open meter compare. Log the dashboard and local meter as a pair at two load levels at least 0.5 kW apart, then record how the gap behaves as the load changes.",
+    "instruction": "Open meter compare. Log the dashboard and local meter as a pair at two load levels at least 0.5 kW apart, then record how the gap behaves as the load changes and say what it shows.",
+    "question": "Both numbers moved when the load changed, and the dashboard's error followed a fixed rule against the meter. What does that show?",
+    "interpretations": [
+      {"id": "STALE_FEED", "label": "The dashboard is showing an old sample", "correct": false, "feedback": "An old sample would not move. The dashboard changed every time you changed the load."},
+      {"id": "DIFFERENT_CIRCUITS", "label": "The meter and the dashboard measure different circuits", "correct": false, "feedback": "Different circuits would not keep the same rule between them every time you change the house load. Both follow the same circuit, so one reading is off by a steady rule. Check the local cross-checks to see which."},
+      {"id": "EXTRA_APPLIANCE", "label": "The dashboard counts an extra appliance the meter misses", "correct": false, "feedback": "An extra appliance would add the same watts at every load. Check whether the dashboard's error stays the same size or keeps the same ratio as the load changes."},
+      {"id": "SOURCE_SENSOR", "label": "The dashboard's own sensor misreads in a consistent way", "correct": true, "feedback": "Right: the feed is fresh and follows the load, but its source sensor turns every reading the same wrong way."}
+    ],
     "levels": [
       {"id": "quiet", "label": "Quiet house", "loadW": 1500},
       {"id": "kettle", "label": "Microwave on", "loadW": 2400},
@@ -56,13 +63,13 @@
     {"hotspot": "gateway", "tool": "multimeter", "question": "Is the dashboard number old?", "cta": "Read dashboard", "nextLabel": "Next: read the dashboard feed",
      "meaning": "The dashboard shows {gwLoadW} W, stamped {gwAge}. It is a fresh sample, so age is not the problem."},
     {"hotspot": "gateway", "tool": "log", "question": "Where does the dashboard get its number?", "cta": "Read the feed source", "nextLabel": "Next: read the feed source",
-     "meaning": "The feed takes its load from source clamp channel 2. Its rating setting does not match the clamp fitted, so it reads {scaleX} the local meter."},
+     "meaning": "The feed takes its load from source clamp channel 2. Compare its readings with the local meter at different loads to see how they differ."},
     {"hotspot": "meter", "tool": "clamp", "question": "Which number does the rest of the house back up?", "cta": "Cross-check the meter", "nextLabel": "Next: cross-check the meter",
      "meaning": "Solar {pvW} W less battery charge {chargeW} W gives {loadW} W, matching the local meter, not the dashboard."}
   ],
   "observations": [
     {"id": "gateway_multimeter", "hotspot": "gateway", "tool": "multimeter", "title": "Dashboard feed", "text": "Dashboard shows house load {gwLoadW} W, stamped {gwAge}. The feed is live and current.", "clue": "FEED_FRESH"},
-    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Feed source", "text": "Feed source: clamp channel 2 (virtual). Samples arrive every few seconds. Event: {event}. Channel 2 is set for a larger clamp rating than the clamp recorded at commissioning, so every reading comes out {scaleX} the local meter. The gateway's other inputs agree with the meter.", "clue": "SOURCE_SENSOR"},
+    {"id": "gateway_log", "hotspot": "gateway", "tool": "log", "title": "Feed source", "text": "Feed source: clamp channel 2 (virtual). Samples arrive every few seconds. Event: {event}. Channel 2 rating setting differs from the clamp recorded at commissioning. The gateway's other inputs agree with the local meter.", "clue": "SOURCE_SENSOR"},
     {"id": "gateway_diagram", "hotspot": "gateway", "tool": "diagram", "title": "Gateway sources", "text": "The gateway takes its house-load number from source clamp channel 2. The local meter measures the same circuit separately and also reports to the gateway.", "clue": "SOURCE_SENSOR"},
     {"id": "gateway_clamp", "hotspot": "gateway", "tool": "clamp", "title": "Gateway flow", "text": "Nothing to measure: the gateway carries data, not house power."},
     {"id": "gateway_thermal", "hotspot": "gateway", "tool": "thermal", "title": "Gateway heat", "text": "Normal warmth. It is powered and responding."},

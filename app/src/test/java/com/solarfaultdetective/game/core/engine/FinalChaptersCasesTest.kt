@@ -8,9 +8,10 @@ import com.solarfaultdetective.game.feature.home.roadmap
 import com.solarfaultdetective.game.feature.home.totalCases
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
-/** C16–C18: Chapter 4 and 5 completion cases, their three new benches, and the continuity of everything already shipped. */
+/** C16–C18 cases, their three new benches, and the continuity of everything already shipped. */
 class FinalChaptersCasesTest {
     private val c16 = loadCase("c16_flat_at_noon.json")
     private val c17 = loadCase("c17_back_online_still_dark.json")
@@ -45,14 +46,15 @@ class FinalChaptersCasesTest {
         val map = roadmap(cases)
         assertEquals(listOf(3, 3, 3, 3, 3, 3), map.map { it.cases.size })
         assertEquals(18, map.totalCases()); assertEquals(18, map.playableCases())
-        assertEquals(listOf(10, 11, 16), map[3].cases.map { it.number })
-        assertEquals(listOf(12, 17, 18), map[4].cases.map { it.number })
+        // Difficulty-ordered route: every chapter's cases, then the crest each chapter shows.
+        assertEquals(listOf(listOf(1, 2, 3), listOf(9, 8, 7), listOf(4, 6, 5), listOf(16, 13, 10), listOf(17, 11, 18), listOf(14, 12, 15)),
+            map.map { ch -> ch.cases.map { it.number } })
+        assertEquals((1..18).toList(), map.flatMap { ch -> ch.cases.map { it.number } }.sorted())
+        assertEquals(listOf("home_chapter_01", "home_chapter_03", "home_chapter_02", "home_chapter_04", "home_chapter_05", "home_chapter_06"),
+            map.map { it.art })
         assertEquals(listOf("Flat at Noon", "Back Online, Still Dark", "The Reversed Reading"),
-            listOf(map[3].cases[2], map[4].cases[1], map[4].cases[2]).map { it.title })
-        assertEquals(listOf("home_case_16", "home_case_17", "home_case_18"), listOf(map[3].cases[2], map[4].cases[1], map[4].cases[2]).map { it.thumb })
-        // Other chapters unchanged.
-        assertEquals(listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9), listOf(13, 14, 15)),
-            listOf(0, 1, 2, 5).map { i -> map[i].cases.map { it.number } })
+            listOf(map[3].cases[0], map[4].cases[0], map[4].cases[2]).map { it.title })
+        assertTrue(map.all { ch -> ch.cases.all { it.thumb == "home_case_%02d".format(it.number) } })
     }
 
     @Test fun authoredToSpec() {
@@ -163,7 +165,9 @@ class FinalChaptersCasesTest {
         val same = record(c18, "light", "oven")
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), same.outcome)
         assertTrue(same.state.feedback.contains("same way"))
-        val ok = record(c18, "oven", "heavy")
+        val asked = record(c18, "oven", "heavy")
+        assertEquals(Outcome.Accepted, asked.outcome); assertTrue(asked.state.fieldAsk)
+        val ok = Engine.reduce(c18, asked.state, Intent.FieldInterpret(Field.answer(c18)!!.id))
         assertEquals(Outcome.Accepted, ok.outcome)
         assertTrue(ok.state.fieldRecord.contains("not a fixed offset"))
         // Bench readings outside inspection are refused.
@@ -279,5 +283,47 @@ class FinalChaptersCasesTest {
         assertEquals("C03", back.activeCaseId)
         assertEquals(mid, back.states.getValue("C03")); assertEquals(90, back.states.getValue("C03B").bestScore)
         for (c in all) assertNull(back.states[c.id])
+    }
+
+    /** Difficulty pass: C10, C11 and C18 benches ask what the comparison shows, and a wrong reading costs a point without recording. */
+    @Test fun laterBenchesAskForAnInterpretation() {
+        for (id in listOf("C10", "C11", "C18")) {
+            val c = cases.single { it.id == id }; val f = c.field!!
+            assertEquals(id, 1, f.interpretations.count { it.correct }); assertTrue(id, f.interpretations.size >= 4 && f.question.isNotBlank())
+            val demo = Field.demo(c)
+            val asked = run(c, started(c), *demo.dropLast(1).toTypedArray())
+            assertTrue(id, asked.fieldAsk); assertFalse(id, f.clue in Engine.cluesFound(c, asked))
+            val wrong = Engine.reduce(c, asked, Intent.FieldInterpret(f.interpretations.first { !it.correct }.id))
+            assertEquals(id, Outcome.Rejected(Reject.MISREAD), wrong.outcome); assertEquals(id, 1, wrong.state.fieldWrong.size)
+            assertFalse(id, f.clue in Engine.cluesFound(c, wrong.state))
+            assertEquals(id, 1, wrong.state.fieldWrong.size - asked.fieldWrong.size) // counted as a slip in Engine.scoreBreakdown efficiency
+            // Logging a new reading withdraws the question until the comparison is recorded again.
+            assertFalse(id, run(c, asked, Intent.FieldClear).fieldAsk)
+            assertTrue(id, f.clue in Engine.cluesFound(c, run(c, wrong.state, demo.last())))
+            for (ch in f.interpretations) assertFalse("$id ${ch.id}", Engine.render(c, ch.feedback).contains('{'))
+        }
+    }
+
+    /** Difficulty pass: early guidance on, and no symptom, guide or log line states the answer before the proof. */
+    @Test fun textNoLongerGivesAnswersAway() {
+        fun case(id: String) = cases.single { it.id == id }
+        assertTrue(case("C02").guidedDefault)
+        assertFalse(case("C18").symptom.contains("wrong way")); assertFalse(case("C18").question.contains("wrong way"))
+        assertFalse(case("C12").guide.any { "explains" in it.meaning || "does not explain" in it.meaning })
+        assertFalse(case("C15").observations.single { it.id == "battery_log" }.text.contains("still applies"))
+        assertTrue(case("C15").guide.any { "open path" in it.meaning })
+        // Guide meanings and history must not cite an event the battery log no longer shows.
+        val c15 = case("C15")
+        assertFalse(c15.guide.single { it.tool == "log" && it.hotspot == "battery" }.meaning.contains("{event}"))
+        assertFalse(c15.guide.any { "{path}" in it.meaning })
+        assertFalse(Json.encodeToString(CaseDef.serializer(), c15).contains("From 07:10 the log shows"))
+        // C11 and C18 guide and log lines give readings, not the cause.
+        for (id in listOf("C11", "C18")) {
+            val c = case(id)
+            val texts = c.guide.map { it.meaning } + c.observations.filter { it.hotspot == "gateway" }.map { it.text }
+            for (t in texts) assertFalse("$id: $t", t.contains("{scaleX}") || t.contains("the opposite way") || t.contains("reports import while"))
+        }
+        // C10's question holds whether the normal sample was before or after the dip.
+        assertFalse(case("C10").field!!.question.contains("later"))
     }
 }

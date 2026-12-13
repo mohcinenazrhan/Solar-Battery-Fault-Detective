@@ -26,6 +26,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.drawText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,10 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -1070,12 +1075,16 @@ private fun TrialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: (
 /** Asked once the logged readings make a valid comparison. Each option is a 48 dp radio row; wrong picks stay marked. */
 @Composable
 private fun InterpretPanel(question: String, f: FieldDef, state: MissionState, onPick: (String) -> Unit) {
+    // The question appears below the record button: scroll it into view and announce it so TalkBack and large-font players find it.
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { bring.bringIntoView() }
     Column(
-        Modifier.fillMaxWidth().padding(top = 10.dp).panel(Radius.Large, border = Palette.Accent.copy(alpha = 0.8f)).padding(12.dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp).bringIntoViewRequester(bring).panel(Radius.Large, border = Palette.Accent.copy(alpha = 0.8f)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("YOUR READING", color = Palette.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
-        Text(question.ifBlank { "What do your readings show?" }, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(question.ifBlank { "What do your readings show?" }, color = Palette.Text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             f.interpretations.forEach { c ->
                 val ruled = c.id in state.fieldWrong

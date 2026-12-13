@@ -4,7 +4,7 @@ import com.solarfaultdetective.game.core.data.ScenarioLoader
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Chapter 6 (C13-C15) golden sequences: wrong guess, evidence gate, safety gate, wrong repair, verification, misleading clues. */
+/** C13-C15 golden sequences: wrong guess, evidence gate, safety gate, wrong repair, verification, misleading clues. */
 class FieldServiceCasesTest {
     private val c13 = loadCase("c13_the_evening_drain.json")
     private val c14 = loadCase("c14_after_the_service_visit.json")
