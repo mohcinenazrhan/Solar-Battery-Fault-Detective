@@ -31,8 +31,10 @@ class TrialsAndRecoveryTest {
         val one = logs(c17, started(c17), "m0730")
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), Engine.reduce(c17, one, Intent.FieldRecord).outcome)
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), Engine.reduce(c17, one, answer17).outcome)
-        // A valid pair (outage + after restore) asks first; nothing is recorded yet.
-        val asked = Engine.reduce(c17, logs(c17, started(c17), "m0730", "m0830"), Intent.FieldRecord)
+        // One moment after the restore can't tell a slow feed from a stuck one.
+        assertTrue(Engine.reduce(c17, logs(c17, started(c17), "m0730", "m0830"), Intent.FieldRecord).state.feedback.contains("later moment"))
+        // A valid set (outage + two after restore, inverter running) asks first; nothing is recorded yet.
+        val asked = Engine.reduce(c17, logs(c17, started(c17), "m0730", "m0805", "m0830"), Intent.FieldRecord)
         assertTrue(asked.state.fieldAsk); assertTrue(asked.state.fieldClues.isEmpty())
         val wrong = Engine.reduce(c17, asked.state, Intent.FieldInterpret("UTILITY_OUT"))
         assertEquals(Outcome.Rejected(Reject.MISREAD), wrong.outcome)
@@ -43,7 +45,7 @@ class TrialsAndRecoveryTest {
         assertEquals(listOf("FEED_FROZEN"), right.state.fieldClues)
         assertTrue(right.state.fieldRecord.contains("06:12"))
         // Changing the logged moments needs a fresh comparison.
-        assertFalse(run(c17, asked.state, Intent.FieldAdjust("m0805"), Intent.FieldLog).fieldAsk)
+        assertFalse(run(c17, asked.state, Intent.FieldAdjust("m0810"), Intent.FieldLog).fieldAsk)
     }
 
     @Test fun recoveryNeutralSamplesCarryTimestampAndAge() {
@@ -56,7 +58,7 @@ class TrialsAndRecoveryTest {
     @Test fun c17GatedProgressAndDailyAreUnchanged() {
         // A save from before interpretations: bench still open with logged moments, selected moment kept.
         val json = """{"version":2,"activeCaseId":"C17","cases":{"C17":{"phase":"INSPECT","fieldGated":true,
-            "fieldSamples":["m0730","m0830"],"fieldSetting":["m0805"]}}}"""
+            "fieldSamples":["m0730","m0805","m0830"],"fieldSetting":["m0805"]}}}"""
         val s = SnapshotCodec.decode(json)!!.states.getValue("C17")
         assertEquals(listOf("m0805"), Field.setting(c17, s)); assertFalse(s.fieldAsk)
         val rec = run(c17, s, Intent.FieldRecord, answer17)

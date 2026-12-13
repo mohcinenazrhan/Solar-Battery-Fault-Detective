@@ -127,6 +127,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         FieldKind.GRID_PROBE -> f.conditions.size * f.links.size
         // The cold night, the incident as found and the reference: the three states the comparison needs.
         FieldKind.CONTROLLER_ANALYZER -> 3
+        // C17: one outage moment and two after the restore, to see whether the dashboard's stamp moves.
+        FieldKind.RECOVERY_TIMELINE -> 3
         else -> 2
     }
     // Board actions: the engine leaves the board untouched when it refuses an entry (a claim, or a move off either end).

@@ -5,9 +5,12 @@
 #        tools/ui.sh shot name         screenshot to .scratch/name.png
 #        tools/ui.sh find "label text" scroll down (up to 8 swipes) until the label shows, then tap it
 #        tools/ui.sh font 1.3|1.0      set the system font scale (reset to 1.0 when done)
+#        tools/ui.sh save-backup       copy the app's saves to .scratch/save_backup.tar
+#        tools/ui.sh save-fresh        delete the mission save so every case starts fresh (back up first)
+#        tools/ui.sh save-restore      put .scratch/save_backup.tar back and relaunch
 # DEVICE=<adb id> selects the device (default emulator-5554).
 export MSYS_NO_PATHCONV=1
-ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb"; S="-s ${DEVICE:-emulator-5554}"
+ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb"; S="-s ${DEVICE:-emulator-5554}"; PKG=com.solarfaultdetective.game
 dump(){ "$ADB" $S shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$ADB" $S exec-out cat /sdcard/u.xml; }
 case "$1" in
  dump) dump | python -c "
@@ -29,5 +32,9 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
         if dump | grep -qi -- "$2"; then exec "$0" tap "$2"; fi
         "$ADB" $S shell input swipe 540 1650 540 900 600; sleep 1
       done; echo "not found: $2"; exit 1;;
+ save-backup) mkdir -p .scratch; "$ADB" $S shell am force-stop $PKG; "$ADB" $S exec-out run-as $PKG tar cf - files shared_prefs > .scratch/save_backup.tar && echo ".scratch/save_backup.tar";;
+ save-fresh) [ -s .scratch/save_backup.tar ] || { echo "run save-backup first"; exit 1; }
+      "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell run-as $PKG rm -f files/mission_snapshot.json; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; echo "fresh mission save";;
+ save-restore) "$ADB" $S shell am force-stop $PKG; "$ADB" $S exec-in run-as $PKG tar xf - < .scratch/save_backup.tar && "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null && echo "restored";;
  font) "$ADB" $S shell settings put system font_scale "${2:-1.0}" && echo "font_scale ${2:-1.0}";;
 esac

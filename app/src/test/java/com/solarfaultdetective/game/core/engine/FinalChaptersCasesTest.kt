@@ -160,7 +160,11 @@ class FinalChaptersCasesTest {
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0805", "m0830").outcome)
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0612", "m0730").outcome)
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0605", "m0612").outcome)
-        assertEquals(Outcome.Accepted, record(c17, "m0730", "m0805").outcome)
+        // One moment after the restore, or none with the inverter running, can't show the stamp is stuck.
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0730", "m0805").outcome)
+        assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), record(c17, "m0730", "m0830").outcome)
+        assertEquals(Outcome.Accepted, record(c17, "m0730", "m0805", "m0810").outcome)
+        assertEquals(Outcome.Accepted, record(c17, "m0612", "m0810", "m0830").outcome)
         // C18: two exporting points can't show a swapped sign.
         val same = record(c18, "light", "oven")
         assertEquals(Outcome.Rejected(Reject.INCONCLUSIVE), same.outcome)

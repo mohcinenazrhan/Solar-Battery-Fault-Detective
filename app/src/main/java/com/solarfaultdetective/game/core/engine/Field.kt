@@ -1162,6 +1162,12 @@ object Field {
             else "At these moments the dashboard matches the house. Log a moment during the outage and one after the utility returned.",
         )
         if (during.isEmpty()) return no("After the restore the dashboard still says offline. Log a moment during the outage too, to see when its last sample was taken.")
+        // A delayed feed would catch up; a frozen one keeps the same stamp while time moves on. That needs two moments after the restore.
+        val times = after.map { it.time }.toSet()
+        if (times.size < 2) return no("One moment after the restore can't tell a slow dashboard from a stuck one. Log a later moment too and see whether its sample time moves.")
+        if (after.none { it.inverter.startsWith("NORMAL") && it.pvW > 0 })
+            return no("The inverter hasn't reconnected at the moments you logged after the restore. Log a moment once it is running normally, to see whether the dashboard catches up.")
+        if (after.map { it.feedTime }.toSet().size > 1) return no("The dashboard's sample time moved between your moments after the restore, so it is still updating. Compare again.")
         val d = during.first(); val a = after.maxBy { it.feedAgeMin }
         return Verdict(
             true,
@@ -1570,7 +1576,7 @@ object Field {
             }
             FieldKind.RECOVERY_TIMELINE -> {
                 val all = f.moments.mapNotNull { sampleAt(case, it.id) }
-                val pick = listOf(all.first { !it.localGrid && !it.feedGrid }, all.last { it.localGrid && !it.feedGrid })
+                val pick = listOf(all.first { !it.localGrid && !it.feedGrid }, all.first { it.localGrid && !it.feedGrid }, all.last { it.localGrid && !it.feedGrid })
                 pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
             }
             FieldKind.FLOW_COMPARE -> {

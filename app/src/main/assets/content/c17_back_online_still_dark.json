@@ -26,7 +26,7 @@
     "title": "Recovery timeline",
     "intro": "Step through this morning's outage and recovery. At each moment, compare what the house was doing locally with the newest sample the dashboard held. Nothing at the real house is switched.",
     "cta": "Open recovery timeline",
-    "instruction": "Open the recovery timeline. Scrub or tap to a moment during the outage and log it, then a moment after the utility returned. Record the comparison, then say what it shows.",
+    "instruction": "Open the recovery timeline. Scrub or tap to a moment during the outage and log it, then two moments after the utility returned, one of them with the inverter running normally. Record the comparison, then say what it shows.",
     "question": "Your flags show the house and the dashboard side by side. What does the logged comparison show?",
     "moments": [
       {"id": "m0605", "time": "06:05", "label": "Before the outage", "localGrid": true, "inverter": "BATTERY MODE", "pvW": 0, "feedTime": "06:05", "feedGrid": true},
