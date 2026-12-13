@@ -50,13 +50,16 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
         if [ -n "$hits" ] && ! printf '%s' "$hits" | grep -q '@ 0 0$'; then break; fi
         "$ADB" $S shell input swipe 540 1500 540 1000 400; sleep 1
       done
+      hits=$(cards | grep -v '@ 0 0$')  # fresh bounds after the last swipe; never tap a clipped card
       [ -n "$hits" ] || { echo "case not found: $3"; exit 1; }
+      # Case 3 has two callouts with the same title; one may be off screen, so insist on the callout suffix.
+      case "$hits" in *", Callout "*) case "$3" in *Callout*) ;; *) echo "case 3 has two callouts: add \", Callout A\" or \", Callout B\""; exit 1;; esac;; esac
       [ "$(printf '%s\n' "$hits" | wc -l)" -eq 1 ] || { echo "ambiguous case title, add more of the label:"; printf '%s\n' "$hits"; exit 1; }
       case "$hits" in Results*|Replay*) echo "case is solved or diagnosed, no bench to open: $hits"; exit 1;; esac
       "$ADB" $S shell input tap $(printf '%s' "$hits" | sed 's/.* @ //'); sleep 4
       "$0" dump | grep -q "^Pause mission" || { echo "the case did not open"; exit 1; }
       for i in 1 2 3 4 5 6; do
-        xy=$("$0" dump | grep -m1 -E '^Open [^.]* @' | sed 's/.* @ //')
+        xy=$("$0" dump | grep -E '^Open [^.]* @' | grep -v '@ 0 0$' | head -1 | sed 's/.* @ //')
         if [ -n "$xy" ]; then
           "$ADB" $S shell input tap $xy; sleep 2
           "$0" dump | grep -q "^Close sheet" && { echo "opened bench"; exit 0; }

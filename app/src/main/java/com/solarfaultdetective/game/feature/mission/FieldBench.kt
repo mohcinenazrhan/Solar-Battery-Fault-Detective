@@ -143,10 +143,17 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     val boardRefused = boardAction && state.feedback.isNotBlank() && state.fieldSetting == before
     val captureAction = f.kind == FieldKind.CHARGE_TRACE && acted && last is Intent.FieldPlace
     val captureRefused = captureAction && state.feedback.isNotBlank() && state.fieldSetting == before
-    fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; dispatch(i) }
+    // A refused log's caution lands below the bench: each refused tap asks once for it to be scrolled into view.
+    // The request is consumed when served and dropped by any other action, so it never fires for later feedback.
+    var refusalTap by remember { mutableIntStateOf(0) }
+    var scrollPending by remember { mutableStateOf(false) }
+    fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; scrollPending = false; dispatch(i) }
     // A refused log (the engine says why) is shown as a caution, the same on every bench.
-    var logTaps by remember { mutableIntStateOf(0) }
-    fun log() { logTaps++; act(Intent.FieldLog, if (Field.logBlocked(case, state) != null) Tone.Caution else Tone.Neutral) }
+    fun log() {
+        val refused = Field.logBlocked(case, state) != null
+        act(Intent.FieldLog, if (refused) Tone.Caution else Tone.Neutral)
+        if (refused) { refusalTap++; scrollPending = true }
+    }
     // Mat actions: the engine leaves the setting untouched when it refuses a card; a repeated export check is not a refusal.
     val matAction = f.kind == FieldKind.PROFILE_MAT && acted && (last is Intent.FieldPlace || last == Intent.FieldAdjust(Field.EXPORT))
     val matRefused = matAction && state.feedback.isNotBlank() && state.fieldSetting == before &&
@@ -209,9 +216,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         // A refused mat action is shown inline under the slots instead.
         if (acted && state.feedback.isNotBlank() && !matRefused && !boardRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord
-            // A log refusal lands below the bench; scroll it into view on every refused tap so it never seems ignored.
             val bringLog = remember { BringIntoViewRequester() }
-            LaunchedEffect(logTaps) { if (logTaps > 0 && tone == Tone.Caution) bringLog.bringIntoView() }
+            LaunchedEffect(refusalTap) { if (scrollPending) { scrollPending = false; bringLog.bringIntoView() } }
             FeedbackPanel(
                 when {
                     recorded -> "New clue recorded"
@@ -222,7 +228,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
                     tone == Tone.Caution -> "Not conclusive yet"
                     else -> "Bench"
                 },
-                Modifier.padding(top = 10.dp).bringIntoViewRequester(bringLog),
+                // Polite live region: TalkBack reads a refusal (or any bench note) without moving focus off the button.
+                Modifier.padding(top = 10.dp).bringIntoViewRequester(bringLog).semantics { liveRegion = LiveRegionMode.Polite },
                 tone = if (recorded) Tone.Success else if (captureRefused) Tone.Caution else if (matAction || captureAction || boardAction) Tone.Neutral else tone,
                 body = state.feedback,
             )

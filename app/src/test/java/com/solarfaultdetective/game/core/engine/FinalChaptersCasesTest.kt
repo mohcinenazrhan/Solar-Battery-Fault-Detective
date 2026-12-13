@@ -505,8 +505,13 @@ class FinalChaptersCasesTest {
         for (c in cases.filter { it.field?.kind in messages.keys }) {
             var s = started(c)
             for (i in Field.demo(c)) {
-                if (i == Intent.FieldLog) assertNull("${c.id} demo log blocked", Field.logBlocked(c, s))
-                s = Engine.reduce(c, s, i).state
+                val step = Engine.reduce(c, s, i)
+                if (i == Intent.FieldLog) {
+                    assertNull("${c.id} demo log blocked", Field.logBlocked(c, s))
+                    assertTrue("${c.id} demo log refused", step.outcome !is Outcome.Rejected)
+                    assertTrue("${c.id} demo log stored nothing", step.state.fieldSamples.size > s.fieldSamples.size || s.fieldSamples.size == Field.MAX_SAMPLES)
+                }
+                s = step.state
             }
         }
         val c03b = cases.single { it.field?.kind == FieldKind.REQUEST_STEPS }
