@@ -473,4 +473,15 @@ class FinalChaptersCasesTest {
             }
         }
     }
+
+    /** The UI's caution for a refused log uses the same rule as the engine: blocked exactly when the engine refuses. */
+    @Test fun logBlockedMatchesTheEngineOnEveryBench() {
+        for (c in cases.filter { it.field != null }) {
+            val s = started(c)
+            val refused = Engine.reduce(c, s, Intent.FieldLog).outcome is Outcome.Rejected
+            assertEquals(c.id, refused, Field.logBlocked(c, s) != null)
+        }
+        val c14 = cases.single { it.field?.kind == FieldKind.CHRONOLOGY }
+        assertNotNull(Field.logBlocked(c14, started(c14)))
+    }
 }

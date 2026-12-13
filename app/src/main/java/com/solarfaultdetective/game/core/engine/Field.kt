@@ -1281,6 +1281,23 @@ object Field {
         return if (case.field?.clue?.let { it in s.fieldClues } == true) "Recorded · $logged" else logged
     }
 
+    /** Why the bench cannot log its current setting yet, or null when it can. The UI shows a refusal as a caution. */
+    fun logBlocked(case: CaseDef, s: MissionState): String? {
+        val f = case.field ?: return null
+        val now = setting(case, s)
+        return when {
+            f.kind == FieldKind.PROFILE_MAT && now.take(2).any { it.isBlank() } ->
+                "Place a card in both slots first. A reading needs a Commissioned card and a Loaded now card."
+            f.kind == FieldKind.CHARGE_TRACE && now.drop(1).any { it.isBlank() } ->
+                "Capture a level in both slot A and slot B first. A reading is the pair."
+            f.kind == FieldKind.REQUEST_STEPS && now.getOrNull(1).isNullOrBlank() ->
+                "Pick a log line to pair with the request first. A reading is the pair."
+            f.kind == FieldKind.CHRONOLOGY && now.all { it.isBlank() } ->
+                "Place at least one evidence entry on the board first. A reading is the board as you have set it."
+            else -> null
+        }
+    }
+
     fun reduce(case: CaseDef, s: MissionState, intent: Intent): Step {
         fun reject(r: Reject, msg: String) = Step(s.copy(feedback = msg), Outcome.Rejected(r))
         fun ok(n: MissionState) = Step(n, Outcome.Accepted)
@@ -1406,14 +1423,7 @@ object Field {
             }
             is Intent.FieldPlace -> place(case, f, s, intent)
             Intent.FieldLog -> {
-                if (f.kind == FieldKind.PROFILE_MAT && setting(case, s).take(2).any { it.isBlank() })
-                    return reject(Reject.INCONCLUSIVE, "Place a card in both slots first. A reading needs a Commissioned card and a Loaded now card.")
-                if (f.kind == FieldKind.CHARGE_TRACE && setting(case, s).drop(1).any { it.isBlank() })
-                    return reject(Reject.INCONCLUSIVE, "Capture a level in both slot A and slot B first. A reading is the pair.")
-                if (f.kind == FieldKind.REQUEST_STEPS && setting(case, s).getOrNull(1).isNullOrBlank())
-                    return reject(Reject.INCONCLUSIVE, "Pick a log line to pair with the request first. A reading is the pair.")
-                if (f.kind == FieldKind.CHRONOLOGY && setting(case, s).all { it.isBlank() })
-                    return reject(Reject.INCONCLUSIVE, "Place at least one evidence entry on the board first. A reading is the board as you have set it.")
+                logBlocked(case, s)?.let { return reject(Reject.INCONCLUSIVE, it) }
                 val k = key(case, setting(case, s))
                 val v = sampleAt(case, k)!!
                 if (k in s.fieldSamples) ok(s.copy(feedback = "Already logged: ${v.label}. Change the setting to log a new reading."))

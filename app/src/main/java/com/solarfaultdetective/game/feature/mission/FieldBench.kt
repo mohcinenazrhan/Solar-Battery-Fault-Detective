@@ -143,6 +143,8 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     val captureAction = f.kind == FieldKind.CHARGE_TRACE && acted && last is Intent.FieldPlace
     val captureRefused = captureAction && state.feedback.isNotBlank() && state.fieldSetting == before
     fun act(i: Intent, t: Tone = Tone.Neutral) { acted = true; tone = t; last = i; dispatch(i) }
+    // A refused log (the engine says why) is shown as a caution, the same on every bench.
+    fun log() = act(Intent.FieldLog, if (Field.logBlocked(case, state) != null) Tone.Caution else Tone.Neutral)
     // Mat actions: the engine leaves the setting untouched when it refuses a card; a repeated export check is not a refusal.
     val matAction = f.kind == FieldKind.PROFILE_MAT && acted && (last is Intent.FieldPlace || last == Intent.FieldAdjust(Field.EXPORT))
     val matRefused = matAction && state.feedback.isNotBlank() && state.fieldSetting == before &&
@@ -154,23 +156,23 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.TIME_SCRUB -> TimeBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.METER_COMPARE -> MeterBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.CLIP_CURVE -> CurveBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
             FieldKind.FLOW_COMPARE -> FlowBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.SHADE_FRAME -> FrameBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.TRIAL_BENCH -> TrialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.DAYLIGHT_DIAL -> DialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { act(Intent.FieldLog, if (Field.current(case, state)?.logId.isNullOrBlank()) Tone.Caution else Tone.Neutral) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.TRIAL_BENCH -> TrialBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.DAYLIGHT_DIAL -> DialBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
             FieldKind.REFERENCE_LOAD -> ReferenceLoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
-            FieldKind.GRID_PROBE -> GridStationBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.ENERGY_LEDGER -> EnergyLedgerBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.GRID_PROBE -> GridStationBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.ENERGY_LEDGER -> EnergyLedgerBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
             FieldKind.CHRONOLOGY -> ChronologyBench(
                 case, f, state, rejection = if (boardRefused) state.feedback else null,
                 onPlace = { entry, slot -> before = state.fieldSetting; act(Intent.FieldPlace(entry, slot)) },
                 onMove = { id -> before = state.fieldSetting; act(Intent.FieldAdjust(id)) },
-                onLog = { act(Intent.FieldLog) },
+                onLog = { log() },
             )
-            FieldKind.CONTROLLER_ANALYZER -> AnalyzerBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.CONTROLLER_ANALYZER -> AnalyzerBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
             FieldKind.TEMP_LOG -> ColdLogBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.CHARGE_TRACE -> ChargeRecorderBench(
                 case, f, state,
@@ -197,7 +199,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         // Benches with their own log control (beside what is being logged) get no second, generic Log button here.
         if (benchHasOwnLog(f.kind)) primary(Modifier.fillMaxWidth())
         else ActionRow(
-            secondary = { m -> GhostButton(if (logged) "Logged" else "Log reading", m, icon = IconKind.Notebook, minHeight = MissionCtaHeight) { act(Intent.FieldLog) } },
+            secondary = { m -> GhostButton(if (logged) "Logged" else "Log reading", m, icon = IconKind.Notebook, minHeight = MissionCtaHeight) { log() } },
             primary = primary,
         )
         // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.

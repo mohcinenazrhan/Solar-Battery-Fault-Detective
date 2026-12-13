@@ -5,6 +5,7 @@
 #        tools/ui.sh shot name         screenshot to .scratch/name.png
 #        tools/ui.sh find "label text" scroll down (up to 8 swipes) until the label shows, then tap it
 #        tools/ui.sh font 1.3|1.0      set the system font scale (reset to 1.0 when done)
+#        tools/ui.sh bench "Ch 4" "The Hidden Shade"  relaunch, open the case from the casebook and open its bench
 #        tools/ui.sh save-backup       copy the app's saves to .scratch/save_backup.tar
 #        tools/ui.sh save-fresh        delete the mission save so every case starts fresh (back up first)
 #        tools/ui.sh save-restore      put .scratch/save_backup.tar back and relaunch
@@ -36,5 +37,19 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
  save-fresh) [ -s .scratch/save_backup.tar ] || { echo "run save-backup first"; exit 1; }
       "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell run-as $PKG rm -f files/mission_snapshot.json; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; echo "fresh mission save";;
  save-restore) "$ADB" $S shell am force-stop $PKG; "$ADB" $S exec-in run-as $PKG tar xf - < .scratch/save_backup.tar && "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null && echo "restored";;
+ bench) "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; sleep 5
+      "$0" find "Casebook" >/dev/null || exit 1
+      "$ADB" $S shell input swipe 900 800 100 800 300; sleep 1; "$0" tap "$2" >/dev/null
+      for i in 1 2 3 4 5 6 7 8; do
+        if dump | grep -qiE -- "(Start|Resume|Replay) $3"; then break; fi
+        "$ADB" $S shell input swipe 540 1650 540 900 600; sleep 1
+      done
+      "$ADB" $S shell input swipe 540 1500 540 1000 400; sleep 1  # lift a card found at the bottom edge into view
+      for v in Resume Start Replay; do dump | grep -qi -- "$v $3" && { "$0" tap "$v $3" >/dev/null; break; }; done; sleep 4
+      for i in 1 2 3 4 5 6; do
+        xy=$("$0" dump | grep -m1 -E '^Open [^.]* @' | sed 's/.* @ //')
+        [ -n "$xy" ] && { "$ADB" $S shell input tap $xy; sleep 2; echo "opened bench at $xy"; exit 0; }
+        "$ADB" $S shell input swipe 540 1300 540 600 300; sleep 1
+      done; echo "no bench button found"; exit 1;;
  font) "$ADB" $S shell settings put system font_scale "${2:-1.0}" && echo "font_scale ${2:-1.0}";;
 esac
