@@ -1,12 +1,12 @@
 ---
 name: device-check
-description: Build, test, install and visually check the app on the Pixel 4a emulator or a connected phone, driving it by accessibility labels. Use to verify any UI or case change.
+description: Build, test, install and visually check the app on the project's own Pixel 4a emulator or a connected phone, driving it by accessibility labels. Use to verify any UI or case change.
 ---
 
 # Device check
 
 1. Build from PowerShell: `.\tools\build.ps1` (add `-Device <adb id>` to install and launch, `-Quick` to skip lint). On test failures run `python tools/failed_tests.py`.
-2. Devices: `adb devices -l`. Emulator AVD `PipeCraft_Pixel4a_API36` (start it with `emulator -avd PipeCraft_Pixel4a_API36 -no-snapshot-save -no-boot-anim` in the background if absent). Never stop emulators you did not start.
+2. Device: run `bash tools/emu.sh start` (creates AVD `SolarFD_Review_Pixel4a_API36` if missing, boots it as `emulator-5590`, installs the debug APK). `tools/ui.sh` targets it by default. Check `adb emu avd name` before driving any other id: other emulators on this machine belong to other projects; never install on, drive or stop them. `bash tools/emu.sh stop` when done.
 3. Install and launch: `adb -s <id> install -r app/build/outputs/apk/debug/app-debug.apk` then `adb -s <id> shell am start -n com.solarfaultdetective.game/.app.MainActivity`.
 4. Drive with `tools/ui.sh` from Git Bash (`DEVICE=<id>` picks the device): `dump` lists labels with tap centres, `tap "<label text>"` taps the first match, `shot <name>` saves `.scratch/<name>.png` to view, `find "<label>"` scrolls down until the label shows and taps it (use it for anything below the fold, especially at large font). Scroll manually with `adb shell input swipe 540 1650 540 900 600`.
 5. Typical path: Casebook → `Chapter N, …` → `Resume <case>` / `Start <case>` → scroll → `Open <bench>`. Leave a case with `Pause mission` → `Save and exit`. Avoid swiping down inside bottom sheets (it dismisses them).

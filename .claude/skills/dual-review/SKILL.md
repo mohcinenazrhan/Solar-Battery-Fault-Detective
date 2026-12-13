@@ -11,5 +11,6 @@ description: Review a finished batch of changes with Codex and a separate Claude
    - Claude: a general-purpose subagent (the user has asked for the Fable model) with the same brief.
 3. Brief for both: what changed (files, new fields, cases), read CLAUDE.md first, report only real defects most severe first with file:line, defect, failure scenario and fix, covering (1) Kotlin/Compose correctness, empty lists, accessibility (no old-save compatibility needed while in local dev); (2) case text contradicting the simulator, text that states the answer before the proof clue, and bench reading answers that are partly true or cite what the bench does not show; (3) electrical realism; (4) anything reading as a real procedure; (5) test gaps. No file changes; under ~900 words.
 4. Verify each finding against the code before acting; note any that are wrong.
+4b. For a device check by a reviewer, start the project emulator first (`bash tools/emu.sh start`) and name `emulator-5590` in the brief; reviewers must not touch other emulators.
 5. Fix, add a test per fixed behaviour, rerun the build, recheck affected screens on the emulator.
 6. Report what was fixed, what was rejected and why, and what remains.

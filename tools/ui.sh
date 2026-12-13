@@ -8,9 +8,9 @@
 #        tools/ui.sh save-backup       copy the app's saves to .scratch/save_backup.tar
 #        tools/ui.sh save-fresh        delete the mission save so every case starts fresh (back up first)
 #        tools/ui.sh save-restore      put .scratch/save_backup.tar back and relaunch
-# DEVICE=<adb id> selects the device (default emulator-5554).
+# DEVICE=<adb id> selects the device (default emulator-5590, the project emulator from tools/emu.sh).
 export MSYS_NO_PATHCONV=1
-ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb"; S="-s ${DEVICE:-emulator-5554}"; PKG=com.solarfaultdetective.game
+ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb"; S="-s ${DEVICE:-emulator-5590}"; PKG=com.solarfaultdetective.game
 dump(){ "$ADB" $S shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$ADB" $S exec-out cat /sdcard/u.xml; }
 case "$1" in
  dump) dump | python -c "
