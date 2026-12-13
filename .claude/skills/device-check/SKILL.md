@@ -8,7 +8,7 @@ description: Build, test, install and visually check the app on the Pixel 4a emu
 1. Build from PowerShell: `.\tools\build.ps1` (add `-Device <adb id>` to install and launch, `-Quick` to skip lint). On test failures run `python tools/failed_tests.py`.
 2. Devices: `adb devices -l`. Emulator AVD `PipeCraft_Pixel4a_API36` (start it with `emulator -avd PipeCraft_Pixel4a_API36 -no-snapshot-save -no-boot-anim` in the background if absent). Never stop emulators you did not start.
 3. Install and launch: `adb -s <id> install -r app/build/outputs/apk/debug/app-debug.apk` then `adb -s <id> shell am start -n com.solarfaultdetective.game/.app.MainActivity`.
-4. Drive with `tools/ui.sh` from Git Bash (`DEVICE=<id>` picks the device): `dump` lists labels with tap centres, `tap "<label text>"` taps the first match, `shot <name>` saves `.scratch/<name>.png` to view. Scroll with `adb shell input swipe 540 1650 540 900 600`.
+4. Drive with `tools/ui.sh` from Git Bash (`DEVICE=<id>` picks the device): `dump` lists labels with tap centres, `tap "<label text>"` taps the first match, `shot <name>` saves `.scratch/<name>.png` to view, `find "<label>"` scrolls down until the label shows and taps it (use it for anything below the fold, especially at large font). Scroll manually with `adb shell input swipe 540 1650 540 900 600`.
 5. Typical path: Casebook → `Chapter N, …` → `Resume <case>` / `Start <case>` → scroll → `Open <bench>`. Leave a case with `Pause mission` → `Save and exit`. Avoid swiping down inside bottom sheets (it dismisses them).
-6. Check at normal and large font scale (`adb shell settings put system font_scale 1.3`, reset to 1.0 after).
+6. Check at normal and large font scale (`tools/ui.sh font 1.3`, then `tools/ui.sh font 1.0` after). Force-stop and relaunch the app after changing it.
 7. Replaying a solved case resets it to in-progress (best score kept): say so if you do it on the user's save.

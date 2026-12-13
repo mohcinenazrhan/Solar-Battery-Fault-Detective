@@ -7,9 +7,9 @@ description: Review a finished batch of changes with Codex and a separate Claude
 
 1. Make sure tests, build and lint pass first.
 2. Start both reviews at once, read-only:
-   - Codex: `tools/codex.sh review <prompt.txt> codex_review` in the background; wait on `.scratch/codex_review.md`.
+   - Codex: write the brief to `.scratch/review_prompt.txt`, then run `bash tools/codex.sh review .scratch/review_prompt.txt codex_review` with the Bash tool's `run_in_background` (you are notified when it exits; don't use `&` plus a polling loop). It writes `.scratch/codex_review.md`.
    - Claude: a general-purpose subagent (the user has asked for the Fable model) with the same brief.
-3. Brief for both: what changed (files, new fields, cases), read CLAUDE.md first, report only real defects most severe first with file:line, defect, failure scenario and fix, covering (1) Kotlin/Compose correctness, empty lists, save compatibility, accessibility; (2) case text contradicting the simulator; (3) electrical realism; (4) anything reading as a real procedure; (5) test gaps. No file changes; under ~900 words.
+3. Brief for both: what changed (files, new fields, cases), read CLAUDE.md first, report only real defects most severe first with file:line, defect, failure scenario and fix, covering (1) Kotlin/Compose correctness, empty lists, accessibility (no old-save compatibility needed while in local dev); (2) case text contradicting the simulator, text that states the answer before the proof clue, and bench reading answers that are partly true or cite what the bench does not show; (3) electrical realism; (4) anything reading as a real procedure; (5) test gaps. No file changes; under ~900 words.
 4. Verify each finding against the code before acting; note any that are wrong.
 5. Fix, add a test per fixed behaviour, rerun the build, recheck affected screens on the emulator.
 6. Report what was fixed, what was rejected and why, and what remains.

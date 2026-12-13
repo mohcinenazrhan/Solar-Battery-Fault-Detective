@@ -3,6 +3,8 @@
 # usage: tools/ui.sh dump              list labels with tap centres
 #        tools/ui.sh tap "label text"  tap the first label containing the text
 #        tools/ui.sh shot name         screenshot to .scratch/name.png
+#        tools/ui.sh find "label text" scroll down (up to 8 swipes) until the label shows, then tap it
+#        tools/ui.sh font 1.3|1.0      set the system font scale (reset to 1.0 when done)
 # DEVICE=<adb id> selects the device (default emulator-5554).
 export MSYS_NO_PATHCONV=1
 ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb"; S="-s ${DEVICE:-emulator-5554}"
@@ -23,4 +25,9 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
     if q in (m.group(1)+' '+m.group(2)).lower():
         print((int(m.group(3))+int(m.group(5)))//2,(int(m.group(4))+int(m.group(6)))//2); break
 " "$2"); echo "tap $2 -> $xy"; [ -n "$xy" ] && "$ADB" $S shell input tap $xy; sleep 2;;
+ find) for i in 1 2 3 4 5 6 7 8; do
+        if dump | grep -qi -- "$2"; then exec "$0" tap "$2"; fi
+        "$ADB" $S shell input swipe 540 1650 540 900 600; sleep 1
+      done; echo "not found: $2"; exit 1;;
+ font) "$ADB" $S shell settings put system font_scale "${2:-1.0}" && echo "font_scale ${2:-1.0}";;
 esac

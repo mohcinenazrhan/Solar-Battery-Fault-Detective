@@ -285,9 +285,12 @@ class FinalChaptersCasesTest {
         for (c in all) assertNull(back.states[c.id])
     }
 
-    /** Difficulty pass: C10, C11 and C18 benches ask what the comparison shows, and a wrong reading costs a point without recording. */
+    /** Every bench with a reading question (C10, C11 and C18 since the difficulty pass) asks what the comparison shows, and a wrong reading costs a point without recording. */
     @Test fun laterBenchesAskForAnInterpretation() {
-        for (id in listOf("C10", "C11", "C18")) {
+        // Every bench that asks a reading question, not just the three added in the difficulty pass.
+        val asking = cases.filter { it.field?.interpretations?.isNotEmpty() == true }.map { it.id }
+        assertTrue(asking.containsAll(listOf("C10", "C11", "C18")))
+        for (id in asking) {
             val c = cases.single { it.id == id }; val f = c.field!!
             assertEquals(id, 1, f.interpretations.count { it.correct }); assertTrue(id, f.interpretations.size >= 4 && f.question.isNotBlank())
             val demo = Field.demo(c)
