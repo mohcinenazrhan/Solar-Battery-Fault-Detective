@@ -82,6 +82,12 @@ private fun signed(w: Int) = (if (w > 0) "+" else "") + "$w W"
 /** True once the bench clue is held in this run (from the bench, or from an older save's observation). */
 internal fun benchDone(case: CaseDef, s: MissionState) = case.field?.let { it.clue in Engine.cluesFound(case, s) } == true
 
+/** Bench kinds that draw their own Log control, so the sheet footer must not add a second one. */
+internal fun benchHasOwnLog(kind: FieldKind): Boolean = kind in setOf(
+    FieldKind.RECOVERY_TIMELINE, FieldKind.TRIAL_BENCH, FieldKind.DAYLIGHT_DIAL, FieldKind.PATH_TRACE, FieldKind.REQUEST_STEPS,
+    FieldKind.GRID_PROBE, FieldKind.ENERGY_LEDGER, FieldKind.CHRONOLOGY, FieldKind.CONTROLLER_ANALYZER,
+)
+
 /** Inline launcher under the readouts while inspecting: what the bench is for, its state, and one button to open it. */
 @Composable
 internal fun FieldBenchCard(case: CaseDef, state: MissionState, onOpen: () -> Unit) {
@@ -180,16 +186,19 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
         Spacer(Modifier.height(10.dp))
         val current = Field.current(case, state)
         val logged = current != null && current.key in state.fieldSamples
-        ActionRow(
+        val primary: @Composable (Modifier) -> Unit = { m ->
+            if (done && Engine.missingRequired(case, state).isEmpty()) CtaButton("Choose diagnosis", m, minHeight = MissionCtaHeight, onClick = onDiagnose)
+            else if (done) CtaButton("Back to inspecting", m, minHeight = MissionCtaHeight, onClick = onClose)
+            else CtaButton(
+                if (state.fieldAsk) "Comparison ready" else "Record comparison", m, status = "${state.fieldSamples.size} readings logged",
+                locked = state.fieldSamples.size < needed || state.fieldAsk, minHeight = MissionCtaHeight,
+            ) { act(Intent.FieldRecord, Tone.Caution) }
+        }
+        // Benches with their own log control (beside what is being logged) get no second, generic Log button here.
+        if (benchHasOwnLog(f.kind)) primary(Modifier.fillMaxWidth())
+        else ActionRow(
             secondary = { m -> GhostButton(if (logged) "Logged" else "Log reading", m, icon = IconKind.Notebook, minHeight = MissionCtaHeight) { act(Intent.FieldLog) } },
-            primary = { m ->
-                if (done && Engine.missingRequired(case, state).isEmpty()) CtaButton("Choose diagnosis", m, minHeight = MissionCtaHeight, onClick = onDiagnose)
-                else if (done) CtaButton("Back to inspecting", m, minHeight = MissionCtaHeight, onClick = onClose)
-                else CtaButton(
-                    if (state.fieldAsk) "Comparison ready" else "Record comparison", m, status = "${state.fieldSamples.size} readings logged",
-                    locked = state.fieldSamples.size < needed || state.fieldAsk, minHeight = MissionCtaHeight,
-                ) { act(Intent.FieldRecord, Tone.Caution) }
-            },
+            primary = primary,
         )
         // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.
         if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question), f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
@@ -1155,7 +1164,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
     val rows = Field.samples(case, state)
     Text("LOGGED READINGS · ${rows.size} of ${Field.MAX_SAMPLES}", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
     if (rows.isEmpty()) {
-        Text("Nothing logged yet. Set the model, then tap Log reading.", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("Nothing logged yet. Set the model, then tap Log this trial.", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         return
     }
     val big = LocalDensity.current.fontScale >= 1.3f

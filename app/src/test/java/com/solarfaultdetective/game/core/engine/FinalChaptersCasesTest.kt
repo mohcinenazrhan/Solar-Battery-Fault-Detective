@@ -433,4 +433,19 @@ class FinalChaptersCasesTest {
         assertEquals("scene_house_shade_clear", cases.single { it.id == "C12" }.afterScene)
         assertEquals("scene_house_shade_clear", cases.single { it.id == "C02" }.afterScene)
     }
+
+    /** A bench that draws its own Log control gets no second Log button in the sheet footer, and vice versa. */
+    @Test fun eachBenchHasExactlyOneLogButton() {
+        val src = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+            .resolve("com/solarfaultdetective/game/feature/mission/FieldBench.kt").readText()
+        val start = src.indexOf("when (f.kind) {", src.indexOf("SheetTitle(f.title"))
+        val dispatch = src.substring(start, src.indexOf("Spacer(Modifier.height(10.dp))", start))
+        for (kind in FieldKind.entries) {
+            val at = dispatch.indexOf("FieldKind.${kind.name} ->")
+            assertTrue("${kind.name} is not dispatched", at >= 0)
+            val next = dispatch.indexOf("FieldKind.", at + 1).let { if (it < 0) dispatch.length else it }
+            val ownLog = dispatch.substring(at, next).contains("onLog")
+            assertEquals(kind.name, ownLog, com.solarfaultdetective.game.feature.mission.benchHasOwnLog(kind))
+        }
+    }
 }
