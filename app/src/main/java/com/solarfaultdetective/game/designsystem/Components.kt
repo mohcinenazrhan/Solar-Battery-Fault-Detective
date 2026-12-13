@@ -140,7 +140,7 @@ fun ActionRow(
 ) {
     val gap = 10.dp
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val stack = maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.5f
+        val stack = maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.3f
         if (stack) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 primary(Modifier.fillMaxWidth())

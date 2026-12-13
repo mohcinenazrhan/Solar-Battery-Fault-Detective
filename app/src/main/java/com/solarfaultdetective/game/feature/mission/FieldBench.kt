@@ -382,7 +382,22 @@ internal fun Chip(text: String, selected: Boolean, modifier: Modifier, descripti
             .semantics { contentDescription = description }
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (selected) Palette.OnAccent else Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = if (selected) Palette.OnAccent else Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp)) }
+}
+
+/**
+ * Screen-reader summary of the shade scene. It describes what is drawn (a shadow and the string outputs) but never names
+ * what casts it: the source is for the player to work out, as a sighted player must from the art.
+ */
+internal fun shadeSceneDescription(cur: Field.Sample, stringLabels: List<String> = emptyList()): String {
+    val split = stringLabels.size == 2 && cur.stringW.size == 2
+    val lowerLoss = if (split) (1f - cur.stringW[1].toFloat() / cur.stringW[0].coerceAtLeast(1)).coerceIn(0f, 1f) else 0f
+    return "${cur.label}. " + when {
+        split && lowerLoss > 0.05f -> "A shadow lies across the ${stringLabels[1].lowercase()}, which gives ${Math.round((1f - lowerLoss) * 100)} percent of the ${stringLabels[0].lowercase()}'s output"
+        split -> "Both strings are in full light"
+        cur.shade > 0.05f -> "A shadow covers about ${Math.round(cur.shade * 100)} percent of the array's output"
+        else -> "The array is in full light"
+    } + "."
 }
 
 /**
@@ -395,12 +410,7 @@ private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float, str
     // With a two-string split (C10) the shadow is drawn on the string that loses output; otherwise on the array as a whole.
     val split = stringLabels.size == 2 && cur.stringW.size == 2
     val lowerLoss = if (split) (1f - cur.stringW[1].toFloat() / cur.stringW[0].coerceAtLeast(1)).coerceIn(0f, 1f) else 0f
-    val desc = "${cur.label}. " + when {
-        split && lowerLoss > 0.05f -> "The chimney shadow lies across the ${stringLabels[1].lowercase()}, which gives ${Math.round((1f - lowerLoss) * 100)} percent of the ${stringLabels[0].lowercase()}'s output"
-        split -> "Both strings are in full light"
-        cur.shade > 0.05f -> "A shadow covers about ${Math.round(cur.shade * 100)} percent of the array's output"
-        else -> "The array is in full light"
-    } + "."
+    val desc = shadeSceneDescription(cur, stringLabels)
     if (artId == 0) {
         Text(desc, color = Palette.Muted, fontSize = 13.sp)
         return
@@ -971,7 +981,7 @@ private fun FrameBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
     }
     Spacer(Modifier.height(8.dp))
     Text("PANEL GROUPS", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.semantics { heading() })
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Two per row on a phone at normal text; one per row at large text so labels never truncate.
         f.zones.chunked(if (big) 1 else 2).forEach { row ->
@@ -1057,7 +1067,7 @@ private fun TrialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: (
         icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
     )
     Spacer(Modifier.height(8.dp))
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val spare = Field.spareW(cur)
     ReadoutRow(
         "Trial: ${cur.label}. Ambient light ${cur.lightWm2} watts per square metre. Solar ${cur.pvW} watts, house ${cur.houseW} watts, spare $spare watts, battery ${Field.flow(cur.batteryW)}.",
@@ -1117,7 +1127,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
         Text("Nothing logged yet. Set the model, then tap Log reading.", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         return
     }
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).panel(Radius.Medium).padding(horizontal = 12.dp, vertical = 4.dp)) {
         rows.forEachIndexed { i, r ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.LineSoft))

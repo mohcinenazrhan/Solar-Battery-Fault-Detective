@@ -8,6 +8,7 @@ import com.solarfaultdetective.game.feature.home.roadmap
 import com.solarfaultdetective.game.feature.home.totalCases
 import org.junit.Assert.*
 import org.junit.Test
+import com.solarfaultdetective.game.feature.mission.shadeSceneDescription
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
@@ -332,5 +333,18 @@ class FinalChaptersCasesTest {
         }
         // C10's question holds whether the normal sample was before or after the dip.
         assertFalse(case("C10").field!!.question.contains("later"))
+    }
+
+    /** The C10 timeline's screen-reader summary describes the drawn shadow but never names what casts it. */
+    @Test fun c10ShadeDescriptionDoesNotNameTheSource() {
+        val c10 = cases.single { it.id == "C10" }; val f = c10.field!!
+        val labels = f.stringLabels
+        var shaded = 0
+        for (slot in f.slots) {
+            val d = shadeSceneDescription(Field.sampleAt(c10, slot.id)!!, labels)
+            assertFalse(d, d.contains("chimney", ignoreCase = true))
+            if (d.contains("A shadow lies across")) shaded++
+        }
+        assertTrue(shaded > 0)
     }
 }
