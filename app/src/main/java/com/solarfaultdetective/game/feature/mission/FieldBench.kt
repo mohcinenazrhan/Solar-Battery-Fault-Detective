@@ -359,9 +359,17 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect:
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier.weight(1f))
-        BigValue("OUTPUT", kw(cur.pvW), if (cur.low) Palette.Coral else Palette.Gold, Modifier.weight(1f))
-        BigValue("NORMAL HERE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier.weight(1f))
+        if (LocalDensity.current.fontScale >= 1.3f) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier)
+                BigValue("OUTPUT", kw(cur.pvW), if (cur.low) Palette.Coral else Palette.Gold, Modifier)
+                BigValue("NORMAL HERE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier)
+            }
+        } else {
+            BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier.weight(1f))
+            BigValue("OUTPUT", kw(cur.pvW), if (cur.low) Palette.Coral else Palette.Gold, Modifier.weight(1f))
+            BigValue("NORMAL HERE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier.weight(1f))
+        }
     }
     Spacer(Modifier.height(6.dp))
     Pill(if (cur.low) "LOW FOR THE LIGHT" else "NORMAL FOR THE LIGHT", if (cur.low) Palette.Coral else Palette.Good)
@@ -395,7 +403,7 @@ internal fun shadeSceneDescription(cur: Field.Sample, stringLabels: List<String>
     return "${cur.label}. " + when {
         split && lowerLoss > 0.05f -> "A shadow lies across the ${stringLabels[1].lowercase()}, which gives ${Math.round((1f - lowerLoss) * 100)} percent of the ${stringLabels[0].lowercase()}'s output"
         split -> "Both strings are in full light"
-        cur.shade > 0.05f -> "A shadow covers about ${Math.round(cur.shade * 100)} percent of the array's output"
+        cur.shade > 0.05f -> "Shade cuts the array's output by about ${Math.round(cur.shade * 100)} percent"
         else -> "The array is in full light"
     } + "."
 }
@@ -600,7 +608,7 @@ private fun CurveBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
     MonitorPanel(
         "${cur.label}: light ${cur.lightWm2} watts per square metre, the light could give about ${cur.expectedPvW} watts, " +
             "output ${cur.pvW} watts. Inverter rating ${cur.ratingW} watts.",
-        LocalDensity.current.fontScale > 1.3f,
+        LocalDensity.current.fontScale >= 1.3f,
         listOf(
             Triple("LIGHT", "${cur.lightWm2} W/m²", Palette.Text),
             Triple("POTENTIAL", "≈ ${kw(cur.expectedPvW)}", Palette.Muted),

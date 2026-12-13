@@ -95,7 +95,7 @@ fun MissionScreen(case: CaseDef, state: MissionState, dispatch: (Intent) -> Unit
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // 200% text or a short landscape window: compact phase text, and the tools + action dock scroll inline with the content
         // instead of being pinned (a pinned dock would starve the scene of height).
-        val compact = maxHeight < 480.dp || LocalDensity.current.fontScale > 1.3f
+        val compact = maxHeight < 480.dp || LocalDensity.current.fontScale >= 1.3f
         val sceneMax = (maxHeight - if (compact) 96.dp else 440.dp).coerceAtLeast(200.dp)
         val sceneArt = if (Sim.sampleShown(case, state)) case.afterScene else case.scene
         val tools: (@Composable () -> Unit)? =

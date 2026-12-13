@@ -347,4 +347,21 @@ class FinalChaptersCasesTest {
         }
         assertTrue(shaded > 0)
     }
+
+    /** Mission and debrief screens switch to their large-text layout at the same 1.3x stop as ActionRow. */
+    @Test fun largeTextLayoutsShareTheOnePointThreeStop() {
+        val root = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+        val dirs = listOf("com/solarfaultdetective/game/feature/mission", "com/solarfaultdetective/game/feature/results")
+        val offenders = dirs.flatMap { java.io.File(root, it).walk().filter { f -> f.extension == "kt" }.toList() }
+            .filter { it.readText().contains("fontScale > 1.3f") }.map { it.name }
+        assertTrue("Use >= 1.3f in $offenders", offenders.isEmpty())
+    }
+
+    /** C10 thermal text reports the cool patch, not why it is cool. */
+    @Test fun c10ThermalTextGivesReadingsNotCause() {
+        val c10 = cases.single { it.id == "C10" }
+        val texts = c10.observations.filter { it.tool == "thermal" }.map { it.text } +
+            c10.guide.filter { it.tool == "thermal" }.flatMap { listOf(it.question, it.meaning) }
+        texts.forEach { assertFalse(it, it.contains("less light", ignoreCase = true)) }
+    }
 }

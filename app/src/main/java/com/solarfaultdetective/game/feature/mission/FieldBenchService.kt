@@ -138,7 +138,7 @@ internal fun ChronologyBench(
 ) {
     val cur = Field.current(case, state) ?: return
     val setting = Field.setting(case, state)
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val byId = f.events.associateBy { it.id }
@@ -422,7 +422,7 @@ internal fun AnalyzerBench(case: CaseDef, f: FieldDef, state: MissionState, onLo
     val logged = state.fieldSamples.toSet()
     val loggedAt = modes.map { "mode:${it.id}" in logged }
     val loggedHere = cur.key in logged
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val hasPhoto = drawableId("bench_bms_analyzer") != 0
 
     val controls: @Composable () -> Unit = {

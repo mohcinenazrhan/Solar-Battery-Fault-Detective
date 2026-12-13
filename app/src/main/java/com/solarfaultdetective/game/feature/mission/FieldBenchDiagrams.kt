@@ -163,7 +163,7 @@ internal fun DialBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: (
         icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
     )
     Spacer(Modifier.height(8.dp))
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     ReadoutRow(
         "Sun at ${cur.time}: light ${cur.lightWm2} watts per square metre, solar ${cur.pvW} watts, house ${cur.houseW} watts, battery ${Field.flow(cur.batteryW)}.",
         big,
@@ -315,7 +315,7 @@ internal fun TraceBench(case: CaseDef, f: FieldDef, state: MissionState, onLog: 
         icon = IconKind.Notebook, minHeight = MissionCtaHeight, onClick = onLog,
     )
     Spacer(Modifier.height(8.dp))
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val tint = if (cur.linkOk) Palette.Good else Palette.Coral
     if (cur.link == "battery") ReadoutRow(
         "${cur.label}: ${cur.linkState}. Spare solar ${cur.houseW} watts.", big,
@@ -408,7 +408,7 @@ internal fun RequestBench(case: CaseDef, f: FieldDef, state: MissionState, onLog
         }
     }
     Spacer(Modifier.height(8.dp))
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     ReadoutRow(
         "Request at ${req.time}: ${req.watts} watts. Controller answer: ${req.response}. Charge path ${if (cur.pathClosed) "closed" else "open"}.", big,
         Triple("REQUEST", kw(req.watts), Palette.Text),

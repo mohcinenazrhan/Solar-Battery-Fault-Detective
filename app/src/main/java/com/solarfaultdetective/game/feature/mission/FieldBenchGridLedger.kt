@@ -92,7 +92,7 @@ internal fun GridStationBench(case: CaseDef, f: FieldDef, state: MissionState, o
     val portIdx = ports.indexOfFirst { it.id == cur.port }.coerceAtLeast(0)
     val logged = state.fieldSamples.toSet()
     val loggedHere = cur.key in logged
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val isFeed = cur.port == Field.PORT_FEED
     val condition = f.conditions.first { it.id == cur.cond }
     val supply = if (cur.localGrid) "Present" else "Not available"
@@ -298,7 +298,7 @@ internal fun EnergyLedgerBench(case: CaseDef, f: FieldDef, state: MissionState, 
     val si = ticks.indexOfFirst { it.id == setting[0] }.coerceAtLeast(0)
     val ei = ticks.indexOfFirst { it.id == setting[1] }.coerceAtLeast(si + 1)
     val loggedHere = cur.key in state.fieldSamples
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val now = Sim.faulted(case)
     val mins = ticks[ei].min - ticks[si].min
     val avgW = Math.round(cur.energyWh * 60.0 / mins).toInt()

@@ -169,7 +169,7 @@ internal fun TelemetryStrip(t: Telemetry, onOpen: () -> Unit) {
             contentDescription = "System info. PV ${kw(t.pvPowerW)}, battery ${pct(t.socPercent)}, system ${sysText.lowercase()}. Opens details."
         }
         .heightIn(min = 52.dp).padding(vertical = 6.dp)
-    if (LocalDensity.current.fontScale > 1.3f) {
+    if (LocalDensity.current.fontScale >= 1.3f) {
         // Large text: one metric per line so no value or caption is clipped by a narrow third of the width.
         Column(frame.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MetricLine(IconKind.Sun, "PV", kw(t.pvPowerW), "${t.pvVoltageV} V", Palette.Gold, Palette.Text)
@@ -234,7 +234,7 @@ internal fun ContextReadout(items: List<ReadoutItem>) {
     if (items.isEmpty()) return
     val summary = "Context. " + items.joinToString(". ") { "${it.label} ${it.value}" }
     val modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = summary }
-    if (LocalDensity.current.fontScale > 1.3f) {
+    if (LocalDensity.current.fontScale >= 1.3f) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items.forEach { Text("${it.label}: ${it.value}", color = Palette.Text, fontSize = 13.sp, lineHeight = 17.sp) }
         }

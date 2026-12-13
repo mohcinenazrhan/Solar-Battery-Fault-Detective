@@ -54,7 +54,7 @@ private fun ironbow(c: Float): Color {
 internal fun PackThermal(surfaceC: Int, cellC: Int, minC: Int?, modifier: Modifier = Modifier) {
     val desc = "Virtual thermal image of the battery cabinet. Casing surface about $surfaceC degrees Celsius, even across the cabinet. " +
         "The BMS reports its cells at $cellC degrees" + (minC?.let { if (cellC < it) ", below the pack's $it degree charge minimum" else ", at or above the pack's $it degree charge minimum" } ?: "") + "."
-    val stacked = LocalDensity.current.fontScale > 1.3f
+    val stacked = LocalDensity.current.fontScale >= 1.3f
     Column(modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(10.dp)) {
         Text("THERMAL VIEW · VIRTUAL", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         Spacer(Modifier.height(6.dp))

@@ -129,7 +129,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, icon: IconKind? = n
 
 /**
  * The one two-button layout: secondary on the left, primary on the right, equal width and the height of the
- * taller button. When the viewport is narrow or the font scale is extreme the buttons stack at full width,
+ * taller button. When the viewport is narrow or the font scale is 1.3x or more the buttons stack at full width,
  * primary first, with the same treatment. Neither label is clipped.
  */
 @Composable

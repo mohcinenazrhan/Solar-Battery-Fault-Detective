@@ -85,8 +85,8 @@
      "meaning": "The light sensor reads {irr} W/m² now and stays between {lightMin} and {lightMax} W/m² through the logged hours. No clouds are passing."},
     {"hotspot": "inverter", "tool": "log", "question": "When does output drop?", "cta": "Read output history", "nextLabel": "Next: read production history",
      "meaning": "Output drops at {dipTime} on {dipDays} days in a row and recovers on its own."},
-    {"hotspot": "pv", "tool": "thermal", "question": "Is part of the array getting less light?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
-     "meaning": "A cool patch covers most of the lower row of panels while the upper row is evenly warm. Cooler cells are the ones getting less light."}
+    {"hotspot": "pv", "tool": "thermal", "question": "Is part of the array cooler than the rest?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
+     "meaning": "A cool patch covers most of the lower row of panels while the upper row is evenly warm."}
   ],
   "observations": [
     {"id": "weather_multimeter", "hotspot": "weather", "tool": "multimeter", "title": "Light sensor", "text": "Weather display: light {irr} W/m² at {time}. Its log stays between {lightMin} and {lightMax} W/m². No passing cloud shows up.", "clue": "LIGHT_STEADY"},
@@ -95,7 +95,7 @@
     {"id": "weather_thermal", "hotspot": "weather", "tool": "thermal", "title": "Sensor heat", "text": "Sensor housing warm and steady."},
     {"id": "weather_diagram", "hotspot": "weather", "tool": "diagram", "title": "Sun path", "text": "Around {dipTime} the sun, high in the south, passes behind the chimney stack just south of the array."},
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V. Inverter display: solar output {pvKw} kW. The site reference at {irr} W/m² is about {afterPvKw} kW.", "clue": "PV_LOW_NOW"},
-    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "A cool patch covers most of the lower row of panels while the upper row is evenly warm. The cool cells are getting less light.", "clue": "LOCAL_SHADE"},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "A cool patch covers most of the lower row of panels while the upper row is evenly warm.", "clue": "LOCAL_SHADE"},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV layout", "text": "The layout shows two strings, the upper and lower rows, each on its own inverter input. At {dipTime} the chimney shadow covers most of the lower-string panels, while the upper string stays in full sun; around 11:30 and 13:00 the shadow covers only part of the lower string. Where the shadow falls is all a layout can show; the input history on the inverter's wiring diagram shows how much the lower string drops.", "clue": "LOCAL_SHADE"},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A, well under what this light normally gives."},
     {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "PV events", "text": "No PV faults logged."},

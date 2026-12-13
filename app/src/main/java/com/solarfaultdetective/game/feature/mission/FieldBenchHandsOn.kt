@@ -108,7 +108,7 @@ internal fun ReferenceLoadBench(case: CaseDef, f: FieldDef, state: MissionState,
     val select by rememberUpdatedState(onSelect)
     val selectedIdx by rememberUpdatedState(idx)
     val haptic = LocalHapticFeedback.current
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val top = (maxOf(levels.maxOf { it.loadW }, cur.dashboardW, cur.pvW) / 500f).let { kotlin.math.ceil(it) * 500f }.coerceAtLeast(500f)
 
     Row(Modifier.fillMaxWidth().semantics { heading() }, verticalAlignment = Alignment.CenterVertically) {
@@ -260,7 +260,7 @@ internal fun ProfileMatBench(case: CaseDef, f: FieldDef, state: MissionState, re
     val cur = Field.current(case, state) ?: return
     val setting = Field.setting(case, state)
     val slotOf = mapOf(Field.SLOT_COMMISSIONED to setting[0], Field.SLOT_LOADED to setting[1])
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }

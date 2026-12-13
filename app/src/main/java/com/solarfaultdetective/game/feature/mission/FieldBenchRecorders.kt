@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -147,7 +148,7 @@ internal fun ColdLogBench(case: CaseDef, f: FieldDef, state: MissionState, onSel
     val samples = f.temps.mapNotNull { Field.sampleAt(case, it.id) }
     val idx = samples.indexOfFirst { it.key == cur.key }.coerceAtLeast(0)
     val logged = state.fieldSamples.toSet()
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val perm = if (cur.permitted) "active" else "withheld"
     val desc = "Sample ${cur.time}. Battery ${cur.battC} degrees Celsius. Outdoor air ${cur.ambC} degrees Celsius. Charge permission $perm. " +
         "Charging ${cur.batteryW} watts of ${cur.surplusW} watts spare solar. Model charge minimum ${cur.limitC} degrees."
@@ -207,7 +208,7 @@ internal fun ColdLogBench(case: CaseDef, f: FieldDef, state: MissionState, onSel
             Row(Modifier.fillMaxWidth().horizontalScroll(scroll).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 samples.forEach { s ->
                     Chip(
-                        (if (s.key in logged) "⚑ " else "") + s.time, s.key == cur.key, Modifier.width(72.dp),
+                        (if (s.key in logged) "⚑ " else "") + s.time, s.key == cur.key, Modifier.widthIn(min = 72.dp),
                         "${s.time}, battery ${s.battC} degrees, permission ${if (s.permitted) "active" else "withheld"}${if (s.key in logged) ", logged" else ""}",
                     ) { onSelect(s.key) }
                 }
@@ -361,7 +362,7 @@ internal fun ChargeRecorderBench(case: CaseDef, f: FieldDef, state: MissionState
     val cur = readings[idx].second
     val a = readings.firstOrNull { it.first == setting[1] }?.second
     val b = readings.firstOrNull { it.first == setting[2] }?.second
-    val big = LocalDensity.current.fontScale > 1.3f
+    val big = LocalDensity.current.fontScale >= 1.3f
     val now = Sim.faulted(case)
     val desc = "Cursor at ${SimView.pct(cur.soc)}: charging ${cur.batteryW} watts of ${cur.surplusW} watts available."
     fun go(i: Int) { readings.getOrNull(i)?.takeIf { it.first != setting[0] }?.let { onCursor(it.first) } }

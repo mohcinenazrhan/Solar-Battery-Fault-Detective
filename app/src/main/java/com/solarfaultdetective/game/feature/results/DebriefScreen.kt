@@ -154,7 +154,7 @@ private fun Hero(case: CaseDef, total: Int, best: Int) {
     // Reduced motion (in-app switch or system remove-animations) fills the score ring at once.
     val progress by animateFloatAsState(if (go) total / 100f else 0f, tween(if (LocalReduceMotion.current) 0 else 1100), label = "score")
     val shape = RoundedCornerShape(Radius.Large)
-    val stack = LocalDensity.current.fontScale > 1.3f
+    val stack = LocalDensity.current.fontScale >= 1.3f
     Box(
         Modifier.fillMaxWidth().padding(top = 4.dp).clip(shape)
             .background(Brush.verticalGradient(listOf(HomePalette.EnamelHigh, HomePalette.PanelBlue, HomePalette.EnamelDeep, Palette.NavyDeep)), shape)
@@ -275,7 +275,7 @@ private fun Verification(readings: List<Reading>, minutes: Int) {
             color = Palette.Muted, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 2.dp),
         )
         Spacer(Modifier.height(4.dp))
-        val stack = LocalDensity.current.fontScale > 1.3f
+        val stack = LocalDensity.current.fontScale >= 1.3f
         readings.forEachIndexed { i, r ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Palette.LineSoft, Palette.Line, Palette.LineSoft))))
             Column(
