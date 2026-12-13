@@ -1410,6 +1410,8 @@ object Field {
                     return reject(Reject.INCONCLUSIVE, "Place a card in both slots first. A reading needs a Commissioned card and a Loaded now card.")
                 if (f.kind == FieldKind.CHARGE_TRACE && setting(case, s).drop(1).any { it.isBlank() })
                     return reject(Reject.INCONCLUSIVE, "Capture a level in both slot A and slot B first. A reading is the pair.")
+                if (f.kind == FieldKind.REQUEST_STEPS && setting(case, s).getOrNull(1).isNullOrBlank())
+                    return reject(Reject.INCONCLUSIVE, "Pick a log line to pair with the request first. A reading is the pair.")
                 if (f.kind == FieldKind.CHRONOLOGY && setting(case, s).all { it.isBlank() })
                     return reject(Reject.INCONCLUSIVE, "Place at least one evidence entry on the board first. A reading is the board as you have set it.")
                 val k = key(case, setting(case, s))

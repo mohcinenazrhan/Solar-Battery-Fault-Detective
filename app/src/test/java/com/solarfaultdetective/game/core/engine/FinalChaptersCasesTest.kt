@@ -448,4 +448,29 @@ class FinalChaptersCasesTest {
             assertEquals(kind.name, ownLog, com.solarfaultdetective.game.feature.mission.benchHasOwnLog(kind))
         }
     }
+
+    /** C03B: logging a request with no log line paired is refused by the engine, not only hidden by the UI. */
+    @Test fun requestBenchRefusesAnUnpairedLog() {
+        val c = cases.single { it.field?.kind == FieldKind.REQUEST_STEPS }
+        val s = started(c)
+        val step = Engine.reduce(c, s, Intent.FieldLog)
+        assertTrue(step.outcome is Outcome.Rejected)
+        assertTrue(step.state.fieldSamples.isEmpty())
+        assertEquals(s.fieldSetting, step.state.fieldSetting); assertEquals(s.fieldAsk, step.state.fieldAsk)
+        val line = c.field!!.logLines.first().id
+        val paired = run(c, s, Intent.FieldAdjust(line), Intent.FieldLog)
+        assertEquals(1, paired.fieldSamples.size)
+    }
+
+    /** The empty logged-readings hint names a button the bench actually shows. */
+    @Test fun emptyLogHintNamesTheVisibleButton() {
+        for (kind in FieldKind.entries) {
+            val hint = com.solarfaultdetective.game.feature.mission.emptyLogHint(kind)
+            when {
+                kind == FieldKind.TRIAL_BENCH -> assertTrue(hint.contains("Log this trial"))
+                com.solarfaultdetective.game.feature.mission.benchHasOwnLog(kind) -> assertFalse(kind.name, hint.contains("Log reading") || hint.contains("Log this trial"))
+                else -> assertTrue(kind.name, hint.contains("Log reading"))
+            }
+        }
+    }
 }

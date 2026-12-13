@@ -443,5 +443,5 @@ internal fun RequestBench(case: CaseDef, f: FieldDef, state: MissionState, onLog
             else -> "Pick a log line to pair"
         },
         Modifier.fillMaxWidth().padding(top = 8.dp), icon = IconKind.Notebook, minHeight = MissionCtaHeight,
-    ) { if (canLog) onLog() }
+    ) { onLog() } // the engine refuses an unpaired request and says why
 }

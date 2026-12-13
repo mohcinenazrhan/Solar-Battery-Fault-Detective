@@ -160,7 +160,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             FieldKind.TRIAL_BENCH -> TrialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.DAYLIGHT_DIAL -> DialBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.PATH_TRACE -> TraceBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
-            FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
+            FieldKind.REQUEST_STEPS -> RequestBench(case, f, state, onLog = { act(Intent.FieldLog, if (Field.current(case, state)?.logId.isNullOrBlank()) Tone.Caution else Tone.Neutral) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.REFERENCE_LOAD -> ReferenceLoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
             FieldKind.GRID_PROBE -> GridStationBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
             FieldKind.ENERGY_LEDGER -> EnergyLedgerBench(case, f, state, onLog = { act(Intent.FieldLog) }) { act(Intent.FieldAdjust(it)) }
@@ -1159,12 +1159,19 @@ private fun InterpretPanel(question: String, f: FieldDef, state: MissionState, o
 
 // ---- Logged readings -------------------------------------------------------------------------------
 
+/** The empty-table hint names the bench's own Log control, or the footer's "Log reading". */
+internal fun emptyLogHint(kind: FieldKind): String = when {
+    kind == FieldKind.TRIAL_BENCH -> "Nothing logged yet. Set the model, then tap Log this trial."
+    benchHasOwnLog(kind) -> "Nothing logged yet. Set the bench, then use its log button above."
+    else -> "Nothing logged yet. Set the bench, then tap Log reading."
+}
+
 @Composable
 private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
     val rows = Field.samples(case, state)
     Text("LOGGED READINGS · ${rows.size} of ${Field.MAX_SAMPLES}", color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
     if (rows.isEmpty()) {
-        Text("Nothing logged yet. Set the model, then tap Log this trial.", color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(emptyLogHint(f.kind), color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         return
     }
     val big = LocalDensity.current.fontScale >= 1.3f
