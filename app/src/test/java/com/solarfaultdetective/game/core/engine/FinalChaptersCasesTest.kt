@@ -364,4 +364,14 @@ class FinalChaptersCasesTest {
             c10.guide.filter { it.tool == "thermal" }.flatMap { listOf(it.question, it.meaning) }
         texts.forEach { assertFalse(it, it.contains("less light", ignoreCase = true)) }
     }
+
+    /** The C10 and C12 shade benches draw their shadow on a shadow-free copy of the scene, which must ship. */
+    @Test fun shadeBenchesUseShadowFreeArt() {
+        val res = listOf("src/main/res/drawable-nodpi", "app/src/main/res/drawable-nodpi").map { java.io.File(it) }.first { it.exists() }
+        for (id in listOf("C10", "C12")) {
+            val art = com.solarfaultdetective.game.feature.mission.shadeBenchArt(cases.single { it.id == id }.scene)
+            assertNotEquals(cases.single { it.id == id }.scene, art)
+            assertTrue(art, java.io.File(res, "$art.webp").exists())
+        }
+    }
 }

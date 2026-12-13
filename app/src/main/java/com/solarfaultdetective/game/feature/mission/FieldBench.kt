@@ -394,6 +394,16 @@ internal fun Chip(text: String, selected: Boolean, modifier: Modifier, descripti
 }
 
 /**
+ * The shade bench draws its own shadow from the selected sample, so it uses a shadow-free copy of the case's scene;
+ * the scene art paints the shadow in, which would show shade at clear times and after the trial clears it.
+ */
+internal fun shadeBenchArt(scene: String): String = when (scene) {
+    "scene_house_chimney_shade" -> "scene_house_chimney_clear"
+    "scene_house_partial_shade" -> "scene_house_shade_clear"
+    else -> scene
+}
+
+/**
  * Screen-reader summary of the shade scene. It describes what is drawn (a shadow and the string outputs) but never names
  * what casts it: the source is for the player to work out, as a sighted player must from the art.
  */
@@ -414,7 +424,7 @@ internal fun shadeSceneDescription(cur: Field.Sample, stringLabels: List<String>
  */
 @Composable
 private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float, stringLabels: List<String> = emptyList()) {
-    val artId = sceneDrawableId(case.scene)
+    val artId = sceneDrawableId(shadeBenchArt(case.scene))
     // With a two-string split (C10) the shadow is drawn on the string that loses output; otherwise on the array as a whole.
     val split = stringLabels.size == 2 && cur.stringW.size == 2
     val lowerLoss = if (split) (1f - cur.stringW[1].toFloat() / cur.stringW[0].coerceAtLeast(1)).coerceIn(0f, 1f) else 0f
