@@ -10,7 +10,7 @@
   "resolution": "CONTEXT",
   "outcomeLabel": "SHADE CONFIRMED · NO REPAIR NEEDED",
   "scene": "scene_house_partial_shade",
-  "afterScene": "",
+  "afterScene": "scene_house_shade_clear",
   "verifyHint": "Prove the shade explains it: compare production after the shadow passes, against the same light reference.",
   "sim": {
     "pvVoltageV": 290, "pvPowerW": 900, "loadW": 600, "socPercent": 55.0,

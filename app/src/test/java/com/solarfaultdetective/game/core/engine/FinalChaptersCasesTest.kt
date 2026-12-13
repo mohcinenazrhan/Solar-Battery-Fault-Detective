@@ -9,6 +9,7 @@ import com.solarfaultdetective.game.feature.home.totalCases
 import org.junit.Assert.*
 import org.junit.Test
 import com.solarfaultdetective.game.feature.mission.shadeSceneDescription
+import com.solarfaultdetective.game.feature.mission.shadeQuads
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
@@ -359,19 +360,77 @@ class FinalChaptersCasesTest {
 
     /** C10 thermal text reports the cool patch, not why it is cool. */
     @Test fun c10ThermalTextGivesReadingsNotCause() {
-        val c10 = cases.single { it.id == "C10" }
+        for (id in listOf("C10", "C12")) thermalReadingsOnly(cases.single { it.id == id })
+    }
+
+    private fun thermalReadingsOnly(c10: CaseDef) {
         val texts = c10.observations.filter { it.tool == "thermal" }.map { it.text } +
             c10.guide.filter { it.tool == "thermal" }.flatMap { listOf(it.question, it.meaning) }
         texts.forEach { assertFalse(it, it.contains("less light", ignoreCase = true)) }
     }
 
-    /** The C10 and C12 shade benches draw their shadow on a shadow-free copy of the scene, which must ship. */
+    /**
+     * Every shade bench (TIME_SCRUB, TRIAL_BENCH) draws its shadow on the case's afterScene, which must ship, differ from the
+     * painted-shadow scene and keep its pixel size so the roof anchors still fit.
+     */
     @Test fun shadeBenchesUseShadowFreeArt() {
         val res = listOf("src/main/res/drawable-nodpi", "app/src/main/res/drawable-nodpi").map { java.io.File(it) }.first { it.exists() }
-        for (id in listOf("C10", "C12")) {
-            val art = com.solarfaultdetective.game.feature.mission.shadeBenchArt(cases.single { it.id == id }.scene)
-            assertNotEquals(cases.single { it.id == id }.scene, art)
-            assertTrue(art, java.io.File(res, "$art.webp").exists())
+        val benches = cases.filter { it.field?.kind?.name in setOf("TIME_SCRUB", "TRIAL_BENCH") }
+        assertTrue(benches.map { it.id }.containsAll(listOf("C10", "C12")))
+        for (c in benches) {
+            assertTrue(c.id, c.afterScene.isNotBlank() && c.afterScene != c.scene)
+            assertEquals(c.id, webpSize(java.io.File(res, "${c.scene}.webp")), webpSize(java.io.File(res, "${c.afterScene}.webp")))
         }
+    }
+
+    private fun webpSize(f: java.io.File): Pair<Int, Int> {
+        val b = f.readBytes().map { it.toInt() and 0xFF }
+        fun le(at: Int, n: Int) = (0 until n).sumOf { b[at + it] shl (8 * it) }
+        return when (String(f.readBytes(), 12, 4, Charsets.US_ASCII)) {
+            "VP8X" -> (le(24, 3) + 1) to (le(27, 3) + 1)
+            "VP8L" -> le(21, 4).let { ((it and 0x3FFF) + 1) to (((it shr 14) and 0x3FFF) + 1) }
+            else -> (le(26, 2) and 0x3FFF) to (le(28, 2) and 0x3FFF)
+        }
+    }
+
+    /** The drawn shadow falls away from the sun, and C12's as-found shade leaves the upper-east quarter in sun. */
+    @Test fun shadeGeometryMatchesTheCase() {
+        val morning = shadeQuads(0.5f, 0f, split = true).single()
+        val afternoon = shadeQuads(0.5f, 1f, split = true).single()
+        assertTrue(morning.u0 > afternoon.u0)
+        val c12 = cases.single { it.id == "C12" }
+        val quads = shadeQuads(Field.current(c12, started(c12))!!.shade, 0.5f, split = false)
+        assertTrue(quads.isNotEmpty())
+        quads.forEach { q -> assertFalse("$q covers the upper-east quarter", q.u1 > 0.5f && q.v0 < 0.5f) }
+    }
+
+    /** The C10 timeline draws the shadow only once the player has found it on the roof; before that, readings only. */
+    @Test fun c10TimelineHidesShadowUntilShadeClue() {
+        val c10 = cases.single { it.id == "C10" }; val f = c10.field!!
+        val fresh = started(c10)
+        assertFalse(Engine.shadeRevealed(c10, fresh))
+        val dip = f.slots.map { Field.sampleAt(c10, it.id)!! }.first { it.stringW.size == 2 && it.stringW[1] < it.stringW[0] / 2 }
+        val hidden = shadeSceneDescription(dip, f.stringLabels, showShadow = false)
+        assertFalse(hidden, hidden.contains("shadow", ignoreCase = true))
+        assertTrue(hidden, hidden.contains("percent"))
+        val obs = c10.observations.first { it.clue == "LOCAL_SHADE" }
+        val found = run(c10, fresh, Intent.Inspect(obs.hotspot, obs.tool))
+        assertTrue(Engine.shadeRevealed(c10, found))
+    }
+
+    /** The C12 trial scene describes the visible shadow, not the share of output it costs, before any trial. */
+    @Test fun c12AsFoundDescriptionGivesNoComparison() {
+        val c12 = cases.single { it.id == "C12" }
+        val asFound = Field.current(c12, started(c12))!!
+        val d = shadeSceneDescription(asFound)
+        assertFalse(d, d.contains("percent"))
+        assertTrue(d, d.contains("shadow"))
+    }
+
+    /** Verification shows the shade cases without the painted shadow. */
+    @Test fun shadeCasesVerifyOnShadowFreeArt() {
+        assertEquals("scene_house_chimney_clear", cases.single { it.id == "C10" }.afterScene)
+        assertEquals("scene_house_shade_clear", cases.single { it.id == "C12" }.afterScene)
+        assertEquals("scene_house_shade_clear", cases.single { it.id == "C02" }.afterScene)
     }
 }

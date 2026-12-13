@@ -318,7 +318,7 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect:
     val daySlots = f.slots.filter { it.day == cur.day }
     val idx = daySlots.indexOfFirst { it.id == cur.key }.coerceAtLeast(0)
     val times = f.slots.map { it.time }.distinct().sorted()
-    ShadeScene(case, cur, times.indexOf(cur.time).toFloat() / (times.size - 1).coerceAtLeast(1), f.stringLabels)
+    ShadeScene(case, cur, times.indexOf(cur.time).toFloat() / (times.size - 1).coerceAtLeast(1), f.stringLabels, Engine.shadeRevealed(case, state))
     Spacer(Modifier.height(8.dp))
     // Day selector: keeps the same time on the new day when it exists, otherwise its latest slot.
     Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -393,27 +393,50 @@ internal fun Chip(text: String, selected: Boolean, modifier: Modifier, descripti
     ) { Text(text, color = if (selected) Palette.OnAccent else Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp)) }
 }
 
+/** One shaded patch on the roof array, in array coordinates: u runs along the rows (0..1), v down the slope (0..1). */
+internal data class ShadeQuad(val u0: Float, val u1: Float, val v0: Float, val v1: Float)
+
 /**
- * The shade bench draws its own shadow from the selected sample, so it uses a shadow-free copy of the case's scene;
- * the scene art paints the shadow in, which would show shade at clear times and after the trial clears it.
+ * Where the shade bench draws shadow. The band falls away from the sun (morning sun on the left puts it to the right).
+ * [split] (C10): a band on the lower row that widens and deepens with the lower string's [loss]. Otherwise (C12): a band
+ * over the array scaled by [loss], always leaving the upper-east quarter in sun, as the case's inspection reports.
  */
-internal fun shadeBenchArt(scene: String): String = when (scene) {
-    "scene_house_chimney_shade" -> "scene_house_chimney_clear"
-    "scene_house_partial_shade" -> "scene_house_shade_clear"
-    else -> scene
+internal fun shadeQuads(loss: Float, dayFraction: Float, split: Boolean): List<ShadeQuad> {
+    if (split) {
+        val width = (0.2f + 0.8f * loss).coerceAtMost(1f)
+        val start = ((1f - dayFraction) * (1f - width)).coerceIn(0f, 1f - width)
+        return listOf(ShadeQuad(start, start + width, 1f - 0.5f * (0.35f + 0.65f * loss), 1f))
+    }
+    val depth = (0.25f + loss).coerceAtMost(0.95f)
+    val width = (0.3f + loss).coerceAtMost(1f)
+    val start = ((1f - dayFraction) * (1f - width)).coerceIn(0f, 1f - width)
+    val end = start + width
+    val top = 1f - depth
+    if (top >= 0.5f || end <= 0.5f) return listOf(ShadeQuad(start, end, top, 1f))
+    return listOfNotNull(
+        if (start < 0.5f) ShadeQuad(start, 0.5f, top, 1f) else null,
+        ShadeQuad(maxOf(start, 0.5f), end, 0.5f, 1f),
+    )
+}
+
+private fun quadPath(q: ShadeQuad, at: (Float, Float) -> Offset) = Path().apply {
+    val a = at(q.u0, q.v0); val b = at(q.u1, q.v0); val c = at(q.u1, q.v1); val d = at(q.u0, q.v1)
+    moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
 }
 
 /**
  * Screen-reader summary of the shade scene. It describes what is drawn (a shadow and the string outputs) but never names
  * what casts it: the source is for the player to work out, as a sighted player must from the art.
  */
-internal fun shadeSceneDescription(cur: Field.Sample, stringLabels: List<String> = emptyList()): String {
+internal fun shadeSceneDescription(cur: Field.Sample, stringLabels: List<String> = emptyList(), showShadow: Boolean = true): String {
     val split = stringLabels.size == 2 && cur.stringW.size == 2
     val lowerLoss = if (split) (1f - cur.stringW[1].toFloat() / cur.stringW[0].coerceAtLeast(1)).coerceIn(0f, 1f) else 0f
+    val share = Math.round((1f - lowerLoss) * 100)
     return "${cur.label}. " + when {
-        split && lowerLoss > 0.05f -> "A shadow lies across the ${stringLabels[1].lowercase()}, which gives ${Math.round((1f - lowerLoss) * 100)} percent of the ${stringLabels[0].lowercase()}'s output"
-        split -> "Both strings are in full light"
-        cur.shade > 0.05f -> "Shade cuts the array's output by about ${Math.round(cur.shade * 100)} percent"
+        split && lowerLoss > 0.05f && showShadow -> "A shadow lies across the ${stringLabels[1].lowercase()}, which gives $share percent of the ${stringLabels[0].lowercase()}'s output"
+        split && lowerLoss > 0.05f -> "The ${stringLabels[1].lowercase()} gives $share percent of the ${stringLabels[0].lowercase()}'s output"
+        split -> "Both strings give matching output"
+        cur.shade > 0.05f -> "A shadow lies across the array"
         else -> "The array is in full light"
     } + "."
 }
@@ -423,12 +446,13 @@ internal fun shadeSceneDescription(cur: Field.Sample, stringLabels: List<String>
  * selected time, and the sun's position across the day. Anchors are normalised to the artwork (see ARTWORK.md).
  */
 @Composable
-private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float, stringLabels: List<String> = emptyList()) {
-    val artId = sceneDrawableId(shadeBenchArt(case.scene))
+private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float, stringLabels: List<String> = emptyList(), showShadow: Boolean = true) {
+    // The bench draws its own shadow, so it uses the case's shadow-free scene (its afterScene).
+    val artId = sceneDrawableId(case.afterScene.ifBlank { case.scene })
     // With a two-string split (C10) the shadow is drawn on the string that loses output; otherwise on the array as a whole.
     val split = stringLabels.size == 2 && cur.stringW.size == 2
     val lowerLoss = if (split) (1f - cur.stringW[1].toFloat() / cur.stringW[0].coerceAtLeast(1)).coerceIn(0f, 1f) else 0f
-    val desc = shadeSceneDescription(cur, stringLabels)
+    val desc = shadeSceneDescription(cur, stringLabels, showShadow)
     if (artId == 0) {
         Text(desc, color = Palette.Muted, fontSize = 13.sp)
         return
@@ -460,29 +484,18 @@ private fun ShadeScene(case: CaseDef, cur: Field.Sample, dayFraction: Float, str
                 // with the sun and covers more of its cell groups as that string's output falls.
                 val m0 = at(0f, 0.5f); val m1 = at(1f, 0.5f)
                 drawLine(FrameCyan.copy(alpha = 0.9f), m0, m1, strokeWidth = 1.5.dp.toPx(), pathEffect = dash(8f, 6f))
-                if (lowerLoss > 0.02f) {
-                    val width = (0.2f + 0.8f * lowerLoss).coerceAtMost(1f)
-                    val start = (dayFraction * (1f - width)).coerceIn(0f, 1f - width)
-                    val top = 1f - 0.5f * (0.35f + 0.65f * lowerLoss)
-                    val band = Path().apply {
-                        val a = at(start, top); val b = at(start + width, top); val c = at(start + width, 1f); val d = at(start, 1f)
-                        moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
+                if (showShadow && lowerLoss > 0.02f) {
+                    shadeQuads(lowerLoss, dayFraction, split = true).forEach { q ->
+                        drawPath(quadPath(q, ::at), Color(0xFF0B1220).copy(alpha = 0.4f + 0.4f * lowerLoss))
                     }
-                    drawPath(band, Color(0xFF0B1220).copy(alpha = 0.4f + 0.4f * lowerLoss))
                 }
             } else if (cur.shade > 0.02f) {
-                // The band deepens up the lower panels and widens with the loss, sweeping with the sun.
-                val depth = (0.25f + cur.shade).coerceAtMost(0.95f)
-                val width = (0.3f + cur.shade).coerceAtMost(1f)
-                val start = (dayFraction * (1f - width)).coerceIn(0f, 1f - width)
-                val band = Path().apply {
-                    val a = at(start, 1f - depth); val b = at(start + width, 1f - depth); val c = at(start + width, 1f); val d = at(start, 1f)
-                    moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
+                shadeQuads(cur.shade, dayFraction, split = false).forEach { q ->
+                    drawPath(quadPath(q, ::at), Color(0xFF0B1220).copy(alpha = 0.35f + 0.4f * cur.shade))
                 }
-                drawPath(band, Color(0xFF0B1220).copy(alpha = 0.35f + 0.4f * cur.shade))
             }
             // Sun across the sky, left (morning) to right (afternoon).
-            val sun = Offset(w * (0.6f + 0.35f * dayFraction), h * (0.16f - 0.08f * (1f - kotlin.math.abs(dayFraction * 2f - 1f))))
+            val sun = Offset(w * (0.66f + 0.3f * dayFraction), h * (0.16f - 0.08f * (1f - kotlin.math.abs(dayFraction * 2f - 1f))))
             drawCircle(Palette.Gold.copy(alpha = 0.35f), radius = 18.dp.toPx(), center = sun)
             drawCircle(Palette.Gold, radius = 10.dp.toPx(), center = sun)
         }

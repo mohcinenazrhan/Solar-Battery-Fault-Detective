@@ -10,7 +10,7 @@
   "resolution": "CONTEXT",
   "outcomeLabel": "RECURRING SHADE CONFIRMED · NO REPAIR NEEDED",
   "scene": "scene_house_chimney_shade",
-  "afterScene": "",
+  "afterScene": "scene_house_chimney_clear",
   "verifyHint": "Prove a recurring shadow: the dip repeats at one time of day under steady light, and a shadow-free window at the same light reference gives full output.",
   "readout": ["LIGHT", "PV", "BATTERY"],
   "traceClue": "DIP_RECURS",

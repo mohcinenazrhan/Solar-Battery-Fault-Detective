@@ -124,7 +124,7 @@ class ClosingCasesTest {
         val t = Engine.telemetry(c10, s)
         assertEquals(3000, t.pvPowerW); assertEquals(2400, t.batteryChargeW); assertEquals(810, t.lightWm2)
         assertFalse(Sim.traceRows(c10, s).last().low)
-        assertEquals("", c10.afterScene)
+        assertEquals("scene_house_chimney_clear", c10.afterScene)
     }
 
     @Test fun hiddenShadeProofFailsWithoutTheDipTheClearWindowOrTheMatchedLight() {

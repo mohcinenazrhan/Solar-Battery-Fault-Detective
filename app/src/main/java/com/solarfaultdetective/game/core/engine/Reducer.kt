@@ -25,6 +25,13 @@ object Engine {
     fun holdRevealed(case: CaseDef, s: MissionState): Boolean =
         s.phase >= Phase.DIAGNOSED || (case.proofClue.isNotBlank() && case.proofClue in cluesFound(case, s))
 
+    /**
+     * Whether a shade bench may draw where the shadow falls. In C10 the shadow on the lower string is a clue the player
+     * finds on the roof (LOCAL_SHADE); until then the day timeline shows the string readings only.
+     */
+    fun shadeRevealed(case: CaseDef, s: MissionState): Boolean =
+        s.phase >= Phase.DIAGNOSED || "LOCAL_SHADE" !in case.clues.map { it.id } || "LOCAL_SHADE" in cluesFound(case, s)
+
     /** Authored text with simulation tokens resolved against the inspected (fault present) system. */
     fun render(case: CaseDef, text: String): String = Sim.faulted(case).fill(text)
 
