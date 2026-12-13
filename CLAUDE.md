@@ -19,4 +19,5 @@ The C03 slice above was the starting brief. The app now has eighteen cases (C01â
 - Art: generate new or replacement raster art with Codex (`codex exec`), save it to `drawable-nodpi` as WebP and record it in ARTWORK.md. Debrief photographs are `field_*` (1080x720). Draw charts, overlays and animations natively in Compose; animations respect `LocalReduceMotion`.
 - Reviews: after a batch, ask Codex (`codex exec -s read-only`) and a separate Claude reviewer for findings, fix them, and add tests for each.
 - Build from PowerShell (Git Bash breaks on the `&` in the path): `.\gradlew.bat --offline :app:testDebugUnitTest :app:assembleDebug :app:lintDebug`. Check changed screens on the Pixel 4a emulator (`PipeCraft_Pixel4a_API36`) at normal and large font scale.
+- Scripts live in `tools/` (`build.ps1`, `ui.sh`, `codex.sh`, `failed_tests.py`, `art_sheet.py`, `to_webp.py`); their output goes to the git-ignored `.scratch/`. Add a script there rather than rewriting it in a temp folder.
 - Git: commit on `main` only when asked; do not create feature branches unless asked.

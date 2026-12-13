@@ -7,7 +7,7 @@ description: Review a finished batch of changes with Codex and a separate Claude
 
 1. Make sure tests, build and lint pass first.
 2. Start both reviews at once, read-only:
-   - Codex: `codex exec -s read-only --skip-git-repo-check -o <scratch>/codex_review.md - < <prompt.txt>` in the background.
+   - Codex: `tools/codex.sh review <prompt.txt> codex_review` in the background; wait on `.scratch/codex_review.md`.
    - Claude: a general-purpose subagent (the user has asked for the Fable model) with the same brief.
 3. Brief for both: what changed (files, new fields, cases), read CLAUDE.md first, report only real defects most severe first with file:line, defect, failure scenario and fix, covering (1) Kotlin/Compose correctness, empty lists, save compatibility, accessibility; (2) case text contradicting the simulator; (3) electrical realism; (4) anything reading as a real procedure; (5) test gaps. No file changes; under ~900 words.
 4. Verify each finding against the code before acting; note any that are wrong.
