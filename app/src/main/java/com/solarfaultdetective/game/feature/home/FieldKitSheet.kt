@@ -214,7 +214,7 @@ private fun SectionChips(current: KitSection, onSelect: (KitSection) -> Unit) {
 @Composable
 private fun KitGrid(items: List<KitEntry>, used: Set<String>, selectedId: String?, onTap: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = if (LocalDensity.current.fontScale > 1.3f || maxWidth < 300.dp) 2 else 3
+        val cols = if (LocalDensity.current.fontScale >= 1.3f || maxWidth < 300.dp) 2 else 3
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items.chunked(cols).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

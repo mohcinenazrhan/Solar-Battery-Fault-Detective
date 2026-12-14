@@ -108,7 +108,7 @@ private fun StatRow(label: String, value: String) {
 /** Run badges as a 3-column grid of medallions; the count is how many callouts hold it. Unearned ones are dimmed. */
 @Composable
 private fun BadgeGrid(counts: Map<RunBadge, Int>) {
-    val cols = if (LocalDensity.current.fontScale > 1.3f) 2 else 3
+    val cols = if (LocalDensity.current.fontScale >= 1.3f) 2 else 3
     // Every badge card gets the tallest card's height, across all rows.
     Layout(content = {
         RunBadge.entries.forEach { b ->

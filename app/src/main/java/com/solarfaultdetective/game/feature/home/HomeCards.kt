@@ -1,6 +1,13 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.foundation.horizontalScroll
@@ -51,27 +58,22 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solarfaultdetective.game.R
 import com.solarfaultdetective.game.core.engine.CaseDef
-import com.solarfaultdetective.game.core.engine.Drill
 import com.solarfaultdetective.game.core.engine.DrillRecord
 import com.solarfaultdetective.game.core.engine.Progression
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.core.engine.Phase
-import com.solarfaultdetective.game.core.engine.ToolDef
 import com.solarfaultdetective.game.designsystem.SolarFonts
 import com.solarfaultdetective.game.designsystem.Emblem
-import com.solarfaultdetective.game.designsystem.CtaButton
 import com.solarfaultdetective.game.designsystem.HomePalette
 import com.solarfaultdetective.game.designsystem.IconAction
 import com.solarfaultdetective.game.designsystem.IconKind
 import com.solarfaultdetective.game.designsystem.Palette
 import com.solarfaultdetective.game.designsystem.Radius
-import com.solarfaultdetective.game.designsystem.SegmentBar
 import com.solarfaultdetective.game.designsystem.SolarIcon
 import com.solarfaultdetective.game.designsystem.XpBar
 import com.solarfaultdetective.game.designsystem.drawableId
@@ -263,12 +265,15 @@ private fun FieldRecordStacked(k: Career, avatar: String?, onOpenProfile: (() ->
 internal fun HomeChip(text: String, textColor: Color = HomePalette.Highlight) {
     val shape = RoundedCornerShape(Radius.Small)
     Text(
-        text.uppercase(Locale.US), color = textColor, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp, maxLines = 1,
+        text.uppercase(Locale.US), color = textColor, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.background(Palette.NavyDeep.copy(alpha = 0.80f), shape).padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 
-/** The next job: house art on top with the title laid over a dark gradient, ink body with the symptom and the primary action. */
+/** Space between the chips and the copy: most of the 3:2 frame stays scene, but never less than the Casebook card's 24dp. */
+internal fun heroCopyGap(imageHeight: Dp): Dp = (imageHeight * 0.36f - 52.dp).coerceAtLeast(24.dp)
+
+/** The next job, in the Casebook card style: house art with the copy and the primary action over a dark fade anchored to the copy. */
 @Composable
 internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier, onStart: () -> Unit) {
     val art = sceneDrawableId(case.scene)
@@ -277,21 +282,26 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
     Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val scene = if (art != 0) painterResource(art) else null
-            // One 3:2 frame for every case, so a wide scene (the 2:1 utility bay) does not give a shorter card.
+            // One 3:2 frame for every case at default text, so a wide scene (the 2:1 utility bay) does not give a shorter card.
             val imageHeight = maxWidth * (2f / 3f)
+            // The fade is anchored to where the copy starts, so a taller card at large text keeps the copy on the dark part.
+            var copyTop by remember { mutableFloatStateOf(Float.NaN) }
+            val fadePx = with(LocalDensity.current) { 56.dp.toPx() }
 
             if (scene != null) {
-                Image(scene, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                // A bounded frame: longer copy extends the dark card under the scene instead of cropping it narrower.
+                Box(Modifier.matchParentSize()) {
+                    Image(scene, null, Modifier.fillMaxWidth().height(imageHeight * 1.25f).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
+                }
             } else {
                 Box(Modifier.matchParentSize().background(HomePalette.Selected))
             }
-            Box(
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent)))
+            if (!copyTop.isNaN()) Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        // Same fade as the Casebook card, so the copy reads at any text size.
-                        0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent,
-                        0.30f to HomePalette.Scrim.copy(alpha = 0.45f), 0.52f to HomePalette.Scrim.copy(alpha = 0.88f),
-                        1f to HomePalette.Scrim.copy(alpha = 0.98f),
+                        listOf(Color.Transparent, HomePalette.Scrim.copy(alpha = 0.88f), HomePalette.Scrim.copy(alpha = 0.98f)),
+                        startY = copyTop - fadePx, endY = copyTop + fadePx * 2,
                     ),
                 ),
             )
@@ -301,14 +311,12 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             ) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HomeChip(if (case.guidedDefault) "Guided" else "Practice")
-                    Spacer(Modifier.width(8.dp))
                     HomeChip(
                         statusLabel(case, state),
                         textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
                     )
                 }
-                // Keep the copy in the dark lower fade: at large text the card grows taller instead of covering the scene.
-                Column(Modifier.padding(top = imageHeight * 0.36f)) {
+                Column(Modifier.padding(top = heroCopyGap(imageHeight)).onGloballyPositioned { copyTop = it.positionInParent().y }) {
                     Text(
                         "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                         style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
@@ -367,7 +375,7 @@ internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: M
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.clearAndSetSemantics { }) {
-            Text(short, color = HomePalette.Cream, fontSize = if (compact) 12.5.sp else 14.sp, lineHeight = if (compact) 16.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(short, color = HomePalette.Cream, fontSize = if (compact) 12.5.sp else 14.sp, lineHeight = if (compact) 16.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
             SolarIcon(IconKind.Chevron, HomePalette.BrassLight, if (compact) 12.dp else 14.dp)
         }
     }
@@ -404,7 +412,6 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
             // FlowRow: at large text the status chip drops to its own line instead of clipping its score.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 HomeChip(if (case.guidedDefault) "Guided" else "Practice")
-                Spacer(Modifier.width(8.dp))
                 HomeChip(
                     if (active && !solved && state.phase == Phase.BRIEFING) "Active" else statusLabel(case, state),
                     textColor = if (solved) Palette.Good else if (active || state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,

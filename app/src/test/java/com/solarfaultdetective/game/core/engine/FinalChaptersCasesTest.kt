@@ -8,6 +8,7 @@ import com.solarfaultdetective.game.feature.home.roadmap
 import com.solarfaultdetective.game.feature.home.totalCases
 import org.junit.Assert.*
 import org.junit.Test
+import androidx.compose.ui.unit.dp
 import com.solarfaultdetective.game.feature.mission.shadeSceneDescription
 import com.solarfaultdetective.game.feature.mission.shadeQuads
 import com.solarfaultdetective.game.feature.mission.inlineLogRefusal
@@ -352,13 +353,19 @@ class FinalChaptersCasesTest {
         assertTrue(shaded > 0)
     }
 
-    /** Mission and debrief screens switch to their large-text layout at the same 1.3x stop as ActionRow. */
+    /** Home, mission and debrief screens switch to their large-text layout at the same 1.3x stop as ActionRow. */
     @Test fun largeTextLayoutsShareTheOnePointThreeStop() {
         val root = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
-        val dirs = listOf("com/solarfaultdetective/game/feature/mission", "com/solarfaultdetective/game/feature/results")
+        val dirs = listOf("com/solarfaultdetective/game/feature/mission", "com/solarfaultdetective/game/feature/results", "com/solarfaultdetective/game/feature/home")
         val offenders = dirs.flatMap { java.io.File(root, it).walk().filter { f -> f.extension == "kt" }.toList() }
             .filter { it.readText().contains("fontScale > 1.3f") }.map { it.name }
         assertTrue("Use >= 1.3f in $offenders", offenders.isEmpty())
+    }
+
+    /** The Home hero keeps most of its 3:2 frame as scene, with at least the Casebook card's 24dp gap. */
+    @Test fun heroCopyGapKeepsTheSceneAndAFloor() {
+        assertEquals(24f, com.solarfaultdetective.game.feature.home.heroCopyGap(150.dp).value, 0.01f)
+        assertEquals(328f * 2 / 3 * 0.36f - 52f, com.solarfaultdetective.game.feature.home.heroCopyGap((328f * 2 / 3).dp).value, 0.01f)
     }
 
     /** C10 thermal text reports the cool patch, not why it is cool. */
