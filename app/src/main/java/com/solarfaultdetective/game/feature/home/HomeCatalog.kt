@@ -23,8 +23,8 @@ private data class PreviewCase(val number: Int, val title: String)
 private data class PreviewChapter(val number: Int, val title: String, val art: String, val cases: List<PreviewCase>)
 
 /**
- * Six authored chapters covering eighteen cases (three each), ordered so difficulty rises along the route and every case
- * that combines earlier ideas comes after them (C02→C10→C12, C03→C14, C07→C15, C04→C11→C18, C04 and C06→C17).
+ * Six authored chapters covering twenty-one cases (three or four each), ordered so difficulty rises along the route and every case
+ * that combines earlier ideas comes after them (C02→C10→C12, C03→C14, C07→C15, C04→C11→C18, C04 and C06→C17, C10→C19).
  * Case ids, saves and [ScenarioLoader.FILES] order are untouched; only map position changes. [art] names the chapter crest.
  * Preview titles are working names and promise no mechanics.
  */
@@ -36,13 +36,13 @@ private val PREVIEW = listOf(
         PreviewCase(9, "Unexpected House Load"), PreviewCase(8, "Battery Nearly Full"), PreviewCase(7, "Cold Battery Morning"),
     )),
     PreviewChapter(3, "Inverter and Grid", "home_chapter_02", listOf(
-        PreviewCase(4, "Sensor Gone Silent"), PreviewCase(6, "Grid Not Available"), PreviewCase(5, "The Inverter Warning"),
+        PreviewCase(4, "Sensor Gone Silent"), PreviewCase(6, "Grid Not Available"), PreviewCase(5, "The Inverter Warning"), PreviewCase(21, "Damp Mornings"),
     )),
     PreviewChapter(4, "Power Over Time", "home_chapter_04", listOf(
-        PreviewCase(16, "Flat at Noon"), PreviewCase(13, "The Evening Drain"), PreviewCase(10, "The Hidden Shade"),
+        PreviewCase(16, "Flat at Noon"), PreviewCase(13, "The Evening Drain"), PreviewCase(10, "The Hidden Shade"), PreviewCase(19, "Half the Roof"),
     )),
     PreviewChapter(5, "When Readings Disagree", "home_chapter_05", listOf(
-        PreviewCase(17, "Back Online, Still Dark"), PreviewCase(11, "Conflicting Readings"), PreviewCase(18, "The Reversed Reading"),
+        PreviewCase(17, "Back Online, Still Dark"), PreviewCase(11, "Conflicting Readings"), PreviewCase(18, "The Reversed Reading"), PreviewCase(20, "Noon Dropouts"),
     )),
     PreviewChapter(6, "Final Diagnosis", "home_chapter_06", listOf(
         PreviewCase(14, "After the Service Visit"), PreviewCase(12, "The Double Clue"), PreviewCase(15, "The Hold That Stayed"),

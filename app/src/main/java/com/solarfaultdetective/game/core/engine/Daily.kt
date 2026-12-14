@@ -151,7 +151,7 @@ object Drill {
      * Callouts added after the Daily rotation was fixed. They stay out of the job catalog, the legacy pool and the clue
      * decoys, so the rotation, every same-day saved job id and the original builder's picks are exactly as before.
      */
-    val NOT_IN_DAILY = setOf("C16", "C17", "C18")
+    val NOT_IN_DAILY = setOf("C16", "C17", "C18", "C19", "C20", "C21")
 
     /**
      * Callouts that gained a field bench after the Daily rotation was fixed. The Daily tool round keeps their original

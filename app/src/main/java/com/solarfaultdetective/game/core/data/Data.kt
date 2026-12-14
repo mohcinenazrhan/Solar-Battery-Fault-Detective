@@ -30,6 +30,7 @@ object ScenarioLoader {
         "content/c13_the_evening_drain.json", "content/c14_after_the_service_visit.json", "content/c15_the_hold_that_stayed.json",
         // Added after the original fifteen: appended so every earlier index, default and save keeps its place.
         "content/c16_flat_at_noon.json", "content/c17_back_online_still_dark.json", "content/c18_the_reversed_reading.json",
+        "content/c19_one_input_dead.json", "content/c20_noon_dropouts.json", "content/c21_damp_mornings.json",
     )
 
     fun loadAll(context: Context): List<CaseDef> = FILES.map { path ->

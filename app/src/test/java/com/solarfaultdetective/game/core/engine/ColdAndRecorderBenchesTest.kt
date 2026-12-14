@@ -412,7 +412,7 @@ class ColdAndRecorderBenchesTest {
         val ids = all.map { it.id }
         val before = cases.map { if (it.id in ids) it.copy(field = null) else it }
         assertTrue(Drill.BENCH_AFTER_DAILY.containsAll(setOf("C07", "C08")))
-        assertEquals(setOf("C16", "C17", "C18"), Drill.NOT_IN_DAILY)
+        assertEquals(setOf("C16", "C17", "C18", "C19", "C20", "C21"), Drill.NOT_IN_DAILY)
         assertTrue(ids.all { id -> Drill.pool(cases).any { it.id == id } })
         for (c in all) {
             val old = before.first { it.id == c.id }
@@ -437,6 +437,7 @@ class ColdAndRecorderBenchesTest {
             "C16" to FieldKind.CLIP_CURVE, "C17" to FieldKind.RECOVERY_TIMELINE, "C18" to FieldKind.FLOW_COMPARE,
             "C06" to FieldKind.GRID_PROBE, "C13" to FieldKind.ENERGY_LEDGER,
             "C14" to FieldKind.CHRONOLOGY, "C15" to FieldKind.CONTROLLER_ANALYZER,
+            "C19" to FieldKind.INPUT_COMPARE, "C20" to FieldKind.VOLTAGE_TRACE, "C21" to FieldKind.START_LOG,
         )
         assertEquals(expected, cases.filter { it.field != null }.associate { it.id to it.field!!.kind })
     }

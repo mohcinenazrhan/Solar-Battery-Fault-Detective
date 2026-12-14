@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 2,
+  "id": "C19",
+  "callout": "",
+  "guidedDefault": false,
+  "title": "C19 · Half the Roof",
+  "briefing": "A clear day, yet the homeowner's app shows solar at {pvKw} kW where the installer's estimate for this light was about twice that. The inverter shows no warning. Inspect the virtual house, compare the inverter's two inputs across the light, then decide why output is low. Everything here is a simulation.",
+  "symptom": "Clear-sky output is far below the estimate, with no warning shown.",
+  "question": "Why is clear-sky output so low with no warning?",
+  "outcomeLabel": "OPEN INPUT CONFIRMED · VIRTUAL REPAIR VERIFIED",
+  "verifyHint": "Prove it worked: at the same light, both inverter inputs must now give output and total solar must rise.",
+  "readout": ["LIGHT", "PV", "BATTERY"],
+  "sim": {
+    "pvVoltageV": 380, "pvPowerW": 3600, "loadW": 700, "socPercent": 55.0,
+    "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "INPUT_OPEN", "openInputPercent": 50,
+    "gridConnected": true, "condition": "DAY", "irradianceWm2": 800, "timeLabel": "13:00", "afterTimeLabel": "13:20", "ambientC": 21
+  },
+  "field": {
+    "kind": "INPUT_COMPARE",
+    "clue": "INPUT_DEAD",
+    "title": "Input log",
+    "intro": "Logged output of the inverter's two inputs over two days. Scrub the log and compare each input across the light.",
+    "cta": "Open input log",
+    "instruction": "Open the input log. Log a weak-light time and a strong-light time, record the comparison, then say what your readings show.",
+    "question": "Compare each input with the light in your readings. What do they show?",
+    "stringLabels": ["Input 1", "Input 2"],
+    "interpretations": [
+      {"id": "ONE_DEAD", "label": "One input gives nothing at any light; the other follows the light", "correct": true,
+       "feedback": "Right."},
+      {"id": "BOTH_FOLLOW", "label": "Both inputs rise and fall with the light", "correct": false,
+       "feedback": "Check your log: Input 2 read 0 W at every time you logged, at weak and strong light alike."},
+      {"id": "SOME_HOURS", "label": "Input 2 drops out only at some times of day", "correct": false,
+       "feedback": "Check your log: Input 2 read 0 W at every time you logged, not only at some of them."},
+      {"id": "BOTH_HALF", "label": "Both inputs give about half of what they should", "correct": false,
+       "feedback": "Check your log: Input 1 gave real output that rose with the light, and Input 2 gave 0 W."}
+    ],
+    "slots": [
+      {"id": "mon-0830", "day": "Mon", "time": "08:30", "lightWm2": 250, "pvPowerW": 560, "stringW": [560, 0]},
+      {"id": "mon-1000", "day": "Mon", "time": "10:00", "lightWm2": 520, "pvPowerW": 1170, "stringW": [1170, 0]},
+      {"id": "mon-1300", "day": "Mon", "time": "13:00", "lightWm2": 800, "pvPowerW": 1800, "stringW": [1800, 0]},
+      {"id": "tue-0900", "day": "Tue", "time": "09:00", "lightWm2": 340, "pvPowerW": 765, "stringW": [765, 0]},
+      {"id": "tue-1200", "day": "Tue", "time": "12:00", "lightWm2": 870, "pvPowerW": 1960, "stringW": [1960, 0]},
+      {"id": "tue-1630", "day": "Tue", "time": "16:30", "lightWm2": 180, "pvPowerW": 400, "stringW": [400, 0]}
+    ]
+  },
+  "proofClue": "INPUT_DEAD",
+  "requiredClues": ["IN2_NO_VOLTAGE", "HALF_WARMER", "INPUT_DEAD"],
+  "clues": [
+    {"id": "IN2_NO_VOLTAGE", "label": "Input 2 reads 0 V at the inverter while Input 1 reads normally", "required": true},
+    {"id": "HALF_WARMER", "label": "One half of the array is evenly warmer than the other, with no shade", "required": true},
+    {"id": "INPUT_DEAD", "label": "Input 2 gives 0 W at every light; Input 1 follows the light", "required": true},
+    {"id": "NO_EVENT", "label": "The inverter logged no warning", "required": false}
+  ],
+  "hotspots": [
+    {"id": "pv", "label": "PV array", "x": 0.3, "y": 0.23},
+    {"id": "inverter", "label": "Inverter", "x": 0.72, "y": 0.595},
+    {"id": "battery", "label": "Battery", "x": 0.72, "y": 0.805},
+    {"id": "grid", "label": "Grid", "x": 0.94, "y": 0.218}
+  ],
+  "tools": [
+    {"id": "multimeter", "label": "Multimeter", "drawable": "tool_multimeter"},
+    {"id": "thermal", "label": "Thermal camera", "drawable": "tool_thermal"},
+    {"id": "clamp", "label": "Power clamp", "drawable": "tool_clamp"},
+    {"id": "diagram", "label": "Wiring diagram", "drawable": "tool_diagram"},
+    {"id": "log", "label": "Event log", "drawable": "tool_log"},
+    {"id": "visual", "label": "Visual check", "drawable": "tool_visual"}
+  ],
+  "guide": [
+    {"hotspot": "inverter", "tool": "multimeter", "question": "What does each inverter input read?", "cta": "Read the inputs", "nextLabel": "Next: read the inputs",
+     "meaning": "Input 1 reads {pvV} V and Input 2 reads 0 V at the inverter."},
+    {"hotspot": "pv", "tool": "thermal", "question": "Does the array look the same across both halves?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
+     "meaning": "The right half of the array reads a few degrees warmer than the left, evenly across every panel, with no cool patches."},
+    {"hotspot": "pv", "tool": "log", "question": "How does each input follow the light?", "cta": "Read input history", "nextLabel": "Next: read input history",
+     "meaning": "Input 1 rose and fell with the light over two days. Input 2 stayed at 0 W at every light."}
+  ],
+  "observations": [
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter inputs", "text": "Input 1: {pvV} V DC, {in1W} W. Input 2: 0 V DC, 0 W. Inverter display: {inverter}, delivering {pvW} W AC.", "clue": "IN2_NO_VOLTAGE"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code). No warning, derate or shutdown is logged today or yesterday.", "clue": "NO_EVENT"},
+    {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter inputs", "text": "Two strings of eight panels. The left half of the roof feeds Input 1 and the right half feeds Input 2. Each input tracks its own string."},
+    {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Inverter output {pvW} W AC. House feed {loadA} A AC ({loadW} W). Battery charge {chargeW} W, export {exportW} W."},
+    {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Case evenly warm, within its normal range. No hot spot."},
+    {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. The display shows {inverter}."},
+    {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "The right half of the array reads about 3 °C warmer than the left, evenly across every panel in that half. No cool patches and no single hot cell.", "clue": "HALF_WARMER"},
+    {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Clean panels, clear sky, no shadow across any row."},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Per-input history over two days: Input 1 rose and fell with the light, from 400 W in weak light to 1960 W at midday. Input 2 stayed at 0 W at every light.", "clue": "INPUT_DEAD"},
+    {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "Light reading", "text": "Weather display: {irr} W/m² at {time}. The installer's estimate for this light is about {availW} W."},
+    {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A DC arriving at the inverter, steady."},
+    {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "Sixteen panels in two strings of eight. Each string runs down to its own inverter input."},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Exporting {exportW} W."},
+    {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "Grid {grid} all day. No disconnection logged."},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid supply", "text": "Steady AC voltage at the grid connection. Inverter grid status: {grid}."},
+    {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Meter display shows normal operation."},
+    {"id": "battery_multimeter", "hotspot": "battery", "tool": "multimeter", "title": "Battery state", "text": "Terminals {battV} V DC. BMS screen: state of charge {soc}, charging permitted."},
+    {"id": "battery_clamp", "hotspot": "battery", "tool": "clamp", "title": "Battery flow", "text": "Battery cable {battA} A DC. Charge input {chargeW} W."},
+    {"id": "battery_visual", "hotspot": "battery", "tool": "visual", "title": "Battery at a glance", "text": "Cabinet light green."}
+  ],
+  "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
+  "hypotheses": [
+    {"id": "SHADE", "label": "Shade on part of the array", "correct": false, "feedback": "Not shade. The panels are clear, and shade would make the shaded panels read cooler, not warmer, and would change through the day. Input 2 gives 0 W at every light."},
+    {"id": "SOILING", "label": "Dirty panels", "correct": false, "feedback": "Not soiling. The panels are clean, and dirt would lower both inputs a little, not take one input to 0 V."},
+    {"id": "INVERTER_INPUT", "label": "The inverter's Input 2 has failed", "correct": false, "feedback": "Not the inverter's input. Input 2 reads 0 V at the inverter, so no voltage from the string is arriving. A failed input stage would still see the string's voltage at its terminals."},
+    {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Output is {pvW} W and still rises and falls with the light. Clipping would hold a flat ceiling."},
+    {"id": "OPEN_STRING", "label": "Input 2's string is open before the inverter", "correct": true, "feedback": "Diagnosis confirmed: Input 2 reads 0 V at the inverter and gives 0 W at every light, while Input 1 follows the light. The right half of the array runs evenly warmer because it carries no current. Its string is open somewhere before the inverter."}
+  ],
+  "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
+  "repairs": [
+    {"id": "RESTORE_STRING", "label": "Restore virtual string connection", "detail": "Symbolic: close the simulated open in Input 2's string.", "fixes": "INPUT_OPEN",
+     "appliedText": "Abstract repair applied: the virtual string connection on Input 2 was restored in the simulation. The system stays locked out until you verify. No real procedure is shown or implied.",
+     "wrongText": "That did not help. Re-check your evidence."},
+    {"id": "SWAP_INVERTER", "label": "Swap the virtual inverter", "detail": "Symbolic: fit a replacement simulated inverter.", "fixes": "NONE",
+     "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
+     "wrongText": "That did not help: the new inverter's Input 2 still reads 0 V, because no voltage reaches it. Re-check your evidence."},
+    {"id": "CLEAN_PANELS", "label": "Clean the virtual panels", "detail": "Symbolic: wash the simulated array.", "fixes": "NONE",
+     "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
+     "wrongText": "That did not help: the panels were already clean and Input 2 still reads 0 V. Re-check your evidence."}
+  ],
+  "checks": [
+    {"id": "INPUT_SPLIT", "label": "Inverter inputs", "detail": "Do both inputs now give output?", "role": "REQUIRED"},
+    {"id": "LIGHT_REF", "label": "Same light reference", "detail": "Is the comparison made in the same light?", "role": "REQUIRED"},
+    {"id": "PV_COMPARE", "label": "Solar output", "detail": "Supporting: did total solar rise?", "role": "SUPPORTING"},
+    {"id": "EVENT_STATUS", "label": "Event status", "detail": "Did the log show anything?", "role": "WEAK",
+     "why": "The log showed no event before or after, so it cannot show the open input was found and closed."}
+  ],
+  "debrief": "At {time}, with {irr} W/m², the inverter delivered {pvW} W against an estimate of about {availW} W, with no warning. Input 1 read {pvV} V and followed the light; Input 2 read 0 V and gave 0 W at every light logged. The right half of the array ran evenly warmer, because panels that carry no current turn no light into power. After the virtual string connection was restored, both inputs gave output at the same light and solar rose to {afterPvW} W.",
+  "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions.",
+  "realWorld": {
+    "headline": "A string can go quiet",
+    "text": "A connector that has pulled apart, a failed joint or a damaged cable can open one string completely. Many inverters raise no alarm for this, because a dark input looks the same as night or heavy cloud on that input, so the loss can go unnoticed for months. Monitoring that shows each input separately makes it plain: one input follows the light and the other stays at zero.",
+    "signs": ["One input reads zero volts while the other reads normally", "The loss is the same share of output at every light level", "Panels on the open string run slightly warmer and evenly so"],
+    "handledBy": "A qualified solar installer, who finds and repairs the open point.",
+    "art": "field_input_open"
+  }
+}

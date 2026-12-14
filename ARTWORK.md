@@ -140,7 +140,14 @@ Thirteen original photoreal images (`field_*.webp`, 1080 × 720, 3:2) were gener
 | `field_house_load` | Tumble dryer and oven running | C09 |
 | `field_ct_clamp` | Split-core current sensor with its direction arrow | C11, C18 |
 | `field_clipping` | Large array above one compact inverter | C16 |
+| `field_input_open` | Inverter underside with one pair of DC connectors pulled apart | C19 |
+| `field_voltage_rise` | Street pole transformer above rooftop arrays | C20 |
+| `field_damp_start` | Dew-covered panel edge with a cable connector on the rail | C21 |
 
 ### Shared prompt style
 
 Realistic documentary field-service photograph, natural light, clean modern residential equipment with plain unbranded white and brushed-steel housings, shallow depth of field, single clear subject centred, readable as a small phone thumbnail. No text, letters, numerals, logos, labels or overlays; no faces; no exposed conductors, open terminals or sparks; equipment covers closed. Landscape 3:2.
+
+## Casebook thumbnails (C19, C20, C21)
+
+`home_case_19.webp`, `home_case_20.webp` and `home_case_21.webp` (1200x800) and the three debrief photos above were generated with Codex from `.scratch/art_new_cases.txt`, in the casebook's photoreal house style: C19 a clear-day house with a sixteen-panel array and a wall inverter with its DC cables below; C20 a sunny street with rooftop arrays and a pole transformer; C21 a misty sunrise with dew on the array and the wall inverter. No text, logos or people doing electrical work.

@@ -28,7 +28,8 @@ class SimView(
 ) {
     /** Faults that raise the inverter warning. A stale gateway feed is a data problem, not an inverter one. */
     private val serviceFault: Boolean get() =
-        faultActive && params.fault != FaultKind.NONE && !feedFault
+        // An open string is silent: the inverter runs normally on its other input and raises nothing (C19).
+        faultActive && params.fault != FaultKind.NONE && !feedFault && params.fault != FaultKind.INPUT_OPEN
     val feedStale: Boolean get() = faultActive && params.fault == FaultKind.STALE_FEED
     /** A fresh gateway feed whose source sensor reads high: the data is current but wrong. */
     val sensorBiased: Boolean get() = faultActive && params.fault == FaultKind.SENSOR_BIAS
@@ -72,8 +73,21 @@ class SimView(
     private val curtailing: Boolean get() = profileMismatch && !lockout
     /** No utility and no backup circuit: anti-islanding holds the inverter, so nothing flows at all. */
     val islanded: Boolean get() = !gridConnected && !params.backupCircuit
+    /** C19: the open input carries nothing while the fault is active; the other input gives its share of the array. */
+    val inputOpen: Boolean get() = faultActive && params.fault == FaultKind.INPUT_OPEN
+    val input1W: Int get() = if (params.openInputPercent <= 0) mppPvW else mppPvW * (100 - params.openInputPercent) / 100
+    val input2W: Int get() = if (params.openInputPercent <= 0 || inputOpen) 0 else mppPvW * params.openInputPercent / 100
+    /** C20: the AC cable's rise at full export, and the inverter's terminal voltage while exporting (what its trip limit watches). */
+    val riseV: Int get() = if (faultActive && params.fault == FaultKind.VOLTAGE_RISE) params.cableRiseV else params.fixedRiseV
+    val terminalV: Int get() = params.gridVoltageV + riseV
+    /** Exporting would put the terminals at or above the trip limit, so the inverter keeps disconnecting. */
+    val voltageTripped: Boolean get() = params.tripVoltageV > 0 && gridConnected && terminalV >= params.tripVoltageV
+    /** C21: the array's insulation reading, and whether it is below the inverter's start limit (the inverter waits). */
+    val isoReadKohm: Int get() = if (faultActive && params.fault == FaultKind.INSULATION_LOW) params.isoKohm else params.fixedIsoKohm
+    val isoBlocked: Boolean get() = params.isoLimitKohm > 0 && isoReadKohm < params.isoLimitKohm
     val pvPowerW: Int get() = when {
-        lockout || islanded -> 0
+        lockout || islanded || voltageTripped || isoBlocked -> 0
+        inputOpen -> input1W
         curtailing -> minOf(mppPvW, loadW + chargeW)
         else -> mppPvW
     }
@@ -82,6 +96,8 @@ class SimView(
         val v = if (after && params.afterPvVoltageV >= 0) params.afterPvVoltageV else params.pvVoltageV
         return when {
             curtailing && pvPowerW < mppPvW -> Math.round(v * CURTAIL_V_RATIO).toInt()
+            // Not converting (tripped or waiting to start): a lit array sits at its open-circuit voltage.
+            (voltageTripped || isoBlocked) && mppPvW > 0 -> Math.round(v * OPEN_CIRCUIT_RATIO).toInt()
             // Isolated in the safe state, a lit array sits at its open-circuit voltage (C06 authors its own as-found value).
             lockout && mppPvW > 0 -> Math.round(v * OPEN_CIRCUIT_RATIO).toInt()
             else -> v
@@ -113,7 +129,7 @@ class SimView(
     val taperActive: Boolean get() = !lockout && pathClosed && bmsPermits && startSocPercent < 100.0 && taperCapW < params.batteryMaxChargeW && surplusW > taperCapW
 
     /** Spare solar the array could give beyond the house load (taken at the maximum power point, so a curtailed array still shows it). */
-    val surplusW: Int get() = (mppPvW - loadW).coerceAtLeast(0)
+    val surplusW: Int get() = ((if (voltageTripped || isoBlocked) 0 else if (inputOpen) input1W else mppPvW) - loadW).coerceAtLeast(0)
     /** A battery already at 100% accepts nothing; a taper limits power near full. */
     val chargeW: Int get() = if (!lockout && !islanded && pathClosed && bmsPermits && startSocPercent < 100.0) minOf(surplusW, chargeLimitW) else 0
     /** Battery output covering a shortfall. Observation cases (non-DAY condition) and heavy-load cases model it. */
@@ -154,6 +170,8 @@ class SimView(
         faultActive && params.fault == FaultKind.CONTROLLER_HOLD -> "CHG_HOLD_ACTIVE"
         !tempOk -> "CHG_INHIBIT_COLD"
         sensorBiased -> if (params.sensorScalePercent > 0) "GW_SOURCE_SCALE" else "GW_SOURCE_OFFSET"
+        voltageTripped -> "AC_VOLTAGE_TRIP"
+        isoBlocked -> "START_CHECK_FAIL"
         signInverted -> "GW_GRID_DIR_MISMATCH"
         taperActive -> "CHG_TAPER_ACTIVE"
         feedStale -> "GW_SAMPLE_STALE"
@@ -170,6 +188,8 @@ class SimView(
     }
     val inverterStatus: String get() = when {
         lockout -> "LOCKOUT"
+        voltageTripped -> "GRID FAULT"
+        isoBlocked -> "WAITING"
         serviceFault -> "WARNING"
         !gridConnected -> "GRID WAIT"
         // At night a hybrid inverter is not idle: it inverts battery power for the house. It only idles with nothing to supply.
@@ -321,6 +341,10 @@ class SimView(
             "loadedLocalFlow" to flowText(loaded().netGridW), "loadedDashFlow" to flowText(loaded().dashboardGridW),
             "dipTime" to (recurringDip()?.time ?: ""), "dipDays" to "${recurringDip()?.days ?: 0}",
             "lightMin" to "${recurringDip()?.lightMin ?: 0}", "lightMax" to "${recurringDip()?.lightMax ?: 0}",
+            "in1W" to "$input1W", "in2W" to "$input2W", "in2SetW" to "${mppPvW * params.openInputPercent / 100}",
+            "meterV" to "${params.gridVoltageV}", "riseV" to "$riseV", "termV" to "$terminalV", "tripV" to "${params.tripVoltageV}",
+            "fixedTermV" to "${params.gridVoltageV + params.fixedRiseV}",
+            "isoK" to "$isoReadKohm", "isoLimitK" to "${params.isoLimitKohm}", "fixedIsoK" to "${params.fixedIsoKohm}",
         )
         return tokens.entries.fold(template) { acc, (k, v) -> acc.replace("{$k}", v) }
     }
@@ -568,6 +592,24 @@ object Sim {
                 fun line(v: SimView) = "solar ${v.pvPowerW} W − house ${v.loadW} W = ${signed(net(v))}; dashboard grid ${signed(v.dashboardGridW)}"
                 Reading("Dashboard adds up", line(b), line(a), net(b) != b.dashboardGridW && net(a) == a.dashboardGridW, role)
             }
+            INPUT_SPLIT -> {
+                fun line(v: SimView) = "Input 1 ${v.input1W} W · Input 2 ${v.input2W} W"
+                Reading("Inverter inputs", line(b), line(a), b.input2W == 0 && a.input2W > 0 && a.input1W > 0, role)
+            }
+            TERMINAL_VOLTAGE -> {
+                val t = case.sim.tripVoltageV
+                fun line(v: SimView) = "${v.terminalV} V while exporting (limit $t V) · output ${v.pvPowerW} W"
+                Reading("Inverter AC voltage", line(b), line(a), t > 0 && b.terminalV >= t && a.terminalV < t && a.pvPowerW > 0, role)
+            }
+            CABLE_RISE -> Reading(
+                "Meter to inverter", "${b.params.gridVoltageV} V → ${b.terminalV} V (+${b.riseV} V)",
+                "${a.params.gridVoltageV} V → ${a.terminalV} V (+${a.riseV} V)", a.riseV < b.riseV, role,
+            )
+            INSULATION_STATE -> {
+                val lim = case.sim.isoLimitKohm
+                fun line(v: SimView) = "${v.isoReadKohm} kΩ (start limit $lim kΩ)"
+                Reading("Insulation reading", line(b), line(a), lim > 0 && b.isoBlocked && !a.isoBlocked, role)
+            }
             else -> Reading(check.label, "n/a", "n/a", false, role)
         }
     }
@@ -576,6 +618,10 @@ object Sim {
     private const val MATCH_W = 50
     private const val LEVEL_STEP_W = 500
     const val CLIP_CEILING = "CLIP_CEILING"
+    const val INPUT_SPLIT = "INPUT_SPLIT"
+    const val TERMINAL_VOLTAGE = "TERMINAL_VOLTAGE"
+    const val CABLE_RISE = "CABLE_RISE"
+    const val INSULATION_STATE = "INSULATION_STATE"
     const val FEED_STATUS = "FEED_STATUS"
     const val FLOW_DIRECTION = "FLOW_DIRECTION"
     const val DASH_BALANCE = "DASH_BALANCE"

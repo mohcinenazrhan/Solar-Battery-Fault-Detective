@@ -12,7 +12,7 @@ class RealWorldNotesTest {
         .listFiles { f -> f.extension == "json" }!!.sortedBy { it.name }
 
     @Test fun everyCaseExplainsItsRealWorldPattern() {
-        assertEquals(19, files.size)
+        assertEquals(22, files.size)
         for (f in files) {
             val rw = loadCase(f.name).realWorld ?: error("${f.name} has no realWorld note")
             assertTrue(f.name, rw.headline.isNotBlank() && rw.text.length > 120 && rw.handledBy.isNotBlank())

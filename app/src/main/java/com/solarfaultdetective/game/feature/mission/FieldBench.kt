@@ -207,6 +207,10 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             when (f.kind) {
                 FieldKind.LOAD_TOGGLE -> LoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }
                 FieldKind.TIME_SCRUB -> TimeBench(case, f, state) { act(Intent.FieldAdjust(it)) }
+                // Same scrub-and-log bench without the roof shade picture: nothing on these roofs casts a shadow.
+                FieldKind.INPUT_COMPARE -> TimeBench(case, f, state, showScene = false) { act(Intent.FieldAdjust(it)) }
+                FieldKind.VOLTAGE_TRACE -> TimeBench(case, f, state, showScene = false) { act(Intent.FieldAdjust(it)) }
+                FieldKind.START_LOG -> TimeBench(case, f, state, showScene = false) { act(Intent.FieldAdjust(it)) }
                 FieldKind.METER_COMPARE -> MeterBench(case, f, state) { act(Intent.FieldAdjust(it)) }
                 FieldKind.CLIP_CURVE -> CurveBench(case, f, state) { act(Intent.FieldAdjust(it)) }
                 FieldKind.RECOVERY_TIMELINE -> TimelineBench(case, f, state, onLog = { log() }) { act(Intent.FieldAdjust(it)) }
@@ -380,14 +384,16 @@ internal fun BigValue(label: String, value: String, color: Color, modifier: Modi
 // ---- Day timeline (C10) ----------------------------------------------------------------------------
 
 @Composable
-private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect: (String) -> Unit) {
+private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene: Boolean = true, onSelect: (String) -> Unit) {
     val cur = Field.current(case, state) ?: return
     val days = f.slots.map { it.day }.distinct()
     val daySlots = f.slots.filter { it.day == cur.day }
     val idx = daySlots.indexOfFirst { it.id == cur.key }.coerceAtLeast(0)
     val times = f.slots.map { it.time }.distinct().sorted()
-    ShadeScene(case, cur, times.indexOf(cur.time).toFloat() / (times.size - 1).coerceAtLeast(1), f.stringLabels, Engine.shadeRevealed(case, state))
-    Spacer(Modifier.height(8.dp))
+    if (showScene) {
+        ShadeScene(case, cur, times.indexOf(cur.time).toFloat() / (times.size - 1).coerceAtLeast(1), f.stringLabels, Engine.shadeRevealed(case, state))
+        Spacer(Modifier.height(8.dp))
+    }
     // Day selector: keeps the same time on the new day when it exists, otherwise its latest slot.
     Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         days.forEach { d ->
@@ -441,6 +447,24 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect:
     }
     Spacer(Modifier.height(6.dp))
     Pill(if (cur.low) "LOW FOR THE LIGHT" else "NORMAL FOR THE LIGHT", if (cur.low) Palette.Coral else Palette.Good)
+    val big = LocalDensity.current.fontScale >= 1.3f
+    if (cur.tripV > 0) {
+        Spacer(Modifier.height(8.dp))
+        ReadoutRow(
+            "Inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
+            Triple("INVERTER AC", "${cur.inverterV} V", if (cur.inverterV >= cur.tripV) Palette.Coral else Palette.Text),
+            Triple("TRIP LIMIT", "${cur.tripV} V", Palette.Muted),
+        )
+    }
+    if (cur.isoLimit > 0) {
+        Spacer(Modifier.height(8.dp))
+        ReadoutRow(
+            "Weather ${cur.weather}. Insulation reading ${cur.isoKohm} kilo-ohms, start limit ${cur.isoLimit} kilo-ohms", big,
+            Triple("WEATHER", cur.weather, Palette.Text),
+            Triple("INSULATION", "${cur.isoKohm} kΩ", if (cur.isoKohm < cur.isoLimit) Palette.Coral else Palette.Text),
+            Triple("START LIMIT", "${cur.isoLimit} kΩ", Palette.Muted),
+        )
+    }
     if (f.stringLabels.size == 2 && daySlots.any { it.stringW.size == 2 }) {
         Spacer(Modifier.height(8.dp))
         StringTraces(f.stringLabels, daySlots, times, cur)
@@ -1244,6 +1268,16 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                 FieldKind.TIME_SCRUB -> Quad(r.label, "${r.lightWm2} W/m²", "${r.pvW} W${if (r.low) " · low" else ""}", if (r.low) Palette.Coral else Palette.Gold)
                 FieldKind.METER_COMPARE -> Quad("${r.label} · meter ${r.houseW} W", "Dashboard ${r.dashboardW} W", "Gap ${signed(r.offsetW)} · ${SimView.scaleText(r.ratioPercent)}", if (r.offsetW != 0) Palette.Caution else Palette.Good)
                 FieldKind.CLIP_CURVE -> Quad(r.label, "${r.lightWm2} W/m² · could ${r.expectedPvW} W", "${r.pvW} W", Palette.Gold)
+                FieldKind.INPUT_COMPARE -> Quad(
+                    r.label, "${r.lightWm2} W/m²", f.stringLabels.zip(r.stringW).joinToString(" · ") { (n, w) -> "$n $w W" },
+                    if (r.stringW.any { it == 0 }) Palette.Coral else Palette.Gold,
+                )
+                FieldKind.VOLTAGE_TRACE -> Quad(
+                    r.label, "${r.lightWm2} W/m² · ${r.inverterV} V", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                )
+                FieldKind.START_LOG -> Quad(
+                    "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · ${r.isoKohm} kΩ", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                )
                 FieldKind.TRIAL_BENCH -> Quad(
                     r.label, "Solar ${r.pvW} W · spare ${Field.spareW(r)} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() },
                     if (r.batteryW > 0) Palette.Good else Palette.Coral,

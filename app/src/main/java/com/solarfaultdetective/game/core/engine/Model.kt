@@ -46,6 +46,12 @@ enum class FaultKind {
     PATH_OPEN, CONTROLLER_HOLD, NONE, STALE_FEED, PROFILE_MISMATCH, SENSOR_BIAS,
     /** The dashboard's grid channel reports export and import with the sign swapped; the local meter is right (C18). */
     SIGN_INVERTED,
+    /** One inverter input's string is open before the inverter: no voltage, no current on that input (C19). */
+    INPUT_OPEN,
+    /** The inverter's AC cable adds too much voltage rise while exporting, so its terminals reach the trip limit (C20). */
+    VOLTAGE_RISE,
+    /** Damaged DC insulation lets moisture pull the array's insulation reading below the inverter's start limit (C21). */
+    INSULATION_LOW,
 }
 
 /** One historical production sample: a day/time label, the ambient light then, and the PV output then. */
@@ -139,6 +145,17 @@ data class SimParams(
     val inverterRatingW: Int = 0,
     /** STALE_FEED: the grid state recorded in the frozen dashboard sample; null when the case does not model it (C17). */
     val staleGridConnected: Boolean? = null,
+    /** INPUT_OPEN: share of the array (percent) wired to the second inverter input; 0 = inputs not modelled (C19). */
+    val openInputPercent: Int = 0,
+    /** VOLTAGE_RISE (C20): grid voltage at the meter, the AC cable's rise at full export as found and after the repair, and the inverter's trip limit (10-minute average at its terminals); 0 = not modelled. */
+    val gridVoltageV: Int = 0,
+    val cableRiseV: Int = 0,
+    val fixedRiseV: Int = 0,
+    val tripVoltageV: Int = 0,
+    /** INSULATION_LOW (C21): the array's insulation reading as found and after the repair, and the inverter's start limit (kΩ); 0 = not modelled. */
+    val isoKohm: Int = 0,
+    val fixedIsoKohm: Int = 0,
+    val isoLimitKohm: Int = 0,
 )
 
 /**

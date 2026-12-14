@@ -40,22 +40,22 @@ class FinalChaptersCasesTest {
         else run(c, s, Intent.ConfirmResolution)
 
     @Test fun registeredAppendedAndChaptersHoldThreeEach() {
-        assertEquals(19, ScenarioLoader.FILES.size)
+        assertEquals(22, ScenarioLoader.FILES.size)
         assertEquals(listOf("c16_flat_at_noon.json", "c17_back_online_still_dark.json", "c18_the_reversed_reading.json"),
-            ScenarioLoader.FILES.takeLast(3).map { it.substringAfterLast('/') })
+            ScenarioLoader.FILES.dropLast(3).takeLast(3).map { it.substringAfterLast('/') })
         // The original fifteen (plus C03B) keep their positions, so the fresh-install default and every save are untouched.
         assertEquals("content/c01_no_sun_no_solar.json", ScenarioLoader.FILES.first())
         assertEquals(listOf("C03", "C03B"), cases.filter { it.id.startsWith("C03") }.map { it.id })
         assertEquals(cases.size, cases.map { it.id }.toSet().size)
-        assertEquals(listOf("C16", "C17", "C18"), cases.takeLast(3).map { it.id })
+        assertEquals(listOf("C16", "C17", "C18", "C19", "C20", "C21"), cases.takeLast(6).map { it.id })
 
         val map = roadmap(cases)
-        assertEquals(listOf(3, 3, 3, 3, 3, 3), map.map { it.cases.size })
-        assertEquals(18, map.totalCases()); assertEquals(18, map.playableCases())
+        assertEquals(listOf(3, 3, 4, 4, 4, 3), map.map { it.cases.size })
+        assertEquals(21, map.totalCases()); assertEquals(21, map.playableCases())
         // Difficulty-ordered route: every chapter's cases, then the crest each chapter shows.
-        assertEquals(listOf(listOf(1, 2, 3), listOf(9, 8, 7), listOf(4, 6, 5), listOf(16, 13, 10), listOf(17, 11, 18), listOf(14, 12, 15)),
+        assertEquals(listOf(listOf(1, 2, 3), listOf(9, 8, 7), listOf(4, 6, 5, 21), listOf(16, 13, 10, 19), listOf(17, 11, 18, 20), listOf(14, 12, 15)),
             map.map { ch -> ch.cases.map { it.number } })
-        assertEquals((1..18).toList(), map.flatMap { ch -> ch.cases.map { it.number } }.sorted())
+        assertEquals((1..21).toList(), map.flatMap { ch -> ch.cases.map { it.number } }.sorted())
         assertEquals(listOf("home_chapter_01", "home_chapter_03", "home_chapter_02", "home_chapter_04", "home_chapter_05", "home_chapter_06"),
             map.map { it.art })
         assertEquals(listOf("Flat at Noon", "Back Online, Still Dark", "The Reversed Reading"),
@@ -267,7 +267,7 @@ class FinalChaptersCasesTest {
     }
 
     @Test fun dailyRotationIgnoresTheNewCases() {
-        val old = cases.filter { it.id !in setOf("C16", "C17", "C18") }
+        val old = cases.filter { it.id !in setOf("C16", "C17", "C18", "C19", "C20", "C21") }
         assertEquals(old.map { it.id }, Drill.pool(cases).map { it.id })
         assertEquals(Drill.catalog(old).map { it.id }, Drill.catalog(cases).map { it.id })
         assertTrue(Drill.catalog(cases).none { it.case.id in Drill.NOT_IN_DAILY })

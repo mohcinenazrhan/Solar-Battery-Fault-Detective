@@ -384,7 +384,7 @@ class HandsOnMissionsTest {
         val before = cases.map { if (it.id in all.map { c -> c.id }) it.copy(field = null) else it }
         assertTrue(Drill.BENCH_AFTER_DAILY.containsAll(setOf("C04", "C05")))
         assertEquals(setOf("C01", "C02", "C03", "C03B", "C04", "C05", "C06", "C07", "C08", "C12", "C13", "C14", "C15"), Drill.BENCH_AFTER_DAILY)
-        assertEquals(setOf("C16", "C17", "C18"), Drill.NOT_IN_DAILY)
+        assertEquals(setOf("C16", "C17", "C18", "C19", "C20", "C21"), Drill.NOT_IN_DAILY)
         for (c in all) {
             val old = before.first { it.id == c.id }
             assertEquals(c.id, Drill.toolSteps(old), Drill.toolSteps(c))
@@ -409,6 +409,7 @@ class HandsOnMissionsTest {
             "C07" to FieldKind.TEMP_LOG, "C08" to FieldKind.CHARGE_TRACE,
             "C06" to FieldKind.GRID_PROBE, "C13" to FieldKind.ENERGY_LEDGER,
             "C14" to FieldKind.CHRONOLOGY, "C15" to FieldKind.CONTROLLER_ANALYZER,
+            "C19" to FieldKind.INPUT_COMPARE, "C20" to FieldKind.VOLTAGE_TRACE, "C21" to FieldKind.START_LOG,
         )
         assertEquals(expected, cases.filter { it.field != null }.associate { it.id to it.field!!.kind })
     }

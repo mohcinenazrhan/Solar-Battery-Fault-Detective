@@ -44,6 +44,12 @@ enum class FieldKind {
     CHRONOLOGY,
     /** Turn a controller analyzer's mode selector through stored history and two matched warm states: the incident as found and a normal reference (C15). */
     CONTROLLER_ANALYZER,
+    /** Scrub logged days and compare the inverter's two inputs at clearly different light (C19). */
+    INPUT_COMPARE,
+    /** Scrub a sunny day's log of light, output and the inverter's AC voltage, and compare a dropout with a running time at matching light (C20). */
+    VOLTAGE_TRACE,
+    /** Scrub logged mornings of light, output, weather and the inverter's start-up insulation reading, and compare a missed start with a start at matching light (C21). */
+    START_LOG,
 }
 
 /** A slot on the C14 chronology board. [phase] is the heading it sits under (several beats may share one); beats run in time order. */
@@ -105,6 +111,11 @@ data class FieldMoment(
 data class FieldSlot(
     val id: String, val day: String, val time: String, val lightWm2: Int, val pvPowerW: Int,
     val stringW: List<Int> = emptyList(),
+    /** C20: the inverter's AC voltage (10-minute average at its terminals) logged at this time. */
+    val inverterV: Int = 0,
+    /** C21: the weather noted that morning and the inverter's last start-up insulation reading (kΩ). */
+    val weather: String = "",
+    val isoKohm: Int = 0,
 )
 
 /** A modelled house-load level for the meter comparison. */
@@ -222,6 +233,10 @@ object Field {
     private const val RATIO_MATCH_PERCENT = 3
     /** C16: two at-rating samples must differ in light by at least this much to show output ignores the light. */
     const val CLIP_LIGHT_STEP = 60
+    /** C19: two readings must differ in light by at least this much to show which input follows the light. */
+    const val INPUT_LIGHT_STEP = 200
+    /** C21: from this light a healthy inverter has started for the morning; below it waiting is normal. */
+    const val START_WM2 = 100
     /** C01: a sample at or below this light is dark; at or above [DAY_WM2] it is real daylight. Dawn and dusk count as neither. */
     const val DARK_WM2 = 10
     const val DAY_WM2 = 300
@@ -282,8 +297,14 @@ object Field {
         /** C18: signed grid flow (+ export, − import) at the local meter and on the dashboard. */
         val gridW: Int = 0,
         val dashGridW: Int = 0,
-        /** C10: output of each string input at this time, in the order of [FieldDef.stringLabels]; empty when not split. */
+        /** C10/C19: output of each string input at this time, in the order of [FieldDef.stringLabels]; empty when not split. */
         val stringW: List<Int> = emptyList(),
+        /** C20: the inverter's AC voltage and its trip limit. C21: the weather, insulation reading and start limit. */
+        val inverterV: Int = 0,
+        val tripV: Int = 0,
+        val weather: String = "",
+        val isoKohm: Int = 0,
+        val isoLimit: Int = 0,
         /** C02: panels in the framed group and output per panel; the ambient light is the same for every group. */
         val panels: Int = 0,
         val perPanelW: Int = -1,
@@ -407,7 +428,8 @@ object Field {
         val f = case.field ?: return emptyList()
         return when (f.kind) {
             FieldKind.LOAD_TOGGLE -> s.fieldSetting.filter { id -> f.loads.any { it.id == id } }.sorted()
-            FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE, FieldKind.DAYLIGHT_DIAL -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
+            FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE, FieldKind.DAYLIGHT_DIAL,
+            FieldKind.INPUT_COMPARE, FieldKind.VOLTAGE_TRACE, FieldKind.START_LOG -> listOf(s.fieldSetting.firstOrNull { id -> f.slots.any { it.id == id } } ?: defaultSlot(case).id)
             FieldKind.METER_COMPARE, FieldKind.FLOW_COMPARE -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: f.levels.first().id)
             FieldKind.REFERENCE_LOAD -> listOf(s.fieldSetting.firstOrNull { id -> f.levels.any { it.id == id } } ?: defaultLevel(case).id)
             FieldKind.PROFILE_MAT -> listOf(
@@ -501,6 +523,16 @@ object Field {
                     key, "${slot.day} ${slot.time}", pvW = slot.pvPowerW, lightWm2 = slot.lightWm2,
                     expectedPvW = v.expectedPvW(slot.lightWm2), low = v.isLow(slot.lightWm2, slot.pvPowerW), day = slot.day, time = slot.time,
                     stringW = slot.stringW,
+                )
+            }
+            FieldKind.INPUT_COMPARE, FieldKind.VOLTAGE_TRACE, FieldKind.START_LOG -> {
+                val slot = f.slots.firstOrNull { it.id == key } ?: return null
+                val v = Sim.faulted(case)
+                Sample(
+                    key, "${slot.day} ${slot.time}", pvW = slot.pvPowerW, lightWm2 = slot.lightWm2,
+                    expectedPvW = v.expectedPvW(slot.lightWm2), low = v.isLow(slot.lightWm2, slot.pvPowerW), day = slot.day, time = slot.time,
+                    stringW = slot.stringW, inverterV = slot.inverterV, tripV = sim.tripVoltageV,
+                    weather = slot.weather, isoKohm = slot.isoKohm, isoLimit = sim.isoLimitKohm,
                 )
             }
             FieldKind.METER_COMPARE -> {
@@ -759,6 +791,9 @@ object Field {
             FieldKind.TIME_SCRUB -> timeVerdict(xs)
             FieldKind.METER_COMPARE -> meterVerdict(xs)
             FieldKind.CLIP_CURVE -> clipVerdict(xs)
+            FieldKind.INPUT_COMPARE -> inputVerdict(f, xs)
+            FieldKind.VOLTAGE_TRACE -> voltageVerdict(xs)
+            FieldKind.START_LOG -> startVerdict(xs)
             FieldKind.RECOVERY_TIMELINE -> timelineVerdict(xs)
             FieldKind.FLOW_COMPARE -> flowVerdict(xs)
             FieldKind.SHADE_FRAME -> frameVerdict(f, xs)
@@ -1228,6 +1263,65 @@ object Field {
 
     private fun matches(a: Sample, b: Sample) = abs(a.lightWm2 - b.lightWm2) <= maxOf(a.lightWm2, b.lightWm2) * LIGHT_MATCH
 
+    /** C19: one input follows the light; the other gives nothing at any light. */
+    private fun inputVerdict(f: FieldDef, xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log at least two times with clearly different light. One reading can't show how each input follows the light.")
+        val split = xs.filter { it.stringW.size == 2 }
+        if (split.size < 2) return no("Log times where both inputs are read.")
+        val lo = split.minBy { it.lightWm2 }; val hi = split.maxBy { it.lightWm2 }
+        if (hi.lightWm2 - lo.lightWm2 < INPUT_LIGHT_STEP)
+            return no("Your readings have nearly the same light. Log times at least $INPUT_LIGHT_STEP W/m² apart, so a change in light could show on each input.")
+        val dead = (0..1).firstOrNull { i -> split.all { it.stringW[i] == 0 } }
+            ?: return no("Both inputs give output in your readings. Compare what each input gives across the light.")
+        val live = 1 - dead
+        if (split.any { it.stringW[live] <= 0 } || hi.stringW[live] <= lo.stringW[live])
+            return no("The working input doesn't rise with the light in your readings yet. Log a weak-light and a strong-light time.")
+        val names = f.stringLabels.ifEmpty { listOf("Input 1", "Input 2") }
+        return Verdict(
+            true,
+            "Recorded: ${names[live]} gave ${lo.stringW[live]} W at ${lo.time} (${lo.lightWm2} W/m²) and ${hi.stringW[live]} W at ${hi.time} " +
+                "(${hi.lightWm2} W/m²), following the light. ${names[dead]} gave 0 W at both. One input follows the light; the other gives nothing at any light.",
+        )
+    }
+
+    /** C20: a daylight dropout and a running time at matching light, with the inverter's AC voltage at each. */
+    private fun voltageVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log at least two times. One reading can't show what changes when output drops.")
+        val drops = xs.filter { it.pvW == 0 && it.lightWm2 >= DAY_WM2 }
+        val runs = xs.filter { it.pvW > 0 }
+        if (drops.isEmpty()) return no("None of your readings is a dropout. Scrub to a time when output fell to 0 W in daylight.")
+        if (runs.isEmpty()) return no("Every reading is a dropout. Log a time when the inverter was running, to compare.")
+        val pair = drops.flatMap { d -> runs.filter { matches(d, it) }.map { d to it } }.firstOrNull()
+            ?: return no("Your running reading's light is too different from the dropout's. Pick a running time with matching light.")
+        val (d, r) = pair
+        if (d.tripV <= 0 || d.inverterV < d.tripV || r.inverterV >= r.tripV)
+            return no("These two readings don't separate a dropout from a running time by the inverter's voltage. Compare other times.")
+        return Verdict(
+            true,
+            "Recorded: at ${d.time} (${d.lightWm2} W/m²) output was 0 W with the inverter's AC voltage at ${d.inverterV} V; at ${r.time} " +
+                "(${r.lightWm2} W/m²) it ran at ${r.pvW} W with ${r.inverterV} V. Same light: output stops when its voltage reaches the ${d.tripV} V limit.",
+        )
+    }
+
+    /** C21: a missed start and a start at matching light, with the start-up insulation reading at each. */
+    private fun startVerdict(xs: List<Sample>): Verdict {
+        if (xs.size < 2) return no("Log at least two mornings' readings. One reading can't show what decides the start.")
+        val blocked = xs.filter { it.pvW == 0 && it.lightWm2 >= START_WM2 }
+        val running = xs.filter { it.pvW > 0 }
+        if (blocked.isEmpty()) return no("None of your readings shows the inverter waiting in daylight. Scrub to a morning time with light but 0 W.")
+        if (running.isEmpty()) return no("Every reading shows the inverter waiting. Log a time when it was running, to compare.")
+        val pair = blocked.flatMap { b -> running.filter { matches(b, it) }.map { b to it } }.firstOrNull()
+            ?: return no("Your running reading's light is too different from the waiting one's. Pick a running time with matching light.")
+        val (b, r) = pair
+        if (b.isoLimit <= 0 || b.isoKohm >= b.isoLimit || r.isoKohm < r.isoLimit)
+            return no("These two readings don't separate waiting from running by the insulation reading. Compare other times.")
+        return Verdict(
+            true,
+            "Recorded: on ${b.day} at ${b.time} (${b.lightWm2} W/m²) the inverter waited with an insulation reading of ${b.isoKohm} kΩ; on ${r.day} at " +
+                "${r.time} (${r.lightWm2} W/m²) it ran at ${r.pvW} W with ${r.isoKohm} kΩ. Same light: it starts only when the reading is above ${b.isoLimit} kΩ.",
+        )
+    }
+
     private fun timeVerdict(xs: List<Sample>): Verdict {
         if (xs.size < 2) return no("Log at least two times to compare. One sample cannot show a pattern.")
         val lows = xs.filter { it.low }
@@ -1321,7 +1415,7 @@ object Field {
                     val level = f.levels.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown load level.")
                     ok(s.copy(fieldSetting = listOf(level.id), feedback = ""))
                 }
-                FieldKind.CLIP_CURVE -> {
+                FieldKind.CLIP_CURVE, FieldKind.INPUT_COMPARE, FieldKind.VOLTAGE_TRACE, FieldKind.START_LOG -> {
                     val slot = f.slots.firstOrNull { it.id == intent.id } ?: return reject(Reject.UNKNOWN_ID, "Unknown time.")
                     ok(s.copy(fieldSetting = listOf(slot.id), feedback = ""))
                 }
@@ -1585,6 +1679,22 @@ object Field {
                 val capped = all.filter { it.atRating }
                 val pick = listOf(capped.minBy { it.lightWm2 }, capped.maxBy { it.lightWm2 }, all.first { !it.atRating && !it.low })
                 pick.flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.INPUT_COMPARE -> {
+                val all = f.slots.mapNotNull { sampleAt(case, it.id) }.filter { it.stringW.size == 2 }
+                listOf(all.minBy { it.lightWm2 }, all.maxBy { it.lightWm2 }).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.VOLTAGE_TRACE -> {
+                val all = f.slots.mapNotNull { sampleAt(case, it.id) }
+                val d = all.first { it.pvW == 0 && it.lightWm2 >= DAY_WM2 }
+                val r = all.first { it.pvW > 0 && matches(d, it) }
+                listOf(d, r).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+            }
+            FieldKind.START_LOG -> {
+                val all = f.slots.mapNotNull { sampleAt(case, it.id) }
+                val b = all.first { it.pvW == 0 && it.lightWm2 >= START_WM2 && all.any { r -> r.pvW > 0 && matches(it, r) } }
+                val r = all.first { it.pvW > 0 && matches(b, it) }
+                listOf(b, r).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
             }
             FieldKind.RECOVERY_TIMELINE -> {
                 val all = f.moments.mapNotNull { sampleAt(case, it.id) }
