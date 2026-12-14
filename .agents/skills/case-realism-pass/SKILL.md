@@ -15,4 +15,5 @@ description: Audit or change a mission case (C01–C21, C03B) so it matches a re
 8. **Tests.** Add engine tests for the new numbers and verdicts; update tests that pinned old values only when the change is intended.
 9. **Map position.** If the case's difficulty changed, recheck its place in `PREVIEW` (`HomeCatalog.kt`): difficulty rises along the route and prerequisites come first.
 10. **UI.** Charts/overlays/animations are native Compose (`FieldBench*.kt`), with contentDescription summaries, scalable text, no fixed-width single-line labels, and `LocalReduceMotion` respected.
-11. Build and check: see the `device-check` skill; then run the `dual-review` skill.
+11. **Timelines.** Label each value's window: an instant reading and a 10-minute average are not compared as if they were the same thing, and a window must not span a stop and its reconnect. `Field.validate` must reject any authored timeline the bench could not play: every slot readable, at least one pair the verdict accepts, every rule the feedback relies on (for example one dead input, a dropout exactly at the limit). Pin each number that text quotes to its slot in a test.
+12. Build and check: see the `device-check` skill; then run the `dual-review` skill.

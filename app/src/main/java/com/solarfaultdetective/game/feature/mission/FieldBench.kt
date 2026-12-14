@@ -425,11 +425,11 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
         daySlots.forEach { s -> Chip(s.time, s.id == cur.key, Modifier.widthIn(min = 64.dp), "${s.day} ${s.time}") { onSelect(s.id) } }
     }
     Spacer(Modifier.height(8.dp))
-    val outLabel = if (f.kind != FieldKind.VOLTAGE_TRACE) "OUTPUT" else if (cur.preTripW > 0) "AT STOP" else "10-MIN OUTPUT"
+    val outLabel = outputWords(f.kind, cur.preTripW).label
     Row(
         Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp)
             .clearAndSetSemantics {
-                contentDescription = "${cur.label}: light ${cur.lightWm2} watts per square metre, ${if (f.kind != FieldKind.VOLTAGE_TRACE) "output" else if (cur.preTripW > 0) "output at the stop" else "10-minute average output"} ${cur.pvW} watts, " +
+                contentDescription = "${cur.label}: light ${cur.lightWm2} watts per square metre, ${outputWords(f.kind, cur.preTripW).spoken} ${cur.pvW} watts, " +
                     if (cur.belowStart) "Waiting for start light" else "normally about ${cur.expectedPvW} at this light. ${if (cur.low) "Low for the light" else "Normal for the light"}"
             },
         verticalAlignment = Alignment.CenterVertically,
@@ -1285,7 +1285,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                     if (r.stringW.any { it == 0 }) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.VOLTAGE_TRACE -> Quad(
-                    r.label, "${r.lightWm2} W/m² · ${if (r.preTripW > 0) "before stop ${r.preTripW} W · " else ""}meter ${r.meterV} V · inverter ${r.inverterV} V", if (r.preTripW > 0) "${r.pvW} W at stop" else "${r.pvW} W avg", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                    r.label, "${r.lightWm2} W/m² · ${if (r.preTripW > 0) "before stop ${r.preTripW} W · " else ""}meter ${r.meterV} V · inverter ${r.inverterV} V", "${r.pvW} W${outputWords(f.kind, r.preTripW).rowSuffix}", if (r.pvW == 0) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.START_LOG -> Quad(
                     "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · ${if (r.isoKohm > 0) "insulation ${r.isoKohm} kΩ" else "no start check yet"}", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
@@ -1435,4 +1435,12 @@ private fun StringTraces(labels: List<String>, daySlots: List<FieldSlot>, allTim
             }
         }
     }
+}
+
+/** How a timeline bench names its output: C20's voltage trace says which values are 10-minute averages and which is the reading at a stop. */
+internal data class OutputWords(val label: String, val spoken: String, val rowSuffix: String)
+internal fun outputWords(kind: FieldKind, preTripW: Int): OutputWords = when {
+    kind != FieldKind.VOLTAGE_TRACE -> OutputWords("OUTPUT", "output", "")
+    preTripW > 0 -> OutputWords("AT STOP", "output at the stop", " at stop")
+    else -> OutputWords("10-MIN OUTPUT", "10-minute average output", " avg")
 }

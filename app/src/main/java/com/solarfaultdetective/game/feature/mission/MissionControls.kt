@@ -166,7 +166,7 @@ internal fun StagePanel(case: CaseDef, state: MissionState) {
         Phase.SAFE -> "Why: the repair should match the cause your evidence showed. Next: tap Choose repair and pick one."
         Phase.REPAIRED ->
             if (service) "Why: a repair only counts once it is proven. Next: " +
-                (if (case.verifyHint.isNotBlank()) case.verifyHint else "pick checks that show power entering the battery and the charge level rising.")
+                (Engine.verifyHint(case).ifBlank { "pick checks that show power entering the battery and the charge level rising." })
             else "Why: a finding only counts once a virtual sample agrees. Next: pick checks that compare the sample with what you saw."
         else -> ""
     }

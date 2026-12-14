@@ -35,6 +35,9 @@ object Engine {
     /** Authored text with simulation tokens resolved against the inspected (fault present) system. */
     fun render(case: CaseDef, text: String): String = Sim.faulted(case).fill(text)
 
+    /** The verification hint with its {tokens} filled, or blank when the case has none. */
+    fun verifyHint(case: CaseDef): String = render(case, case.verifyHint)
+
     data class Score(val diagnosis: Int, val evidence: Int, val safety: Int, val verification: Int, val efficiency: Int) {
         val total get() = (diagnosis + evidence + safety + verification + efficiency).coerceIn(0, 100)
     }

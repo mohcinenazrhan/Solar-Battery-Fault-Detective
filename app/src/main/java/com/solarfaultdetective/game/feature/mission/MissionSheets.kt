@@ -445,7 +445,7 @@ internal fun VerifySheet(
         SheetTitle(
             if (case.isService) "Verify the repair" else "Compare with a virtual sample",
             if (windowRan) "Window recorded: ${state.sampleMinutes} virtual min. More checks re-read it; time does not advance."
-            else (if (case.verifyHint.isNotBlank()) case.verifyHint else "Prove it worked: pick checks that show power entering the battery and the charge level rising.") +
+            else Engine.verifyHint(case).ifBlank { "Prove it worked: pick checks that show power entering the battery and the charge level rising." } +
                 " One ${case.sim.sampleMinutes}-minute virtual window will run.",
         )
         if (state.feedback.isNotBlank() && windowRan) {

@@ -1292,9 +1292,9 @@ object Field {
         val dead = (0..1).firstOrNull { i -> split.all { it.stringW[i] == 0 } }
             ?: return no("Both inputs give output in your readings. Compare what each input gives across the light.")
         val live = 1 - dead
-        val byLight = split.sortedBy { it.lightWm2 }
-        if (split.any { it.stringW[live] <= 0 } || hi.stringW[live] <= lo.stringW[live] ||
-            byLight.zipWithNext().any { (a, b) -> b.lightWm2 > a.lightWm2 && b.stringW[live] <= a.stringW[live] })
+        if (!risesWithLight(split.map { it.lightWm2 to it.stringW[live] }))
+            return no("In your readings a brighter time gave the working input no more power than a dimmer one, so it doesn't follow the light across them. Compare other times.")
+        if (split.any { it.stringW[live] <= 0 } || hi.stringW[live] <= lo.stringW[live])
             return no("The working input doesn't rise with the light in your readings yet. Log a weak-light and a strong-light time.")
         val names = f.stringLabels.ifEmpty { listOf("Input 1", "Input 2") }
         return Verdict(
@@ -1339,7 +1339,10 @@ object Field {
             require(dead.size == 1) { "${case.id}: the same input is dead at every logged time" }
             require(f.slots.all { it.stringW[1 - dead[0]] > 0 }) { "${case.id}: the working input gives power at every logged time" }
             require(f.slots.all { it.pvPowerW == it.stringW.sum() }) { "${case.id}: each time's output is the sum of its inputs" }
-            require(f.stringLabels.isEmpty() || f.stringLabels.size == 2) { "${case.id}: the bench names both inputs" }
+            require(f.stringLabels.size == 2 && f.stringLabels.none { it.isBlank() } && f.stringLabels.distinct().size == 2) { "${case.id}: the bench names both inputs" }
+            // The simulator opens Input 2's string, and the case text names Input 2.
+            require(case.sim.openInputPercent <= 0 || dead[0] == 1) { "${case.id}: the logged dead input is the simulator's open Input 2" }
+            require(risesWithLight(f.slots.map { it.lightWm2 to it.stringW[1 - dead[0]] })) { "${case.id}: the working input gives more power at every brighter time" }
             val all = f.slots.mapNotNull { sampleAt(case, it.id) }
             require(all.any { a -> all.any { b -> inputVerdict(f, listOf(a, b)).ok } }) { "${case.id}: no pair of slots proves the comparison" }
         }
@@ -1374,6 +1377,10 @@ object Field {
             }
         }
     }
+    /** (light, watts) readings: every reading at a brighter light gives more than every reading at a dimmer one, in any logging order. */
+    private fun risesWithLight(xs: List<Pair<Int, Int>>): Boolean =
+        xs.groupBy({ it.first }, { it.second }).toSortedMap().values.zipWithNext().all { (a, b) -> b.min() > a.max() }
+
     private val SLOT_KINDS = setOf(FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE, FieldKind.DAYLIGHT_DIAL, FieldKind.INPUT_COMPARE, FieldKind.VOLTAGE_TRACE, FieldKind.START_LOG)
 
     /** C21: a missed start and a start at matching light, with the start-up insulation reading at each. */

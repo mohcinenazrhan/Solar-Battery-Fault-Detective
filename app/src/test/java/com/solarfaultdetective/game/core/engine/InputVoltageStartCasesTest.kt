@@ -210,13 +210,36 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c19) { if (it.id == "mon-0830") it.copy(stringW = listOf(560, 20)) else it }, "same input is dead")
         rejects(withSlots(c19) { it.copy(stringW = listOf(0, 0)) }, "same input is dead")
         rejects(withSlots(c19) { if (it.id == "tue-1630") it.copy(stringW = listOf(0, 0), pvPowerW = 0) else it }, "working input gives power")
-        rejects(withSlots(c19) { it.copy(stringW = listOf(500, 0), pvPowerW = 500) }, "no pair of slots proves")
+        rejects(withSlots(c19) { it.copy(stringW = listOf(500, 0), pvPowerW = 500) }, "more power at every brighter time")
         rejects(withSlots(c19) { if (it.id == "mon-1000") it.copy(pvPowerW = 1000) else it }, "sum of its inputs")
         rejects(c19.copy(field = c19.field!!.copy(stringLabels = listOf("Input 1"))), "names both inputs")
         // A middle reading that falls with more light is refused, even with the dimmest and brightest in order.
         val dip = withSlots(c19) { if (it.id == "mon-1000") it.copy(stringW = listOf(100, 0), pvPowerW = 100) else it }
         val dipLog = listOf("mon-0830", "mon-1000", "mon-1300").fold(started(dip)) { st, id -> run(dip, st, Intent.FieldAdjust(id), Intent.FieldLog) }
         assertFalse(Field.verdict(dip, dipLog).text, Field.verdict(dip, dipLog).ok)
+        assertTrue(Field.verdict(dip, dipLog).text.contains("brighter time"))
+        rejects(dip, "more power at every brighter time")
+        rejects(c19.copy(field = c19.field!!.copy(stringLabels = emptyList())), "names both inputs")
+        rejects(c19.copy(field = c19.field!!.copy(stringLabels = listOf("Input 1", " "))), "names both inputs")
+        rejects(withSlots(c19) { it.copy(stringW = it.stringW.reversed()) }, "simulator's open Input 2")
+        // Equal-light readings: the verdict doesn't depend on logging order.
+        val tie = withSlots(c19) { when (it.id) { "mon-1000" -> it.copy(stringW = listOf(500, 0), pvPowerW = 500); "tue-0900" -> it.copy(lightWm2 = 520, stringW = listOf(1000, 0), pvPowerW = 1000); else -> it } }
+        for (order in listOf(listOf("mon-0830", "mon-1000", "tue-0900", "mon-1300"), listOf("mon-0830", "tue-0900", "mon-1000", "mon-1300"))) {
+            val st = order.fold(started(tie)) { st, id -> run(tie, st, Intent.FieldAdjust(id), Intent.FieldLog) }
+            assertFalse(order.toString(), Field.verdict(tie, st).ok)
+        }
+        rejects(tie, "more power at every brighter time")
+        // The verify hint is shown with its numbers filled in.
+        for (c in listOf(c19, c20, c21)) assertFalse(c.id, Engine.verifyHint(c).contains('{'))
+        assertTrue(Engine.verifyHint(c20).contains("below the ${c20.sim.tripVoltageV} V limit"))
+        // The bench verdict itself (not only validate) needs a dropout exactly at the limit.
+        val over = withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 254) else it }
+        assertTrue(records(c20, "t1120", "t0830")); assertFalse(records(over, "t1120", "t0830"))
+        // The stop window is the 10-minute average plus the reconnect the log states, and the verify time clears it.
+        assertTrue(c20.observations.single { it.id == "inverter_log" }.text.contains("about five minutes later"))
+        assertEquals(10 + 5, Field.AVG_CLEAR_MIN)
+        fun minutes(t: String) = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
+        assertTrue(minutes(c20.sim.afterTimeLabel) - minutes(c20.sim.timeLabel) >= Field.AVG_CLEAR_MIN)
         // C20 dropouts sit at the sim's numbers, and its text never puts the inverter over the limit.
         for (s in c20.field!!.slots.filter { it.pvPowerW == 0 }) {
             assertEquals(c20.sim.gridVoltageV, s.meterV); assertEquals(c20.sim.gridVoltageV + c20.sim.cableRiseV, s.inverterV); assertEquals(c20.sim.tripVoltageV, s.inverterV)
