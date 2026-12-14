@@ -242,6 +242,8 @@ object Field {
     const val START_WM2 = 100
     /** C21: the weather note for a dry morning. */
     const val DRY = "Dry"
+    /** C20: a running time this many minutes after a stop has a 10-minute window clear of the stop and its reconnect. */
+    const val AVG_CLEAR_MIN = 12
     /** C21: weather notes that count as damp for a missed start. */
     val DAMP = setOf("Heavy dew", "Fog", "Rain", "Drizzle")
     /** C20: a running reading's meter-to-inverter gap must be at least this much smaller than the dropout's to show the gap grows with output. */
@@ -1296,7 +1298,7 @@ object Field {
         return Verdict(
             true,
             "Recorded: ${names[live]} gave ${lo.stringW[live]} W at ${lo.time} (${lo.lightWm2} W/m²) and ${hi.stringW[live]} W at ${hi.time} " +
-                "(${hi.lightWm2} W/m²), following the light. ${names[dead]} gave 0 W at every reading you logged. One input follows the light; the other gives nothing at any light.",
+                "(${hi.lightWm2} W/m²), following the light. ${names[dead]} gave 0 W at every reading you logged. One input followed the light; the other gave nothing at any light you logged.",
         )
     }
 
@@ -1329,6 +1331,10 @@ object Field {
     fun validate(case: CaseDef) {
         val f = case.field ?: return
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
+        if (f.kind == FieldKind.INPUT_COMPARE) {
+            val dead = f.slots.map { s -> s.stringW.indexOfFirst { it == 0 } }.toSet()
+            require(dead.size == 1 && -1 !in dead) { "${case.id}: the same input is dead at every logged time" }
+        }
         if (f.kind == FieldKind.START_LOG) for (s in f.slots) {
             require(s.lightWm2 < START_WM2 || s.isoKohm > 0) { "${case.id} ${s.id}: a daylight start needs its insulation reading" }
             require(s.lightWm2 >= START_WM2 || (s.pvPowerW == 0 && s.isoKohm == 0)) { "${case.id} ${s.id}: below the start light there is no output and no start check" }
@@ -1350,6 +1356,13 @@ object Field {
                 require(s.meterV > 0 && s.inverterV >= s.meterV) { "${case.id} ${s.key}: every trace time needs meter and inverter voltages" }
                 require(s.pvW > 0 || s.lightWm2 < DAY_WM2 || s.preTripW > 0) { "${case.id} ${s.key}: a dropout needs its pre-stop output" }
                 if (s.pvW > 0) require(s.inverterV < s.tripV && s.preTripW == 0) { "${case.id} ${s.key}: a running time is below the limit and has no pre-stop output" }
+                if (s.pvW == 0 && s.lightWm2 >= DAY_WM2) require(s.inverterV >= s.tripV && s.meterV < s.tripV) { "${case.id} ${s.key}: a dropout has the inverter at the limit and the meter below it" }
+            }
+            if (f.kind == FieldKind.VOLTAGE_TRACE) {
+                // A running time's averaging window must not include a stop and its reconnect.
+                fun min(t: String) = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
+                for (r in f.slots.filter { it.pvPowerW > 0 }) for (d in f.slots.filter { it.pvPowerW == 0 && it.day == r.day && it.lightWm2 >= DAY_WM2 })
+                    require(min(r.time) - min(d.time) !in 0 until AVG_CLEAR_MIN) { "${case.id} ${r.id}: its 10-minute window overlaps the ${d.time} stop" }
             }
         }
     }

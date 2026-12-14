@@ -86,14 +86,15 @@ class InputVoltageStartCasesTest {
         // The history logs quote the bench's own numbers.
         fun log(c: CaseDef) = c.observations.single { it.id == "pv_log" }.text
         val s19 = c19.field!!.slots
-        assertTrue(log(c19).contains("from ${s19.minOf { it.stringW[0] }} W in weak light to ${s19.maxOf { it.stringW[0] }} W"))
+        assertTrue(log(c19).contains("Input 1 ${s19.minOf { it.stringW[0] }} W") && log(c19).contains("Input 1 ${s19.maxOf { it.stringW[0] }} W"))
+        for (t in listOf(log(c19), c19.guide.last().meaning)) assertFalse(t, t.contains("followed the light") || t.contains("rose and fell") || t.contains("every light"))
         val s20 = c20.field!!.slots
         val drops = s20.filter { it.pvPowerW == 0 }
         assertTrue(drops.all { it.meterV == 249 && it.inverterV == 254 } && log(c20).contains("the meter read 249 V and the inverter 254 V"))
         assertTrue(log(c20).contains("at ${drops.minOf { it.preTripW }} to ${drops.maxOf { it.preTripW }} W"))
         assertTrue("running slots carry no pre-stop output", s20.filter { it.pvPowerW > 0 }.all { it.preTripW == 0 })
         val early = s20.single { it.time == "08:30" }
-        assertTrue(log(c20).contains("Running at ${early.pvPowerW} W at 08:30, the meter read ${early.meterV} V and the inverter ${early.inverterV} V"))
+        assertTrue(log(c20).contains("At 08:30, at ${early.pvPowerW} W, the meter read ${early.meterV} V and the inverter ${early.inverterV} V"))
         assertTrue(c20.guide.any { it.meaning.contains("before each dropout, near full output, the meter read 249 V and the inverter 254 V") })
         val s21 = c21.field!!.slots
         assertEquals(listOf(1600, 1700), listOf("tue-0830", "thu-0830").map { id -> s21.single { it.id == id }.isoKohm })
@@ -112,7 +113,7 @@ class InputVoltageStartCasesTest {
         val logged = listOf("mon-0830", "mon-1000", "mon-1300").fold(started(c19)) { s, id -> run(c19, s, Intent.FieldAdjust(id), Intent.FieldLog) }
         val asked = Engine.reduce(c19, logged, Intent.FieldRecord).state
         val text = Engine.reduce(c19, asked, Intent.FieldInterpret(Field.answer(c19)!!.id)).state.feedback
-        assertTrue(text, text.contains("0 W at every reading you logged") && !text.contains("at both"))
+        assertTrue(text, text.contains("0 W at every reading you logged") && !text.contains("at both") && !text.contains("at any light."))
     }
 
     @Test fun c20ToldToCompareLowerOutputNotMatchingLight() {
@@ -198,6 +199,13 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(meterV = 249, inverterV = 253) else it }, "below the limit")
         // Below daylight, a 0 W time needs no pre-stop output.
         Field.validate(c20.copy(field = c20.field!!.copy(slots = c20.field!!.slots + FieldSlot("t0600", "Sat", "06:00", 100, 0, meterV = 245, inverterV = 245))))
+        // Each direction of the C21 daylight rule, and each C20 dropout rule, on its own; the stop window; C19's dead input.
+        rejects(withSlots(c21) { if (it.id == "wed-0815") it.copy(isoKohm = 500) else it }, "at or above the limit")
+        rejects(withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 252) else it }, "inverter at the limit")
+        rejects(withSlots(c20) { if (it.id == "t1120") it.copy(meterV = 253, inverterV = 258) else it }, "inverter at the limit")
+        rejects(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:25") else it }, "overlaps the 11:20 stop")
+        rejects(withSlots(c19) { if (it.id == "mon-0830") it.copy(stringW = listOf(0, 560)) else it }, "same input is dead")
+        assertFalse(c20.guide.last().meaning.contains("smaller") || c20.observations.single { it.id == "pv_log" }.text.contains("gap"))
         // C21's {isoK} today matches last Monday's logged reading the history quotes.
         assertEquals(c21.sim.isoKohm, c21.field!!.slots.single { it.id == "mon-0830" }.isoKohm)
         // The practice cue asks for the comparison the bench accepts.

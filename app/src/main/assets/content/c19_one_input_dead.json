@@ -48,7 +48,7 @@
   "clues": [
     {"id": "IN2_NO_VOLTAGE", "label": "Input 2 reads 0 V at the inverter while Input 1 reads normally", "required": true},
     {"id": "HALF_WARMER", "label": "One half of the array is evenly warmer than the other, with no shade", "required": true},
-    {"id": "INPUT_DEAD", "label": "Input 2 gives 0 W at every light; Input 1 follows the light", "required": true},
+    {"id": "INPUT_DEAD", "label": "Input 2 gave 0 W at every light logged; Input 1 followed the light", "required": true},
     {"id": "NO_EVENT", "label": "The inverter logged no warning", "required": false}
   ],
   "hotspots": [
@@ -71,7 +71,7 @@
     {"hotspot": "pv", "tool": "thermal", "question": "Does the array look the same across both halves?", "cta": "Scan the panels", "nextLabel": "Next: scan the panels",
      "meaning": "The right half of the array reads a few degrees warmer than the left, evenly across every panel, with no cool patches."},
     {"hotspot": "pv", "tool": "log", "question": "How does each input follow the light?", "cta": "Read input history", "nextLabel": "Next: read input history",
-     "meaning": "Input 1 rose and fell with the light over two days. Input 2 stayed at 0 W at every light."}
+     "meaning": "Tuesday at 16:30 (180 W/m²): Input 1 400 W, Input 2 0 W. At 12:00 (870 W/m²): Input 1 1960 W, Input 2 0 W."}
   ],
   "observations": [
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter inputs", "text": "Input 1: {pvV} V DC, {in1W} W. Input 2: 0 V DC, 0 W. Inverter display: {inverter}, delivering {pvW} W AC.", "clue": "IN2_NO_VOLTAGE"},
@@ -82,7 +82,7 @@
     {"id": "inverter_visual", "hotspot": "inverter", "tool": "visual", "title": "Inverter at a glance", "text": "Status light steady green. The display shows {inverter}."},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "The right half of the array reads about 3 °C warmer than the left, evenly across every panel in that half. No cool patches and no single hot cell.", "clue": "HALF_WARMER"},
     {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Clean panels, clear sky, no shadow across any row."},
-    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Per-input history over two days: Input 1 rose and fell with the light, from 400 W in weak light to 1960 W at midday. Input 2 stayed at 0 W at every light.", "clue": "INPUT_DEAD"},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Per-input history, Tuesday: at 16:30 (180 W/m²) Input 1 400 W, Input 2 0 W; at 12:00 (870 W/m²) Input 1 1960 W, Input 2 0 W.", "clue": "INPUT_DEAD"},
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "Light reading", "text": "Weather display: {irr} W/m² at {time}. The installer's estimate for this light is about {availW} W."},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A DC arriving at the inverter, steady."},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "Sixteen panels in two strings of eight. Each string runs down to its own inverter input."},
