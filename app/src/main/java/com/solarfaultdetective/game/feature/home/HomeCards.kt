@@ -274,10 +274,6 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
     val art = sceneDrawableId(case.scene)
     val action = heroAction(case, state)
     val showSolvedStatus = state.phase == Phase.DEBRIEF || (state.phase == Phase.BRIEFING && isSolved(state))
-    if (LocalDensity.current.fontScale >= 1.3f) {
-        DispatchHeroStacked(case, state, art, action, showSolvedStatus, modifier, onStart)
-        return
-    }
     Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val scene = if (art != 0) painterResource(art) else null
@@ -292,9 +288,10 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
+                        // Same fade as the Casebook card, so the copy reads at any text size.
                         0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent,
-                        0.32f to Color.Transparent, 0.55f to HomePalette.Scrim.copy(alpha = 0.80f),
-                        0.72f to HomePalette.Scrim.copy(alpha = 0.95f), 1f to HomePalette.Scrim.copy(alpha = 0.98f),
+                        0.30f to HomePalette.Scrim.copy(alpha = 0.45f), 0.52f to HomePalette.Scrim.copy(alpha = 0.88f),
+                        1f to HomePalette.Scrim.copy(alpha = 0.98f),
                     ),
                 ),
             )
@@ -302,7 +299,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                 Modifier.fillMaxWidth().heightIn(min = imageHeight).padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HomeChip(if (case.guidedDefault) "Guided" else "Practice")
                     Spacer(Modifier.width(8.dp))
                     HomeChip(
@@ -310,7 +307,8 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                         textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
                     )
                 }
-                Column {
+                // Keep the copy in the dark lower fade: at large text the card grows taller instead of covering the scene.
+                Column(Modifier.padding(top = imageHeight * 0.36f)) {
                     Text(
                         "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                         style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
@@ -322,7 +320,8 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                     Spacer(Modifier.height(8.dp))
                     val fontScale = LocalDensity.current.fontScale
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val stack = maxWidth < 260.dp || fontScale >= 1.6f
+                        // Large text: the button drops under the copy, as on the Casebook card; the copy stays over the art.
+                        val stack = maxWidth < 260.dp || fontScale >= 1.3f
                         val info: @Composable (Modifier) -> Unit = { m ->
                             Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold) }
@@ -345,38 +344,6 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             }
         }
 
-    }
-}
-
-/** Large-text hero: the copy no longer fits over the picture, so the picture keeps the chips and the copy sits below it. */
-@Composable
-private fun DispatchHeroStacked(
-    case: CaseDef, state: MissionState, art: Int, action: HeroAction, showSolvedStatus: Boolean, modifier: Modifier, onStart: () -> Unit,
-) {
-    Column(modifier.clip(CardShape).background(HomePalette.Card).border(1.dp, HomePalette.Line, CardShape)) {
-        Box(Modifier.fillMaxWidth().height(150.dp)) {
-            if (art != 0) Image(painterResource(art), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, 0.4f))
-            else Box(Modifier.matchParentSize().background(HomePalette.Selected))
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to HomePalette.Scrim.copy(alpha = 0.55f), 0.45f to Color.Transparent)))
-            FlowRow(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                HomeChip(if (case.guidedDefault) "Guided" else "Practice")
-                HomeChip(
-                    statusLabel(case, state),
-                    textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
-                )
-            }
-        }
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
-                color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
-            )
-            Text(case.shortTitle, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            action.subtitle?.let { Text(it, color = HomePalette.BrassLight, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold) }
-            Text(symptomLine(case), color = Palette.Text, fontSize = 14.sp, lineHeight = 19.sp)
-            Spacer(Modifier.height(8.dp))
-            DispatchButton(action, state, Modifier.align(Alignment.End), onClick = onStart)
-        }
     }
 }
 
