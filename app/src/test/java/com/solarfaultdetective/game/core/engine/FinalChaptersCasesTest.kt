@@ -39,7 +39,7 @@ class FinalChaptersCasesTest {
         if (c.isService) run(c, s, Intent.EnterSafeState, Intent.Repair(c.repairs.first { it.fixes == c.sim.fault }.id))
         else run(c, s, Intent.ConfirmResolution)
 
-    @Test fun registeredAppendedAndChaptersHoldThreeEach() {
+    @Test fun registeredAppendedAndChaptersHoldTheirCases() {
         assertEquals(22, ScenarioLoader.FILES.size)
         assertEquals(listOf("c16_flat_at_noon.json", "c17_back_online_still_dark.json", "c18_the_reversed_reading.json"),
             ScenarioLoader.FILES.dropLast(3).takeLast(3).map { it.substringAfterLast('/') })

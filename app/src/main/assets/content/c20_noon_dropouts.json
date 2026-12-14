@@ -13,36 +13,36 @@
   "sim": {
     "pvVoltageV": 380, "pvPowerW": 4800, "loadW": 500, "socPercent": 100.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "VOLTAGE_RISE",
-    "gridVoltageV": 249, "cableRiseV": 5, "fixedRiseV": 1, "tripVoltageV": 253,
-    "gridConnected": true, "condition": "DAY", "irradianceWm2": 905, "timeLabel": "13:10", "afterTimeLabel": "13:30", "ambientC": 25
+    "gridVoltageV": 249, "cableRiseV": 5, "fixedRiseV": 2, "tripVoltageV": 253,
+    "gridConnected": true, "condition": "DAY", "irradianceWm2": 905, "timeLabel": "13:10", "afterTimeLabel": "13:25", "ambientC": 25
   },
   "field": {
     "kind": "VOLTAGE_TRACE",
     "clue": "TRIPS_AT_LIMIT",
     "title": "Voltage trace",
-    "intro": "A sunny day's log of light, output and the inverter's AC voltage (10-minute average at its terminals). Scrub the day and compare times.",
+    "intro": "Yesterday's log, also sunny: light, output, the supply at the meter and the inverter's AC voltage (10-minute averages). Scrub the day and compare times.",
     "cta": "Open voltage trace",
-    "instruction": "Open the voltage trace. Log a dropout and a running time with matching light, record the comparison, then say what your readings show.",
-    "question": "Compare the dropout with the running time in your readings. What do they show?",
+    "instruction": "Open the voltage trace. Log a dropout and a running time with clearly lower output, record the comparison, then say what your readings show.",
+    "question": "Compare the meter and the inverter voltage at the dropout and at the running time. What do they show?",
     "interpretations": [
-      {"id": "AT_LIMIT", "label": "Output stops when the inverter's AC voltage reaches its limit", "correct": true,
+      {"id": "GAP_GROWS", "label": "The meter stays below the limit; the gap up to the inverter grows with output and reaches it", "correct": true,
        "feedback": "Right."},
-      {"id": "LIGHT_DROPS", "label": "Output stops when the light falls", "correct": false,
-       "feedback": "Check your log: the dropout and the running time had matching light."},
+      {"id": "METER_AT_LIMIT", "label": "The supply at the meter itself reaches the limit", "correct": false,
+       "feedback": "Check your log: at the dropout the meter read below the trip limit. Only the inverter reached it."},
+      {"id": "GAP_FIXED", "label": "The meter-to-inverter gap is the same at every output", "correct": false,
+       "feedback": "Check your log: the gap was clearly smaller at the running time with lower output than before the dropout."},
       {"id": "VOLT_LOW", "label": "Output stops when the inverter's AC voltage falls too low", "correct": false,
-       "feedback": "Check your log: at the dropout the voltage was higher than at the running time, not lower."},
-      {"id": "NO_CHANGE", "label": "Output stops with no change in any reading", "correct": false,
-       "feedback": "Check your log: the inverter's AC voltage was at the limit at the dropout and below it at the running time."}
+       "feedback": "Check your log: at the dropout the inverter's voltage was at or above its limit, higher than at the running time."}
     ],
     "slots": [
-      {"id": "t0830", "day": "Sat", "time": "08:30", "lightWm2": 300, "pvPowerW": 1600, "inverterV": 248},
-      {"id": "t1000", "day": "Sat", "time": "10:00", "lightWm2": 600, "pvPowerW": 3180, "inverterV": 251},
-      {"id": "t1120", "day": "Sat", "time": "11:20", "lightWm2": 820, "pvPowerW": 0, "inverterV": 253},
-      {"id": "t1130", "day": "Sat", "time": "11:30", "lightWm2": 830, "pvPowerW": 4400, "inverterV": 252},
-      {"id": "t1240", "day": "Sat", "time": "12:40", "lightWm2": 900, "pvPowerW": 0, "inverterV": 254},
-      {"id": "t1310", "day": "Sat", "time": "13:10", "lightWm2": 905, "pvPowerW": 0, "inverterV": 254},
-      {"id": "t1330", "day": "Sat", "time": "13:30", "lightWm2": 890, "pvPowerW": 4720, "inverterV": 252},
-      {"id": "t1530", "day": "Sat", "time": "15:30", "lightWm2": 600, "pvPowerW": 3180, "inverterV": 250}
+      {"id": "t0830", "day": "Sat", "time": "08:30", "lightWm2": 300, "pvPowerW": 1600, "meterV": 246, "inverterV": 248},
+      {"id": "t1000", "day": "Sat", "time": "10:00", "lightWm2": 600, "pvPowerW": 3180, "meterV": 247, "inverterV": 250},
+      {"id": "t1120", "day": "Sat", "time": "11:20", "lightWm2": 880, "pvPowerW": 0, "meterV": 249, "inverterV": 254},
+      {"id": "t1130", "day": "Sat", "time": "11:30", "lightWm2": 880, "pvPowerW": 4700, "meterV": 247, "inverterV": 252},
+      {"id": "t1240", "day": "Sat", "time": "12:40", "lightWm2": 900, "pvPowerW": 0, "meterV": 249, "inverterV": 254},
+      {"id": "t1310", "day": "Sat", "time": "13:10", "lightWm2": 905, "pvPowerW": 0, "meterV": 249, "inverterV": 254},
+      {"id": "t1330", "day": "Sat", "time": "13:30", "lightWm2": 890, "pvPowerW": 4740, "meterV": 247, "inverterV": 252},
+      {"id": "t1530", "day": "Sat", "time": "15:30", "lightWm2": 600, "pvPowerW": 3180, "meterV": 246, "inverterV": 249}
     ]
   },
   "proofClue": "TRIPS_AT_LIMIT",
@@ -50,7 +50,7 @@
   "clues": [
     {"id": "METER_BELOW", "label": "The supply at the meter reads below the trip limit", "required": true},
     {"id": "RISE_ON_CABLE", "label": "The inverter's terminals read several volts above the meter while exporting", "required": true},
-    {"id": "TRIPS_AT_LIMIT", "label": "Output stops when the inverter's AC voltage reaches its limit, at matching light", "required": true},
+    {"id": "TRIPS_AT_LIMIT", "label": "At dropouts the meter is below the limit while the inverter is at it; the gap grows with output", "required": true},
     {"id": "LONG_RUN", "label": "A long, light AC cable runs from inverter to meter", "required": false},
     {"id": "RECONNECTS", "label": "The inverter reconnects by itself after each dropout", "required": false}
   ],
@@ -70,16 +70,16 @@
   ],
   "guide": [
     {"hotspot": "grid", "tool": "multimeter", "question": "What does the supply read at the meter?", "cta": "Read the meter", "nextLabel": "Next: read the meter",
-     "meaning": "The supply at the meter reads {meterV} V. The inverter's trip limit is {tripV} V."},
+     "meaning": "The supply at the meter reads {meterV} V."},
     {"hotspot": "inverter", "tool": "multimeter", "question": "What does the inverter read at its own terminals?", "cta": "Read the inverter", "nextLabel": "Next: read the inverter",
-     "meaning": "Its last 10-minute average while exporting was {termV} V, {riseV} V above the meter's {meterV} V."},
-    {"hotspot": "pv", "tool": "log", "question": "What was the inverter's AC voltage at each dropout?", "cta": "Read output history", "nextLabel": "Next: read output history",
-     "meaning": "At each dropout the inverter's AC voltage was at {tripV} V or above; at running times with the same light it was below."}
+     "meaning": "The inverter shows {inverter}. Its last 10-minute average at its AC terminals was {termV} V."},
+    {"hotspot": "pv", "tool": "log", "question": "What did the meter and the inverter read around yesterday's dropouts?", "cta": "Read output history", "nextLabel": "Next: read output history",
+     "meaning": "At each dropout the meter read 249 V and the inverter 254 V. In weaker light the gap was smaller."}
   ],
   "observations": [
-    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Supply at the meter", "text": "Supply at the meter: {meterV} V AC, steady. Inverter grid status: {grid}.", "clue": "METER_BELOW"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter AC voltage", "text": "Inverter display: {inverter}. Last 10-minute average at its terminals while exporting: {termV} V. Trip limit: {tripV} V. Supply at the meter: {meterV} V.", "clue": "RISE_ON_CABLE"},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at 11:20, 12:40 and 13:10, each followed by a reconnect about a minute later. No events before 11:00 or after 14:00.", "clue": "RECONNECTS"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Supply at the meter", "text": "Supply at the meter: {meterV} V AC right now. Inverter grid status: {grid}.", "clue": "METER_BELOW"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter AC voltage", "text": "Inverter display: {inverter}. Last 10-minute average at its AC terminals, just before it stopped: {termV} V.", "clue": "RISE_ON_CABLE"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at {time} today. Yesterday the same event at 11:20, 12:40 and 13:10, each followed by a reconnect about a minute later.", "clue": "RECONNECTS"},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "AC cable run", "text": "The inverter sits in the garage. Its AC cable runs about 35 m to the meter, in a light cable size, with the house load tapped off near the meter.", "clue": "LONG_RUN"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Case warm, within its normal range. No hot spot. No thermal derate is shown."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Inverter output {pvW} W AC right now. House feed {loadA} A AC ({loadW} W) from the grid."},
@@ -88,7 +88,7 @@
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V with no current drawn. Weather display: {irr} W/m² at {time}."},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels evenly warm. No cool patches and no hot spots."},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "{pvA} A from the array right now."},
-    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Today's output follows the light in the morning, then drops to 0 W at 11:20, 12:40 and 13:10, each time with the inverter's AC voltage at 253 to 254 V. At 11:30 and 13:30, with the same light, it ran at 252 V.", "clue": "TRIPS_AT_LIMIT"},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Yesterday's output dropped to 0 W at 11:20, 12:40 and 13:10, each time with the meter at 249 V and the inverter at 254 V. Running at 1600 W at 08:30, the meter read 246 V and the inverter 248 V: a 2 V gap against 5 V near full output.", "clue": "TRIPS_AT_LIMIT"},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "One string feeds the inverter. Everything it makes reaches the house through the AC cable to the meter."},
     {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Importing for the house right now."},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "The network supply stayed on all day. No outage is logged."},
@@ -99,11 +99,11 @@
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
-    {"id": "STREET_HIGH", "label": "The network supply is too high", "correct": false, "feedback": "Not the network supply. At the meter it reads {meterV} V, below the {tripV} V limit. The extra voltage appears between the meter and the inverter."},
+    {"id": "STREET_HIGH", "label": "The network supply is too high", "correct": false, "feedback": "Not the network supply. At every dropout the meter read {meterV} V, below the {tripV} V limit. The extra voltage appears between the meter and the inverter, and it grows with output."},
     {"id": "INVERTER_FAULT", "label": "A failing inverter", "correct": false, "feedback": "Not a failing inverter. It reconnects by itself after each dropout and runs normally between them. It stops only when its own measured voltage reaches the limit."},
     {"id": "OUTAGE", "label": "Short grid outages", "correct": false, "feedback": "Not outages. The network supply stayed on all day and the meter reads {meterV} V right now."},
     {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Clipping holds output at a flat ceiling. Here output drops to 0 W."},
-    {"id": "VOLTAGE_RISE", "label": "Voltage rise on the AC cable trips the inverter", "correct": true, "feedback": "Diagnosis confirmed: the meter reads {meterV} V, but while exporting the inverter's terminals reach {termV} V, {riseV} V higher. At matching light it runs below {tripV} V and stops at it. The long, light AC cable adds that rise when the export current is high."}
+    {"id": "VOLTAGE_RISE", "label": "Voltage rise on the AC cable trips the inverter", "correct": true, "feedback": "Diagnosis confirmed: at each dropout the meter read {meterV} V, below the {tripV} V limit, while the inverter's terminals reached {termV} V, {riseV} V higher. The gap grows with output, so it comes from the current in the long, light AC cable."}
   ],
   "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
   "repairs": [
@@ -125,11 +125,11 @@
     {"id": "HOUSE_LOAD", "label": "House load", "detail": "Was the house load the same?", "role": "WEAK",
      "why": "The house load was the same in both samples, so it cannot show what stopped the dropouts."}
   ],
-  "debrief": "At {time}, with {irr} W/m², the inverter had stopped with {event}. The supply at the meter read {meterV} V, below the {tripV} V limit, but while exporting the inverter's terminals reached {termV} V: the long, light AC cable added {riseV} V. At matching light it ran below the limit and stopped at it. After the virtual cable upgrade, the rise fell to about 1 V, the terminals stayed at {fixedTermV} V while exporting and solar ran at {afterPvW} W.",
+  "debrief": "At {time}, with {irr} W/m², the inverter had stopped with {event}. The supply at the meter read {meterV} V, below the {tripV} V limit, but near full output the inverter's terminals reached {termV} V: the long, light AC cable added {riseV} V, and less at lower output. After the virtual cable upgrade, the rise at full output fell to about 2 V, the terminals stayed at {fixedTermV} V and solar ran at {afterPvW} W.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions.",
   "realWorld": {
     "headline": "Exporting raises the voltage",
-    "text": "An inverter pushes current out through its cable, so the voltage at its terminals sits above the voltage at the meter. Grid rules make it disconnect when a ten-minute average passes a set limit, often about ten percent above the nominal supply. When the cable is long or thin, the extra rise at high export can reach that limit even though the supply at the meter is within range. Designers keep the cable's share of the rise small for this reason; when the meter itself is high, the network operator looks at it.",
+    "text": "An inverter pushes current out through its cable, so the voltage at its terminals sits above the voltage at the meter. Grid rules make it disconnect when its measured voltage, often a ten-minute average, passes a set limit; the limits and reconnection settings vary by country, and the average limit is often about ten percent above the nominal supply. When the cable is long or thin, the extra rise at high export can reach that limit even though the supply at the meter is within range. Designers keep the cable's share of the rise small for this reason; when the meter itself is high, the network operator looks at it.",
     "signs": ["Dropouts only around midday on sunny days, with quick reconnects", "Inverter logs a grid overvoltage while the meter reads within limits", "The voltage gap between meter and inverter grows with export"],
     "handledBy": "A qualified electrician or solar installer for the house cable; the network operator if the supply itself runs high.",
     "art": "field_voltage_rise"

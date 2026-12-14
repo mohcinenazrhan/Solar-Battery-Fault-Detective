@@ -49,13 +49,14 @@ class InputVoltageStartCasesTest {
         val b20 = Sim.faulted(c20); val a20 = Sim.afterWindow(c20)
         assertTrue(c20.sim.gridVoltageV < c20.sim.tripVoltageV)
         assertEquals(254, b20.terminalV); assertTrue(b20.voltageTripped); assertEquals(0, b20.pvPowerW)
-        assertEquals("GRID FAULT", b20.inverterStatus); assertEquals("AC_VOLTAGE_TRIP", b20.eventCode)
-        assertEquals(250, a20.terminalV); assertFalse(a20.voltageTripped); assertEquals(4800, a20.pvPowerW)
-        assertEquals(1, c20.sim.fixedRiseV) // the debrief says the rise fell to "about 1 V"
+        assertEquals("GRID FAULT", b20.inverterStatus); assertEquals("GRID_DISCONNECT", b20.eventCode)
+        assertEquals(251, a20.terminalV); assertFalse(a20.voltageTripped); assertEquals(4800, a20.pvPowerW)
+        assertEquals(2, c20.sim.fixedRiseV) // the debrief says the rise fell to "about 2 V"
+        assertTrue(Engine.render(c20, c20.debrief).contains("about 2 V"))
         // C21: daylight, but the start check reads below its limit until the repair.
         val b21 = Sim.faulted(c21); val a21 = Sim.afterWindow(c21)
         assertTrue(b21.isoBlocked); assertEquals(0, b21.pvPowerW); assertEquals("WAITING", b21.inverterStatus)
-        assertEquals("START_CHECK_FAIL", b21.eventCode); assertTrue(b21.lightWm2 >= Field.START_WM2)
+        assertEquals("START_ABORTED", b21.eventCode); assertTrue(b21.lightWm2 >= Field.START_WM2)
         assertFalse(a21.isoBlocked); assertEquals(1900, a21.pvPowerW); assertEquals("NORMAL", a21.inverterStatus)
     }
 
@@ -65,8 +66,16 @@ class InputVoltageStartCasesTest {
             assertEquals(s.id, 0, s.stringW[1]); assertEquals(s.id, s.pvPowerW, s.stringW[0])
             assertEquals(s.id, Sim.faulted(c19).expectedPvW(s.lightWm2) / 2.0, s.stringW[0].toDouble(), 10.0)
         }
-        // C20: dropouts are exactly the slots at or above the trip limit; the log names 11:20, 12:40 and 13:10.
-        for (s in c20.field!!.slots) assertEquals(s.id, s.inverterV >= c20.sim.tripVoltageV, s.pvPowerW == 0)
+        // C20: dropouts are exactly the slots at or above the trip limit, with the meter below it; running slots follow
+        // meter + cable rise scaled by output, and dropouts carry the full-output rise; the log names 11:20, 12:40 and 13:10.
+        for (s in c20.field!!.slots) {
+            assertEquals(s.id, s.inverterV >= c20.sim.tripVoltageV, s.pvPowerW == 0)
+            assertTrue(s.id, s.meterV < c20.sim.tripVoltageV)
+            val rise = if (s.pvPowerW == 0) c20.sim.cableRiseV else Math.round(c20.sim.cableRiseV * s.pvPowerW / c20.sim.pvPowerW.toDouble()).toInt()
+            assertEquals(s.id, s.meterV + rise, s.inverterV)
+            if (s.pvPowerW > 0) assertFalse(s.id, Sim.faulted(c20).isLow(s.lightWm2, s.pvPowerW))
+        }
+        assertTrue(c20.field!!.slots.filter { it.pvPowerW == 0 }.all { it.meterV == c20.sim.gridVoltageV })
         assertEquals(listOf("11:20", "12:40", "13:10"), c20.field!!.slots.filter { it.pvPowerW == 0 }.map { it.time })
         assertTrue(c20.field!!.slots.any { it.time == c20.sim.timeLabel && it.pvPowerW == 0 && it.lightWm2 == c20.sim.irradianceWm2 })
         // C21: the inverter runs exactly when the reading is above the limit; the inspected moment is a blocked slot.
@@ -77,12 +86,26 @@ class InputVoltageStartCasesTest {
         val s19 = c19.field!!.slots
         assertTrue(log(c19).contains("from ${s19.minOf { it.stringW[0] }} W in weak light to ${s19.maxOf { it.stringW[0] }} W"))
         val s20 = c20.field!!.slots
-        val drops = s20.filter { it.pvPowerW == 0 }
-        assertTrue(log(c20).contains("at ${drops.minOf { it.inverterV }} to ${drops.maxOf { it.inverterV }} V"))
-        assertTrue(s20.filter { it.time in setOf("11:30", "13:30") }.all { it.pvPowerW > 0 && it.inverterV == 252 } && log(c20).contains("ran at 252 V"))
+        assertTrue(s20.filter { it.pvPowerW == 0 }.all { it.meterV == 249 && it.inverterV == 254 } && log(c20).contains("meter at 249 V and the inverter at 254 V"))
+        val early = s20.single { it.time == "08:30" }
+        assertTrue(log(c20).contains("Running at ${early.pvPowerW} W at 08:30, the meter read ${early.meterV} V and the inverter ${early.inverterV} V"))
+        assertTrue(c20.guide.any { it.meaning.contains("the meter read 249 V and the inverter 254 V") })
         val s21 = c21.field!!.slots
         assertEquals(listOf(1600, 1700), listOf("tue-0830", "thu-0830").map { id -> s21.single { it.id == id }.isoKohm })
         assertTrue(log(c21).contains("1600 and 1700 kΩ"))
+    }
+
+    @Test fun startLogDoesNotFlagWaitingBeforeStartLight() {
+        val dawn = Field.sampleAt(c21, "mon-0730")!!
+        assertTrue(dawn.lightWm2 < Field.START_WM2 && dawn.pvW == 0 && !dawn.low)
+        assertTrue(Field.sampleAt(c21, "mon-0830")!!.low)
+    }
+
+    @Test fun inputVerdictQuotesEveryLoggedReading() {
+        val logged = listOf("mon-0830", "mon-1000", "mon-1300").fold(started(c19)) { s, id -> run(c19, s, Intent.FieldAdjust(id), Intent.FieldLog) }
+        val asked = Engine.reduce(c19, logged, Intent.FieldRecord).state
+        val text = Engine.reduce(c19, asked, Intent.FieldInterpret(Field.answer(c19)!!.id)).state.feedback
+        assertTrue(text, text.contains("0 W at every reading you logged") && !text.contains("at both"))
     }
 
     @Test fun benchesRefuseComparisonsThatProveNothing() {
@@ -91,11 +114,13 @@ class InputVoltageStartCasesTest {
         assertTrue(records(c19, "mon-0830", "mon-1300"))
         assertFalse(records(c20, "t1240", "t1310")) // two dropouts
         assertFalse(records(c20, "t0830", "t1330")) // two running times
-        assertFalse(records(c20, "t1240", "t1000")) // light does not match
-        assertTrue(records(c20, "t1240", "t1330"))
+        assertFalse(records(c20, "t1240", "t1330")) // same gap at full output: shows nothing about the cable
+        assertTrue(records(c20, "t1240", "t0830"))
         assertFalse(records(c21, "mon-0730", "tue-0830")) // waiting before the start light does not count
         assertFalse(records(c21, "wed-0815", "wed-1100")) // light does not match
+        assertFalse(records(c21, "tue-0830", "thu-1200")) // no waiting reading
         assertTrue(records(c21, "mon-0830", "tue-0830"))
+        assertTrue(records(c21, "wed-0815", "thu-0830"))
     }
 
     /** Every pair the bench accepts makes every wrong reading answer false, as its feedback says. */
@@ -111,8 +136,9 @@ class InputVoltageStartCasesTest {
         assertTrue(p20.isNotEmpty())
         for ((a, b) in p20) {
             val (d, r) = if (a.pvPowerW == 0) a to b else b to a
-            assertTrue("${d.id} ${r.id}", r.pvPowerW > 0 && d.inverterV > r.inverterV && d.inverterV >= c20.sim.tripVoltageV && r.inverterV < c20.sim.tripVoltageV)
-            assertTrue(kotlin.math.abs(d.lightWm2 - r.lightWm2) <= maxOf(d.lightWm2, r.lightWm2) / 10)
+            // METER_AT_LIMIT, GAP_FIXED and VOLT_LOW are each false here.
+            assertTrue("${d.id} ${r.id}", r.pvPowerW > 0 && d.meterV < c20.sim.tripVoltageV && d.inverterV >= c20.sim.tripVoltageV && d.inverterV > r.inverterV)
+            assertTrue("${d.id} ${r.id}", (r.inverterV - r.meterV) <= (d.inverterV - d.meterV) - Field.VOLT_GAP_STEP)
         }
         val p21 = pairs(c21).filter { (a, b) -> records(c21, a.id, b.id) }
         assertTrue(p21.isNotEmpty())
@@ -121,9 +147,10 @@ class InputVoltageStartCasesTest {
             val (w, r) = if (a.pvPowerW == 0) a to b else b to a
             assertTrue(w.isoKohm < c21.sim.isoLimitKohm && r.isoKohm >= c21.sim.isoLimitKohm)
             assertTrue(kotlin.math.abs(w.lightWm2 - r.lightWm2) <= maxOf(w.lightWm2, r.lightWm2) / 10)
+            assertTrue("MORE_LIGHT is false: it ran with no more light", r.lightWm2 <= w.lightWm2)
             assertTrue("same time of morning on different days", w.day != r.day && kotlin.math.abs(minutes(w.time) - minutes(r.time)) <= 30)
         }
-        assertEquals(setOf("mon-0830"), p21.map { (a, b) -> if (a.pvPowerW == 0) a.id else b.id }.toSet())
+        assertEquals(setOf("mon-0830", "wed-0815"), p21.map { (a, b) -> if (a.pvPowerW == 0) a.id else b.id }.toSet())
         assertNotNull(slot(c21, "tue-0830"))
     }
 
@@ -158,8 +185,8 @@ class InputVoltageStartCasesTest {
         // Verification uses the model: with the fault still active after the window, the required check fails.
         for (c in all) {
             val ready = run(c, repaired(c), *required(c))
-            val stuck = c.copy(sim = c.sim.copy(fixedRiseV = c.sim.cableRiseV, fixedIsoKohm = c.sim.isoKohm, openInputPercent = c.sim.openInputPercent))
-            if (c.id == "C19") continue // C19's after-window always has both inputs; its check compares the inputs directly.
+            // C19: the before reading must show Input 2 dead; with no open input the inputs check can't pass.
+            val stuck = c.copy(sim = c.sim.copy(fixedRiseV = c.sim.cableRiseV, fixedIsoKohm = c.sim.isoKohm, openInputPercent = if (c.id == "C19") 0 else c.sim.openInputPercent))
             assertEquals(c.id, Outcome.Rejected(Reject.VERIFICATION_FAILED), Engine.reduce(stuck, ready, Intent.RunVerification).outcome)
         }
     }

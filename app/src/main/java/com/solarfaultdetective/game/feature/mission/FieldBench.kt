@@ -451,7 +451,8 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
     if (cur.tripV > 0) {
         Spacer(Modifier.height(8.dp))
         ReadoutRow(
-            "Inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
+            "Meter ${cur.meterV} volts, inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
+            Triple("METER", "${cur.meterV} V", Palette.Text),
             Triple("INVERTER AC", "${cur.inverterV} V", if (cur.inverterV >= cur.tripV) Palette.Coral else Palette.Text),
             Triple("TRIP LIMIT", "${cur.tripV} V", Palette.Muted),
         )
@@ -1273,10 +1274,10 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                     if (r.stringW.any { it == 0 }) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.VOLTAGE_TRACE -> Quad(
-                    r.label, "${r.lightWm2} W/m² · ${r.inverterV} V", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                    r.label, "${r.lightWm2} W/m² · meter ${r.meterV} V · inverter ${r.inverterV} V", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.START_LOG -> Quad(
-                    "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · ${r.isoKohm} kΩ", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                    "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · insulation ${r.isoKohm} kΩ", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.TRIAL_BENCH -> Quad(
                     r.label, "Solar ${r.pvW} W · spare ${Field.spareW(r)} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() },

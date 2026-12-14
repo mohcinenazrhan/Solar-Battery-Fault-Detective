@@ -11,9 +11,9 @@
   "verifyHint": "Prove it worked: at the same light, both inverter inputs must now give output and total solar must rise.",
   "readout": ["LIGHT", "PV", "BATTERY"],
   "sim": {
-    "pvVoltageV": 380, "pvPowerW": 3600, "loadW": 700, "socPercent": 55.0,
+    "pvVoltageV": 260, "pvPowerW": 3600, "loadW": 700, "socPercent": 55.0,
     "batteryCapacityWh": 10000, "sampleMinutes": 15, "fault": "INPUT_OPEN", "openInputPercent": 50,
-    "gridConnected": true, "condition": "DAY", "irradianceWm2": 800, "timeLabel": "13:00", "afterTimeLabel": "13:20", "ambientC": 21
+    "gridConnected": true, "condition": "DAY", "irradianceWm2": 800, "timeLabel": "13:00", "afterTimeLabel": "13:15", "ambientC": 21
   },
   "field": {
     "kind": "INPUT_COMPARE",
@@ -98,7 +98,7 @@
   "hypotheses": [
     {"id": "SHADE", "label": "Shade on part of the array", "correct": false, "feedback": "Not shade. The panels are clear, and shade would make the shaded panels read cooler, not warmer, and would change through the day. Input 2 gives 0 W at every light."},
     {"id": "SOILING", "label": "Dirty panels", "correct": false, "feedback": "Not soiling. The panels are clean, and dirt would lower both inputs a little, not take one input to 0 V."},
-    {"id": "INVERTER_INPUT", "label": "The inverter's Input 2 has failed", "correct": false, "feedback": "Not the inverter's input. Input 2 reads 0 V at the inverter, so no voltage from the string is arriving. A failed input stage would still see the string's voltage at its terminals."},
+    {"id": "INVERTER_INPUT", "label": "The inverter's Input 2 has failed", "correct": false, "feedback": "Not the inverter's input. An input that simply stopped drawing current would still show the string's voltage at its terminals, but Input 2 reads 0 V. And the right half of the array runs warmer, so its panels carry no current at all."},
     {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Output is {pvW} W and still rises and falls with the light. Clipping would hold a flat ceiling."},
     {"id": "OPEN_STRING", "label": "Input 2's string is open before the inverter", "correct": true, "feedback": "Diagnosis confirmed: Input 2 reads 0 V at the inverter and gives 0 W at every light, while Input 1 follows the light. The right half of the array runs evenly warmer because it carries no current. Its string is open somewhere before the inverter."}
   ],

@@ -20,15 +20,15 @@
     "kind": "START_LOG",
     "clue": "STARTS_WHEN_DRY",
     "title": "Start log",
-    "intro": "Logged mornings: light, output, the weather noted, and the inverter's last start-up insulation reading. Scrub the mornings and compare.",
+    "intro": "Last week's mornings: light, output, the weather noted, and the inverter's last start-up insulation reading. Scrub the mornings and compare.",
     "cta": "Open start log",
-    "instruction": "Open the start log. Log a morning time when the inverter waited in daylight and a time when it ran with matching light, record the comparison, then say what your readings show.",
+    "instruction": "Open the start log. Log a morning time when the inverter waited in daylight and a time when it ran with matching or less light, record the comparison, then say what your readings show.",
     "question": "Compare the waiting time with the running time in your readings. What do they show?",
     "interpretations": [
-      {"id": "ISO_ABOVE", "label": "It runs only when the insulation reading is above the start limit", "correct": true,
+      {"id": "ISO_ABOVE", "label": "It runs only when the insulation reading is at or above the start limit", "correct": true,
        "feedback": "Right."},
       {"id": "MORE_LIGHT", "label": "It waits until there is more light", "correct": false,
-       "feedback": "Check your log: the waiting time and the running time had matching light."},
+       "feedback": "Check your log: it ran with no more light than it had while waiting."},
       {"id": "FIXED_TIME", "label": "It starts at the same time every morning", "correct": false,
        "feedback": "Check your log: at about the same time of morning it waited on one day and ran on another."},
       {"id": "ISO_HIGH", "label": "It waits when the insulation reading is high", "correct": false,
@@ -39,9 +39,9 @@
       {"id": "mon-0830", "day": "Mon", "time": "08:30", "lightWm2": 380, "pvPowerW": 0, "weather": "Heavy dew", "isoKohm": 60},
       {"id": "mon-1030", "day": "Mon", "time": "10:30", "lightWm2": 600, "pvPowerW": 3000, "weather": "Dew drying", "isoKohm": 450},
       {"id": "tue-0830", "day": "Tue", "time": "08:30", "lightWm2": 370, "pvPowerW": 1850, "weather": "Dry", "isoKohm": 1600},
-      {"id": "wed-0815", "day": "Wed", "time": "08:15", "lightWm2": 300, "pvPowerW": 0, "weather": "Fog", "isoKohm": 45},
+      {"id": "wed-0815", "day": "Wed", "time": "08:15", "lightWm2": 375, "pvPowerW": 0, "weather": "Fog", "isoKohm": 45},
       {"id": "wed-1100", "day": "Wed", "time": "11:00", "lightWm2": 650, "pvPowerW": 3250, "weather": "Fog lifted", "isoKohm": 380},
-      {"id": "thu-0830", "day": "Thu", "time": "08:30", "lightWm2": 390, "pvPowerW": 1950, "weather": "Dry", "isoKohm": 1700},
+      {"id": "thu-0830", "day": "Thu", "time": "08:30", "lightWm2": 375, "pvPowerW": 1875, "weather": "Dry", "isoKohm": 1700},
       {"id": "thu-1200", "day": "Thu", "time": "12:00", "lightWm2": 800, "pvPowerW": 4000, "weather": "Dry", "isoKohm": 1800}
     ]
   },
@@ -49,8 +49,8 @@
   "requiredClues": ["WAITS_IN_LIGHT", "ISO_BELOW", "STARTS_WHEN_DRY"],
   "clues": [
     {"id": "WAITS_IN_LIGHT", "label": "The array has voltage in daylight, but the inverter draws nothing", "required": true},
-    {"id": "ISO_BELOW", "label": "The start-up insulation reading is below the start limit", "required": true},
-    {"id": "STARTS_WHEN_DRY", "label": "At matching light it runs only when the insulation reading is above the limit", "required": true},
+    {"id": "ISO_BELOW", "label": "Each start attempt ends before connecting, with a low insulation reading", "required": true},
+    {"id": "STARTS_WHEN_DRY", "label": "At matching light it waits below the start limit and runs at or above it", "required": true},
     {"id": "SCUFFED_CABLE", "label": "A DC cable under the array rests on a roof edge", "required": false}
   ],
   "hotspots": [
@@ -71,18 +71,18 @@
     {"hotspot": "pv", "tool": "multimeter", "question": "Is the array giving voltage in this light?", "cta": "Read the array", "nextLabel": "Next: read the array",
      "meaning": "The array reads {pvV} V at {irr} W/m², with no current drawn."},
     {"hotspot": "inverter", "tool": "log", "question": "What did the inverter log when it tried to start?", "cta": "Read the events", "nextLabel": "Next: read the events",
-     "meaning": "Each start attempt this morning logged {event}, with an insulation reading of {isoK} kΩ against a start limit of {isoLimitK} kΩ."},
+     "meaning": "Each start attempt this morning ended before connecting ({event}). The last start-up insulation reading was {isoK} kΩ."},
     {"hotspot": "pv", "tool": "log", "question": "When did it start on other mornings?", "cta": "Read start history", "nextLabel": "Next: read start history",
-     "meaning": "On mornings with the same light, it ran when the insulation reading was above {isoLimitK} kΩ and waited when it was below."}
+     "meaning": "Last week, at 08:30 on dry mornings, it ran with readings of 1600 and 1700 kΩ; on a dewy morning in the same light it waited at {isoK} kΩ."}
   ],
   "observations": [
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V. Weather display: {irr} W/m² at {time}. No current is drawn from the array.", "clue": "WAITS_IN_LIGHT"},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at 07:40, 08:05 and 08:30. Each start check read the array's insulation at {isoK} kΩ; the start limit is {isoLimitK} kΩ. The inverter retries every few minutes.", "clue": "ISO_BELOW"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at 07:40, 08:05 and 08:30: each start attempt ended before connecting. Last start-up insulation reading: {isoK} kΩ. The inverter retries every few minutes.", "clue": "ISO_BELOW"},
     {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Clear sky. The panels, rails and cables under the array are wet with heavy dew."},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "DC cable route", "text": "One string runs along the rails and over the roof edge to the inverter. The route notes mark one spot where the cable rests on the edge of a roof sheet.", "clue": "SCUFFED_CABLE"},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels evenly cool, close to the air temperature of {ambC} °C. No hot spots."},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "{pvA} A from the array right now."},
-    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "This week's starts: at 08:30 on Tuesday and Thursday the inverter ran with insulation readings of 1600 and 1700 kΩ; at 08:30 on Monday, in the same light, it waited at {isoK} kΩ. Once it starts, output follows the light.", "clue": "STARTS_WHEN_DRY"},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Last week's starts: at 08:30 on Tuesday and Thursday the inverter ran with insulation readings of 1600 and 1700 kΩ; at 08:30 on Monday, in the same light, it waited at {isoK} kΩ. Once it starts, output follows the light.", "clue": "STARTS_WHEN_DRY"},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter reading", "text": "Inverter display: {inverter}. DC input {pvV} V, 0 W. Grid status: {grid}."},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Case cool and even. No hot spot."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Inverter solar output {pvW} W. House feed {loadA} A AC ({loadW} W)."},
@@ -102,12 +102,12 @@
     {"id": "INVERTER_FAULT", "label": "A failing inverter", "correct": false, "feedback": "Not a failing inverter. It runs normally once it starts, and it refuses each start because its own insulation check reads {isoK} kΩ, below {isoLimitK} kΩ."},
     {"id": "GRID_LOSS", "label": "The grid is not available", "correct": false, "feedback": "Not the grid. The grid is {grid} and no outage is logged."},
     {"id": "BATTERY", "label": "The battery is blocking solar", "correct": false, "feedback": "Not the battery. Charging is permitted, and the inverter logs its own insulation check as the reason it waits."},
-    {"id": "INSULATION_LOW", "label": "Damp lowers a damaged DC insulation below the start limit", "correct": true, "feedback": "Diagnosis confirmed: the array has voltage in daylight, but each start check reads {isoK} kΩ, below the {isoLimitK} kΩ limit. At matching light it runs only when the reading is above the limit, which happens once the array dries. Damp shows up a weak spot in the DC cable's insulation."}
+    {"id": "INSULATION_LOW", "label": "Damp pulls the array's DC insulation below the start limit", "correct": true, "feedback": "Diagnosis confirmed: the array has voltage in daylight, but each start check reads {isoK} kΩ, below the {isoLimitK} kΩ limit. At matching light it runs only when the reading is above the limit, which happens once the array dries. Damp shows up a weak spot in the array's DC insulation."}
   ],
   "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
   "repairs": [
-    {"id": "REPAIR_INSULATION", "label": "Repair the virtual DC cable", "detail": "Symbolic: replace the damaged section of the simulated DC cable.", "fixes": "INSULATION_LOW",
-     "appliedText": "Abstract repair applied: the damaged virtual DC cable section was replaced in the simulation. The system stays locked out until you verify. No real procedure is shown or implied.",
+    {"id": "REPAIR_INSULATION", "label": "Repair the virtual DC insulation fault", "detail": "Symbolic: find and replace the damaged part of the simulated array wiring.", "fixes": "INSULATION_LOW",
+     "appliedText": "Abstract repair applied: the damaged part of the virtual array wiring was replaced in the simulation. The system stays locked out until you verify. No real procedure is shown or implied.",
      "wrongText": "That did not help. Re-check your evidence."},
     {"id": "LOWER_LIMIT", "label": "Lower the virtual start limit", "detail": "Symbolic: change the simulated inverter's insulation setting.", "fixes": "NONE",
      "appliedText": "Abstract repair applied. The system stays locked out until you verify.",
@@ -124,7 +124,7 @@
     {"id": "HOUSE_LOAD", "label": "House load", "detail": "Was the house load the same?", "role": "WEAK",
      "why": "The house load was the same in both samples, so it cannot show why the inverter now starts."}
   ],
-  "debrief": "At {time}, with {irr} W/m², the array gave {pvV} V but the inverter waited: each start check read the array's insulation at {isoK} kΩ, below its {isoLimitK} kΩ limit. At matching light on dry mornings it read well above the limit and ran. Damp on the array had exposed a weak spot in a DC cable's insulation. After the virtual cable repair, the reading was {fixedIsoK} kΩ in the same damp and solar ran at {afterPvW} W.",
+  "debrief": "At {time}, with {irr} W/m², the array gave {pvV} V but the inverter waited: each start check read the array's insulation at {isoK} kΩ, below its {isoLimitK} kΩ limit. At matching light on dry mornings it read well above the limit and ran. Damp on the array had exposed a weak spot in its DC insulation, likely where the route notes show a cable resting on a roof edge. After the virtual repair, the reading was {fixedIsoK} kΩ in the same damp and solar ran at {afterPvW} W.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions.",
   "realWorld": {
     "headline": "A start check that damp can fail",

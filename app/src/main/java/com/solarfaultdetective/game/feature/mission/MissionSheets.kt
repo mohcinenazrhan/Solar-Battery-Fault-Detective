@@ -529,7 +529,7 @@ private fun MeasuredPanel(readings: List<com.solarfaultdetective.game.core.engin
 
 @Composable
 internal fun SystemInfoSheet(t: Telemetry, showBms: Boolean, showHold: Boolean = false, onClose: () -> Unit) {
-    val statusColor = when (t.inverterStatus) { "WARNING", "GRID WAIT" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
+    val statusColor = when (t.inverterStatus) { "WARNING", "GRID WAIT", "GRID FAULT", "WAITING" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
     SolarSheet(onDismiss = onClose) {
         SheetTitle("System info", "Synthetic readings from the simulated house") {
             Pill(Words.status(t.inverterStatus), statusColor, filled = true)

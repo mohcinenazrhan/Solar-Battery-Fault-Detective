@@ -161,7 +161,7 @@ private fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%
 /** Three-metric strip: PV / SOC / System. Whole strip opens System Info. */
 @Composable
 internal fun TelemetryStrip(t: Telemetry, onOpen: () -> Unit) {
-    val sysColor = when (t.inverterStatus) { "WARNING", "GRID WAIT" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
+    val sysColor = when (t.inverterStatus) { "WARNING", "GRID WAIT", "GRID FAULT", "WAITING" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
     val sysText = t.inverterStatus.lowercase().replaceFirstChar { it.uppercase() }
     val frame = Modifier.fillMaxWidth().panel(Radius.Large, border = Palette.Line, fill = Palette.CardHi)
         .clickable(role = Role.Button, onClickLabel = "Open system info", onClick = onOpen)
