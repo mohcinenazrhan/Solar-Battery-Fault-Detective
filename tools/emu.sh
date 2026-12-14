@@ -6,7 +6,7 @@
 # The device id is emulator-5590 (tools/ui.sh uses it by default).
 set -euo pipefail
 AVD=SolarFD_Review_Pixel4a_API36; PORT=5590; ID=emulator-$PORT
-SDK="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"; ADB="$SDK/platform-tools/adb"
+SDK="${ANDROID_HOME:-${LOCALAPPDATA:-$HOME/AppData/Local}/Android/Sdk}"; ADB="$SDK/platform-tools/adb"
 IMAGE="system-images;android-36;google_apis_playstore;x86_64"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
 

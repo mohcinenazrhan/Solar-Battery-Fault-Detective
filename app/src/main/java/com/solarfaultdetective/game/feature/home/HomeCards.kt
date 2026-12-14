@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.draw.drawBehind
@@ -273,11 +275,23 @@ internal fun HomeChip(text: String, textColor: Color = HomePalette.Highlight) {
     )
 }
 
-/** Fade alphas from above the copy, at the copy's top (fully readable there), and below it. */
-internal val HERO_FADE_ALPHAS = listOf(0f, 0.88f, 0.98f)
+/**
+ * The copy fade as (y, alpha) stops in card coordinates: clear [abovePx] over the copy, 0.88 at the copy's top so the
+ * label row reads, 0.98 [belowPx] further down. A short ramp above keeps most of the scene clear.
+ */
+internal fun heroFadeStops(copyTop: Float, abovePx: Float, belowPx: Float): List<Pair<Float, Float>> =
+    listOf(copyTop - abovePx to 0f, copyTop to 0.88f, copyTop + belowPx to 0.98f)
 
-/** The fade's span in the card: [copyTop] (card coordinates) is its midpoint, so the label row already sits on 0.88. */
-internal fun heroFadeSpan(copyTop: Float, fadePx: Float): Pair<Float, Float> = (copyTop - fadePx) to (copyTop + fadePx)
+/** Draws the [heroFadeStops] fade; nothing until the copy has been measured. */
+internal fun DrawScope.drawCopyFade(copyTop: Float, abovePx: Float, belowPx: Float) {
+    if (copyTop.isNaN()) return
+    val stops = heroFadeStops(copyTop, abovePx, belowPx)
+    val from = stops.first().first; val span = stops.last().first - from
+    drawRect(Brush.verticalGradient(*stops.map { (y, a) -> (y - from) / span to HomePalette.Scrim.copy(alpha = a) }.toTypedArray(), startY = from, endY = from + span))
+}
+
+/** The copy's top in card coordinates: its position in the padded column plus that column's padding. */
+internal fun heroCopyTop(positionInColumn: Float, paddingPx: Float): Float = positionInColumn + paddingPx
 
 /** Chips pushed to both ends, but wrapping rather than touching: FlowRow wraps on [spacing]. */
 internal object ChipsArrangement : Arrangement.Horizontal {
@@ -302,13 +316,16 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             val imageHeight = maxWidth * (2f / 3f)
             // The fade is anchored to where the copy starts, so a taller card at large text keeps the copy on the dark part.
             var copyTop by remember { mutableFloatStateOf(Float.NaN) }
-            val fadePx = with(LocalDensity.current) { 56.dp.toPx() }
+            val abovePx = with(LocalDensity.current) { 32.dp.toPx() }
+            val belowPx = with(LocalDensity.current) { 56.dp.toPx() }
             val padPx = with(LocalDensity.current) { 16.dp.toPx() }
 
             if (scene != null) {
                 // A fixed 3:2 frame: longer copy extends the dark card under the scene instead of changing its crop.
                 Box(Modifier.matchParentSize()) {
                     Image(scene, null, Modifier.fillMaxWidth().height(imageHeight).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
+                    // The frame's lower edge melts into the card, so a tall card never shows a hard line of bright pixels.
+                    Box(Modifier.fillMaxWidth().height(40.dp).offset(y = imageHeight - 40.dp).background(Brush.verticalGradient(listOf(Color.Transparent, HomePalette.Card))))
                 }
             } else {
                 Box(Modifier.matchParentSize().background(HomePalette.Selected))
@@ -317,10 +334,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             // Read in the draw phase only: layout sets copyTop before the first draw, so the fade is there on frame one.
             Box(
                 Modifier.matchParentSize().drawBehind {
-                    if (!copyTop.isNaN()) {
-                        val (from, to) = heroFadeSpan(copyTop, fadePx)
-                        drawRect(Brush.verticalGradient(HERO_FADE_ALPHAS.map { HomePalette.Scrim.copy(alpha = it) }, startY = from, endY = to))
-                    }
+                    drawCopyFade(copyTop, abovePx, belowPx)
                 },
             )
             Column(
@@ -334,7 +348,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
                         textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
                     )
                 }
-                Column(Modifier.padding(top = heroCopyGap(imageHeight)).onGloballyPositioned { copyTop = it.positionInParent().y + padPx }) {
+                Column(Modifier.padding(top = heroCopyGap(imageHeight)).onGloballyPositioned { copyTop = heroCopyTop(it.positionInParent().y, padPx) }) {
                     Text(
                         "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                         style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
@@ -375,7 +389,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
 
 /** Compact trailing action with a full phase-specific accessibility label. */
 @Composable
-internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, shortLabel: String? = null, compact: Boolean = false, onClick: () -> Unit) {
+internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, shortLabel: String? = null, compact: Boolean = false, decorative: Boolean = false, onClick: () -> Unit) {
     val short = shortLabel ?: when (state.phase) {
         Phase.BRIEFING -> "Start callout"
         Phase.DEBRIEF -> "Results"
@@ -387,8 +401,9 @@ internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: M
         modifier.heightIn(min = if (compact) 36.dp else 48.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(HomePalette.EnamelDeep, HomePalette.EnamelHigh)), shape)
             .border(1.dp, Brush.verticalGradient(listOf(HomePalette.PanelEdge.copy(alpha = 0.9f), HomePalette.EnamelDeep)), shape)
-            .clickable(role = Role.Button, onClickLabel = action.label, onClick = onClick)
-            .semantics { contentDescription = action.label + (action.subtitle?.let { ". $it" } ?: "") }
+            // Decorative inside a card that is itself the button: one stop for TalkBack and keyboard, not two.
+            .then(if (decorative) Modifier.clearAndSetSemantics { } else Modifier.clickable(role = Role.Button, onClickLabel = action.label, onClick = onClick)
+                .semantics { contentDescription = action.label + (action.subtitle?.let { ". $it" } ?: "") })
             .padding(start = if (compact) 12.dp else 16.dp, end = if (compact) 8.dp else 12.dp, top = if (compact) 6.dp else 9.dp, bottom = if (compact) 6.dp else 9.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -417,14 +432,15 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
     ) {
         ArtImage(art, Modifier.matchParentSize().clearAndSetSemantics { }, ContentScale.Crop)
+        // Same fade as the Home card: anchored to the copy, so it stays readable however tall large text makes the card.
+        var copyTop by remember { mutableFloatStateOf(Float.NaN) }
+        val density = LocalDensity.current
+        val abovePx = with(density) { 32.dp.toPx() }; val belowPx = with(density) { 56.dp.toPx() }; val padPx = with(density) { 12.dp.toPx() }
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent)))
         Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent,
-                    0.30f to HomePalette.Scrim.copy(alpha = 0.45f), 0.52f to HomePalette.Scrim.copy(alpha = 0.88f),
-                    1f to HomePalette.Scrim.copy(alpha = 0.98f),
-                ),
-            ),
+            Modifier.matchParentSize().drawBehind {
+                drawCopyFade(copyTop, abovePx, belowPx)
+            },
         )
         Column(Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             // FlowRow: at large text the status chip drops to its own line instead of clipping its score.
@@ -435,7 +451,7 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                     textColor = if (solved) Palette.Good else if (active || state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
                 )
             }
-            Column(Modifier.padding(top = 24.dp)) {
+            Column(Modifier.padding(top = 24.dp).onGloballyPositioned { copyTop = heroCopyTop(it.positionInParent().y, padPx) }) {
                 Text(
                     "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                     style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
@@ -449,7 +465,7 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                     }
                 }
                 val button: @Composable (Modifier) -> Unit = { m ->
-                    DispatchButton(HeroAction(label, subtitle), state, m, shortLabel = short, compact = true, onClick = onClick)
+                    DispatchButton(HeroAction(label, subtitle), state, m, shortLabel = short, compact = true, decorative = true, onClick = onClick)
                 }
                 if (stack) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     info(Modifier.fillMaxWidth()); button(Modifier.align(Alignment.End))

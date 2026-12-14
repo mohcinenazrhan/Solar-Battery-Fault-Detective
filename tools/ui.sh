@@ -5,6 +5,7 @@
 #        tools/ui.sh shot name         screenshot to .scratch/name.png
 #        tools/ui.sh find "label text" scroll down (up to 8 swipes) until the label shows, then tap it
 #        tools/ui.sh font 1.3|1.0      set the system font scale (reset to 1.0 when done)
+#        tools/ui.sh scales [1.0 1.3 2.0]  relaunch at each font scale and save a side-by-side .scratch/scales.png
 #        tools/ui.sh bench "Ch 4" "The Hidden Shade"  relaunch, open the case from the casebook and open its bench
 #        tools/ui.sh save-backup       copy the app's saves to .scratch/save_backup.tar
 #        tools/ui.sh save-fresh        delete the mission save so every case starts fresh (back up first)
@@ -79,4 +80,15 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
         "$ADB" $S shell input swipe 540 1300 540 600 300; sleep 1
       done; echo "no bench button found (case past inspection?)"; exit 1;;
  font) "$ADB" $S shell settings put system font_scale "${2:-1.0}" && echo "font_scale ${2:-1.0}";;
+ # Relaunch at each font scale (default 1.0 1.3 2.0), screenshot after the splash, and join the shots side by side.
+ scales) shift; [ $# -gt 0 ] || set -- 1.0 1.3 2.0; mkdir -p .scratch; files=()
+      for f in "$@"; do "$ADB" $S shell settings put system font_scale "$f"; "$ADB" $S shell am force-stop $PKG
+        "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; sleep 14
+        "$ADB" $S exec-out screencap -p > ".scratch/scale_$f.png"; files+=(".scratch/scale_$f.png"); done
+      "$ADB" $S shell settings put system font_scale 1.0
+      python -c "
+import sys; from PIL import Image
+ims=[Image.open(f) for f in sys.argv[1:]]; w,h=ims[0].size; o=Image.new('RGB',(w*len(ims),h))
+for i,im in enumerate(ims): o.paste(im,(i*w,0))
+o.resize((w*len(ims)//2,h//2)).save('.scratch/scales.png')" "${files[@]}" && echo ".scratch/scales.png (font reset to 1.0)";;
 esac
