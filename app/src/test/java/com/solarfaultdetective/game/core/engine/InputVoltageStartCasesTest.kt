@@ -173,8 +173,22 @@ class InputVoltageStartCasesTest {
         assertNotEquals(text, noPair)
         assertThrows(IllegalArgumentException::class.java) { ScenarioLoader.parse(noPair) }
         // C21 load rules: output below the start light, and a missing weather note, are rejected.
-        assertThrows(IllegalArgumentException::class.java) { Field.validate(withSlots(c21) { if (it.id == "mon-0730") it.copy(pvPowerW = 50, isoKohm = 120) else it }) }
-        assertThrows(IllegalArgumentException::class.java) { Field.validate(withSlots(c21) { if (it.id == "tue-0830") it.copy(weather = "") else it }) }
+        fun rejects(c: CaseDef, msg: String) = assertTrue(msg, assertThrows(IllegalArgumentException::class.java) { Field.validate(c) }.message!!.contains(msg))
+        rejects(withSlots(c21) { if (it.id == "mon-0730") it.copy(pvPowerW = 50) else it }, "below the start light")
+        rejects(withSlots(c21) { if (it.id == "mon-0730") it.copy(isoKohm = 120) else it }, "below the start light")
+        rejects(withSlots(c21) { if (it.id == "tue-0830") it.copy(weather = "") else it }, "shows the weather")
+        // Swapped weather would make the DRY_WAITS distractor true for an accepted pair.
+        rejects(withSlots(c21) { when (it.id) { "mon-0830" -> it.copy(weather = "Dry"); "tue-0830" -> it.copy(weather = "Heavy dew"); else -> it } }, "wait damp and run dry")
+        // C20 per-slot rules hold even when another pair still proves the comparison.
+        rejects(withSlots(c20) { if (it.id == "t1530") it.copy(meterV = 0) else it }, "meter and inverter voltages")
+        rejects(withSlots(c20) { if (it.id == "t1120") it.copy(preTripW = 0) else it }, "pre-stop output")
+        // The loader goes through parse.
+        val dataSrc = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+            .resolve("com/solarfaultdetective/game/core/data/Data.kt").readText()
+        assertTrue(dataSrc.substringAfter("fun loadAll").substringBefore("\n\n").contains("parse("))
+        // The practice cue asks for the comparison the bench accepts.
+        val cue = com.solarfaultdetective.game.feature.home.handsOnCue(FieldKind.VOLTAGE_TRACE)
+        assertTrue(cue, cue.contains("lower output") && !cue.contains("matching light"))
         // C21 pair text, and no pair on a refused comparison.
         val wait = listOf("mon-0830", "tue-0830").fold(started(c21)) { s, id -> run(c21, s, Intent.FieldAdjust(id), Intent.FieldLog) }
         assertEquals("Mon 08:30 (waiting) and Tue 08:30 (running)", Field.verdict(c21, wait).pair)
@@ -183,6 +197,11 @@ class InputVoltageStartCasesTest {
         // A start reading exactly at the limit counts as passing, as the hint and check say.
         assertTrue(records(withSlots(c21) { if (it.id == "tue-0830") it.copy(isoKohm = c21.sim.isoLimitKohm) else it }, "mon-0830", "tue-0830"))
         assertFalse(Sim.faulted(c21.copy(sim = c21.sim.copy(isoKohm = c21.sim.isoLimitKohm))).isoBlocked)
+        // Verification passes with the repaired reading exactly at the limit.
+        val atLimit = c21.copy(sim = c21.sim.copy(fixedIsoKohm = c21.sim.isoLimitKohm))
+        val done = run(atLimit, repaired(atLimit), *required(atLimit), Intent.RunVerification)
+        assertEquals(Phase.DEBRIEF, done.phase)
+        assertTrue(done.verification!!.readings.single { it.label == "Insulation reading" }.ok)
         assertTrue(c21.verifyHint.contains("at or above") && c21.checks.single { it.id == "INSULATION_STATE" }.detail.contains("at or above"))
         // C20: a running reading with no meter value is refused; outage feedback cites no live reading.
         assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 0) else it }, "t1240", "t0830"))

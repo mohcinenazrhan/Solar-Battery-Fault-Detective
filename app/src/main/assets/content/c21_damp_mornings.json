@@ -77,7 +77,7 @@
   ],
   "observations": [
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V. Weather display: {irr} W/m² at {time}. No current is drawn from the array.", "clue": "WAITS_IN_LIGHT"},
-    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at 07:40, 08:05 and 08:30: each start attempt ended before connecting. Last start-up insulation reading: {isoK} kΩ. The inverter retries every few minutes.", "clue": "ISO_BELOW"},
+    {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at 07:40, 08:05 and 08:30: each start attempt ended before connecting. Last start-up insulation reading: {isoK} kΩ. The inverter retries at intervals.", "clue": "ISO_BELOW"},
     {"id": "pv_visual", "hotspot": "pv", "tool": "visual", "title": "PV array at a glance", "text": "Clear sky. The panels, rails and cables under the array are wet with heavy dew."},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "DC cable route", "text": "One string runs along the rails and over the roof edge to the inverter. The route notes mark one spot where the cable rests on the edge of a roof sheet.", "clue": "SCUFFED_CABLE"},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels evenly cool, close to the air temperature of {ambC} °C. No hot spots."},

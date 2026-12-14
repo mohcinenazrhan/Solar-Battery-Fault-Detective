@@ -458,7 +458,7 @@ internal fun handsOnCue(kind: FieldKind?): String = when (kind) {
     FieldKind.CONTROLLER_ANALYZER -> "Turn the selector and log the cold-night, incident and reference records."
     FieldKind.CLIP_CURVE -> "Drag the time slider to two times with clearly different light and log each."
     FieldKind.INPUT_COMPARE -> "Log a weak-light and a strong-light time and compare the two inverter inputs."
-    FieldKind.VOLTAGE_TRACE -> "Log a dropout and a running time at matching light, and compare the inverter's voltage."
+    FieldKind.VOLTAGE_TRACE -> "Log a dropout and a running time at clearly lower output, then compare the voltages."
     FieldKind.START_LOG -> "Log a morning it waited and one it ran at matching light, then compare the readings."
     FieldKind.RECOVERY_TIMELINE -> "Scrub the outage timeline and compare local power with the latest dashboard sample."
     FieldKind.FLOW_COMPARE -> "Pick an export point and an import point, log each, then compare the directions."

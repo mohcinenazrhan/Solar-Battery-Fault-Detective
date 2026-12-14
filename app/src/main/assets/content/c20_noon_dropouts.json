@@ -20,7 +20,7 @@
     "kind": "VOLTAGE_TRACE",
     "clue": "TRIPS_AT_LIMIT",
     "title": "Voltage trace",
-    "intro": "Yesterday's log, also sunny: light and output at each time, and 10-minute averages of the supply at the meter and the inverter's AC voltage. At a dropout, output is 0 W at the stop; the voltages and the before-stop output are the last 10-minute average before it.",
+    "intro": "Yesterday's log, also sunny. Light, output, the supply at the meter and the inverter's AC voltage are 10-minute averages. At a dropout, output reads 0 W at the stop; the before-stop output and voltages are the last average before it.",
     "cta": "Open voltage trace",
     "instruction": "Open the voltage trace. Log a dropout and a running time with clearly lower output, record the comparison, then say what your readings show.",
     "question": "Compare the meter and the inverter voltage just before the dropout and at the running time in your recorded comparison. What do they show?",
