@@ -365,7 +365,24 @@ class FinalChaptersCasesTest {
     /** The Home hero keeps most of its 3:2 frame as scene, with at least the Casebook card's 24dp gap. */
     @Test fun heroCopyGapKeepsTheSceneAndAFloor() {
         assertEquals(24f, com.solarfaultdetective.game.feature.home.heroCopyGap(150.dp).value, 0.01f)
-        assertEquals(328f * 2 / 3 * 0.36f - 52f, com.solarfaultdetective.game.feature.home.heroCopyGap((328f * 2 / 3).dp).value, 0.01f)
+        assertEquals(92f, com.solarfaultdetective.game.feature.home.heroCopyGap(400.dp).value, 0.01f)
+        assertEquals(24f, com.solarfaultdetective.game.feature.home.heroCopyGap(211.dp).value, 0.1f)
+    }
+
+    /** The copy's top is the fade's midpoint, where the scrim is already at the readable 0.88. */
+    @Test fun heroFadeIsReadableAtTheCopyTop() {
+        val (from, to) = com.solarfaultdetective.game.feature.home.heroFadeSpan(300f, 56f)
+        assertEquals(300f, (from + to) / 2, 0.01f)
+        assertEquals(listOf(0f, 0.88f, 0.98f), com.solarfaultdetective.game.feature.home.HERO_FADE_ALPHAS)
+    }
+
+    /** Chips keep an 8dp gap (FlowRow wraps on it) and sit at both ends of the row. */
+    @Test fun chipsArrangementKeepsAGapAndBothEnds() {
+        val a = com.solarfaultdetective.game.feature.home.ChipsArrangement
+        assertEquals(8f, a.spacing.value, 0.01f)
+        val out = IntArray(2)
+        with(a) { androidx.compose.ui.unit.Density(1f).arrange(100, intArrayOf(30, 40), androidx.compose.ui.unit.LayoutDirection.Ltr, out) }
+        assertArrayEquals(intArrayOf(0, 60), out)
     }
 
     /** C10 thermal text reports the cool patch, not why it is cool. */

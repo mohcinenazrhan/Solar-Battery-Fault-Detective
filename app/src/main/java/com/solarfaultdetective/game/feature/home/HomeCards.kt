@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -270,6 +273,19 @@ internal fun HomeChip(text: String, textColor: Color = HomePalette.Highlight) {
     )
 }
 
+/** Fade alphas from above the copy, at the copy's top (fully readable there), and below it. */
+internal val HERO_FADE_ALPHAS = listOf(0f, 0.88f, 0.98f)
+
+/** The fade's span in the card: [copyTop] (card coordinates) is its midpoint, so the label row already sits on 0.88. */
+internal fun heroFadeSpan(copyTop: Float, fadePx: Float): Pair<Float, Float> = (copyTop - fadePx) to (copyTop + fadePx)
+
+/** Chips pushed to both ends, but wrapping rather than touching: FlowRow wraps on [spacing]. */
+internal object ChipsArrangement : Arrangement.Horizontal {
+    override val spacing = 8.dp
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) =
+        with(Arrangement.SpaceBetween) { arrange(totalSize, sizes, layoutDirection, outPositions) }
+}
+
 /** Space between the chips and the copy: most of the 3:2 frame stays scene, but never less than the Casebook card's 24dp. */
 internal fun heroCopyGap(imageHeight: Dp): Dp = (imageHeight * 0.36f - 52.dp).coerceAtLeast(24.dp)
 
@@ -287,36 +303,38 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
             // The fade is anchored to where the copy starts, so a taller card at large text keeps the copy on the dark part.
             var copyTop by remember { mutableFloatStateOf(Float.NaN) }
             val fadePx = with(LocalDensity.current) { 56.dp.toPx() }
+            val padPx = with(LocalDensity.current) { 16.dp.toPx() }
 
             if (scene != null) {
-                // A bounded frame: longer copy extends the dark card under the scene instead of cropping it narrower.
+                // A fixed 3:2 frame: longer copy extends the dark card under the scene instead of changing its crop.
                 Box(Modifier.matchParentSize()) {
-                    Image(scene, null, Modifier.fillMaxWidth().height(imageHeight * 1.25f).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
+                    Image(scene, null, Modifier.fillMaxWidth().height(imageHeight).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
                 }
             } else {
                 Box(Modifier.matchParentSize().background(HomePalette.Selected))
             }
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to HomePalette.Scrim.copy(alpha = 0.45f), 0.22f to Color.Transparent)))
-            if (!copyTop.isNaN()) Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, HomePalette.Scrim.copy(alpha = 0.88f), HomePalette.Scrim.copy(alpha = 0.98f)),
-                        startY = copyTop - fadePx, endY = copyTop + fadePx * 2,
-                    ),
-                ),
+            // Read in the draw phase only: layout sets copyTop before the first draw, so the fade is there on frame one.
+            Box(
+                Modifier.matchParentSize().drawBehind {
+                    if (!copyTop.isNaN()) {
+                        val (from, to) = heroFadeSpan(copyTop, fadePx)
+                        drawRect(Brush.verticalGradient(HERO_FADE_ALPHAS.map { HomePalette.Scrim.copy(alpha = it) }, startY = from, endY = to))
+                    }
+                },
             )
             Column(
                 Modifier.fillMaxWidth().heightIn(min = imageHeight).padding(16.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = ChipsArrangement, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HomeChip(if (case.guidedDefault) "Guided" else "Practice")
                     HomeChip(
                         statusLabel(case, state),
                         textColor = if (showSolvedStatus) Palette.Good else if (state.phase != Phase.BRIEFING) HomePalette.BrassLight else HomePalette.Highlight,
                     )
                 }
-                Column(Modifier.padding(top = heroCopyGap(imageHeight)).onGloballyPositioned { copyTop = it.positionInParent().y }) {
+                Column(Modifier.padding(top = heroCopyGap(imageHeight)).onGloballyPositioned { copyTop = it.positionInParent().y + padPx }) {
                     Text(
                         "CASE %02d".format(Locale.US, caseNumber(case.id) ?: 0) + if (case.callout.isBlank()) "" else " · ${case.callout.uppercase(Locale.US)}",
                         style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 6f)), color = HomePalette.BrassLight, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
@@ -410,7 +428,7 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
         )
         Column(Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             // FlowRow: at large text the status chip drops to its own line instead of clipping its score.
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = ChipsArrangement, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 HomeChip(if (case.guidedDefault) "Guided" else "Practice")
                 HomeChip(
                     if (active && !solved && state.phase == Phase.BRIEFING) "Active" else statusLabel(case, state),
