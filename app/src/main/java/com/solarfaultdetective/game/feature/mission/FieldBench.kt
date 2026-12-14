@@ -429,7 +429,7 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
         Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp)
             .clearAndSetSemantics {
                 contentDescription = "${cur.label}: light ${cur.lightWm2} watts per square metre, output ${cur.pvW} watts, " +
-                    "normally about ${cur.expectedPvW} at this light. ${if (cur.low) "Low for the light" else "Normal for the light"}"
+                    if (cur.belowStart) "Waiting for start light" else "normally about ${cur.expectedPvW} at this light. ${if (cur.low) "Low for the light" else "Normal for the light"}"
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -437,21 +437,24 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier)
                 BigValue("OUTPUT", kw(cur.pvW), if (cur.low) Palette.Coral else Palette.Gold, Modifier)
-                BigValue("NORMAL HERE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier)
+                BigValue("NORMAL HERE", if (cur.belowStart) "—" else "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier)
             }
         } else {
             BigValue("LIGHT", "${cur.lightWm2} W/m²", Palette.Text, Modifier.weight(1f))
             BigValue("OUTPUT", kw(cur.pvW), if (cur.low) Palette.Coral else Palette.Gold, Modifier.weight(1f))
-            BigValue("NORMAL HERE", "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier.weight(1f))
+            BigValue("NORMAL HERE", if (cur.belowStart) "—" else "≈ ${kw(cur.expectedPvW)}", Palette.Muted, Modifier.weight(1f))
         }
     }
     Spacer(Modifier.height(6.dp))
-    Pill(if (cur.low) "LOW FOR THE LIGHT" else "NORMAL FOR THE LIGHT", if (cur.low) Palette.Coral else Palette.Good)
+    if (cur.belowStart) Pill("WAITING FOR START LIGHT", Palette.Muted)
+    else Pill(if (cur.low) "LOW FOR THE LIGHT" else "NORMAL FOR THE LIGHT", if (cur.low) Palette.Coral else Palette.Good)
     val big = LocalDensity.current.fontScale >= 1.3f
     if (cur.tripV > 0) {
         Spacer(Modifier.height(8.dp))
         ReadoutRow(
-            "Meter ${cur.meterV} volts, inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
+            (if (cur.preTripW > 0) "Last average before the stop: output ${cur.preTripW} watts, " else "") +
+                "meter ${cur.meterV} volts, inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
+            *listOfNotNull(cur.preTripW.takeIf { it > 0 }?.let { Triple("BEFORE STOP", kw(it), Palette.Text) }).toTypedArray(),
             Triple("METER", "${cur.meterV} V", Palette.Text),
             Triple("INVERTER AC", "${cur.inverterV} V", if (cur.inverterV >= cur.tripV) Palette.Coral else Palette.Text),
             Triple("TRIP LIMIT", "${cur.tripV} V", Palette.Muted),
@@ -1274,7 +1277,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                     if (r.stringW.any { it == 0 }) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.VOLTAGE_TRACE -> Quad(
-                    r.label, "${r.lightWm2} W/m² · meter ${r.meterV} V · inverter ${r.inverterV} V", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                    r.label, "${r.lightWm2} W/m² · ${if (r.preTripW > 0) "before stop ${r.preTripW} W · " else ""}meter ${r.meterV} V · inverter ${r.inverterV} V", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.START_LOG -> Quad(
                     "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · insulation ${r.isoKohm} kΩ", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,

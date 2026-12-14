@@ -29,8 +29,8 @@
        "feedback": "Right."},
       {"id": "MORE_LIGHT", "label": "It waits until there is more light", "correct": false,
        "feedback": "Check your log: it ran with no more light than it had while waiting."},
-      {"id": "FIXED_TIME", "label": "It starts at the same time every morning", "correct": false,
-       "feedback": "Check your log: at about the same time of morning it waited on one day and ran on another."},
+      {"id": "DRY_WAITS", "label": "It waits on dry mornings and runs on damp ones", "correct": false,
+       "feedback": "Check your log: the weather was damp when it waited and dry when it ran."},
       {"id": "ISO_HIGH", "label": "It waits when the insulation reading is high", "correct": false,
        "feedback": "Check your log: the reading was below the limit when it waited and above it when it ran."}
     ],
@@ -42,14 +42,14 @@
       {"id": "wed-0815", "day": "Wed", "time": "08:15", "lightWm2": 375, "pvPowerW": 0, "weather": "Fog", "isoKohm": 45},
       {"id": "wed-1100", "day": "Wed", "time": "11:00", "lightWm2": 650, "pvPowerW": 3250, "weather": "Fog lifted", "isoKohm": 380},
       {"id": "thu-0830", "day": "Thu", "time": "08:30", "lightWm2": 375, "pvPowerW": 1875, "weather": "Dry", "isoKohm": 1700},
-      {"id": "thu-1200", "day": "Thu", "time": "12:00", "lightWm2": 800, "pvPowerW": 4000, "weather": "Dry", "isoKohm": 1800}
+      {"id": "thu-1200", "day": "Thu", "time": "12:00", "lightWm2": 800, "pvPowerW": 4000, "weather": "Dry", "isoKohm": 1700}
     ]
   },
   "proofClue": "STARTS_WHEN_DRY",
   "requiredClues": ["WAITS_IN_LIGHT", "ISO_BELOW", "STARTS_WHEN_DRY"],
   "clues": [
     {"id": "WAITS_IN_LIGHT", "label": "The array has voltage in daylight, but the inverter draws nothing", "required": true},
-    {"id": "ISO_BELOW", "label": "Each start attempt ends before connecting, with a low insulation reading", "required": true},
+    {"id": "ISO_BELOW", "label": "Each start attempt ends before connecting, with an insulation reading logged", "required": true},
     {"id": "STARTS_WHEN_DRY", "label": "At matching light it waits below the start limit and runs at or above it", "required": true},
     {"id": "SCUFFED_CABLE", "label": "A DC cable under the array rests on a roof edge", "required": false}
   ],
@@ -101,7 +101,7 @@
     {"id": "LOW_LIGHT", "label": "Not enough light yet", "correct": false, "feedback": "Not the light. The array gives {pvV} V at {irr} W/m², and on dry mornings the inverter runs at this light."},
     {"id": "INVERTER_FAULT", "label": "A failing inverter", "correct": false, "feedback": "Not a failing inverter. It runs normally once it starts, and it refuses each start because its own insulation check reads {isoK} kΩ, below {isoLimitK} kΩ."},
     {"id": "GRID_LOSS", "label": "The grid is not available", "correct": false, "feedback": "Not the grid. The grid is {grid} and no outage is logged."},
-    {"id": "BATTERY", "label": "The battery is blocking solar", "correct": false, "feedback": "Not the battery. Charging is permitted, and the inverter logs its own insulation check as the reason it waits."},
+    {"id": "BATTERY", "label": "The battery is blocking solar", "correct": false, "feedback": "Not the battery. Charging is permitted, and each start attempt ends with an insulation reading of {isoK} kΩ, below the {isoLimitK} kΩ start limit."},
     {"id": "INSULATION_LOW", "label": "Damp pulls the array's DC insulation below the start limit", "correct": true, "feedback": "Diagnosis confirmed: the array has voltage in daylight, but each start check reads {isoK} kΩ, below the {isoLimitK} kΩ limit. At matching light it runs only when the reading is above the limit, which happens once the array dries. Damp shows up a weak spot in the array's DC insulation."}
   ],
   "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",

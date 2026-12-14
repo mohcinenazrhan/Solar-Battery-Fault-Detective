@@ -114,6 +114,8 @@ data class FieldSlot(
     /** C20: the inverter's AC voltage (10-minute average at its terminals) and the supply at the meter, logged at this time. */
     val inverterV: Int = 0,
     val meterV: Int = 0,
+    /** C20: at a dropout, the output in the last average before the inverter stopped (the voltages above belong to it). */
+    val preTripW: Int = 0,
     /** C21: the weather noted that morning and the inverter's last start-up insulation reading (kΩ). */
     val weather: String = "",
     val isoKohm: Int = 0,
@@ -305,6 +307,9 @@ object Field {
         /** C20: the inverter's AC voltage and its trip limit. C21: the weather, insulation reading and start limit. */
         val inverterV: Int = 0,
         val meterV: Int = 0,
+        val preTripW: Int = 0,
+        /** C21: below the start light, where waiting is normal and no output is expected. */
+        val belowStart: Boolean = false,
         val tripV: Int = 0,
         val weather: String = "",
         val isoKohm: Int = 0,
@@ -482,6 +487,7 @@ object Field {
     /** The slot matching the inspected sample (last day at the case's time), else the last slot. */
     fun defaultSlot(case: CaseDef): FieldSlot {
         val slots = case.field!!.slots
+        require(slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
         val lastDay = slots.last().day
         return slots.firstOrNull { it.day == lastDay && it.time == case.sim.timeLabel } ?: slots.last()
     }
@@ -535,7 +541,8 @@ object Field {
                 Sample(
                     key, "${slot.day} ${slot.time}", pvW = slot.pvPowerW, lightWm2 = slot.lightWm2,
                     expectedPvW = v.expectedPvW(slot.lightWm2), low = v.isLow(slot.lightWm2, slot.pvPowerW) && (f.kind != FieldKind.START_LOG || slot.lightWm2 >= START_WM2),
-                    day = slot.day, time = slot.time, stringW = slot.stringW, inverterV = slot.inverterV, meterV = slot.meterV, tripV = sim.tripVoltageV,
+                    day = slot.day, time = slot.time, stringW = slot.stringW, inverterV = slot.inverterV, meterV = slot.meterV, preTripW = slot.preTripW,
+                    belowStart = f.kind == FieldKind.START_LOG && slot.lightWm2 < START_WM2, tripV = sim.tripVoltageV,
                     weather = slot.weather, isoKohm = slot.isoKohm, isoLimit = sim.isoLimitKohm,
                 )
             }
@@ -1298,12 +1305,12 @@ object Field {
         val d = drops.firstOrNull { it.tripV > 0 && it.meterV in 1 until it.tripV && it.inverterV >= it.tripV }
             ?: return no("None of your dropouts shows the meter below the trip limit and the inverter at or above it. Compare other times.")
         val dGap = d.inverterV - d.meterV
-        val r = runs.filter { it.inverterV - it.meterV <= dGap - VOLT_GAP_STEP }.minByOrNull { it.pvW }
-            ?: return no("Your running readings show about the same meter-to-inverter gap as the dropout. Log a running time with clearly lower output.")
+        val r = runs.filter { it.inverterV < it.tripV && it.pvW < d.preTripW && it.inverterV - it.meterV <= dGap - VOLT_GAP_STEP }.minByOrNull { it.pvW }
+            ?: return no("Your running readings show about the same meter-to-inverter gap as the dropout. Log a running time with clearly lower output than before the stop.")
         return Verdict(
             true,
-            "Recorded: at ${d.time} output was 0 W with the meter at ${d.meterV} V and the inverter at ${d.inverterV} V, at or above its ${d.tripV} V limit. " +
-                "At ${r.time}, running at ${r.pvW} W, the meter read ${r.meterV} V and the inverter ${r.inverterV} V. The gap was $dGap V before the dropout and " +
+            "Recorded: in the last average before the ${d.time} stop, output was ${d.preTripW} W with the meter at ${d.meterV} V and the inverter at ${d.inverterV} V, " +
+                "at or above its ${d.tripV} V limit. At ${r.time}, running at ${r.pvW} W, the meter read ${r.meterV} V and the inverter ${r.inverterV} V. The gap was $dGap V at ${d.preTripW} W and " +
                 "${r.inverterV - r.meterV} V at lower output: it grows with output and takes the inverter to its limit while the meter stays below it.",
         )
     }
@@ -1315,11 +1322,10 @@ object Field {
         val running = xs.filter { it.pvW > 0 }
         if (blocked.isEmpty()) return no("None of your readings shows the inverter waiting with at least $START_WM2 W/m² of light. Below that, waiting is normal.")
         if (running.isEmpty()) return no("Every reading shows the inverter waiting. Log a time when it was running, to compare.")
-        val pair = blocked.flatMap { b -> running.filter { matches(b, it) && b.lightWm2 >= it.lightWm2 }.map { b to it } }.firstOrNull()
-            ?: return no("Pick a running time with matching light, no brighter than the waiting one, so light can't explain the difference.")
-        val (b, r) = pair
-        if (b.isoLimit <= 0 || b.isoKohm >= b.isoLimit || r.isoKohm < r.isoLimit)
-            return no("These two readings don't separate waiting from running by the insulation reading. Compare other times.")
+        val lit = blocked.flatMap { b -> running.filter { matches(b, it) && b.lightWm2 >= it.lightWm2 }.map { b to it } }
+        if (lit.isEmpty()) return no("Pick a running time with matching light, no brighter than the waiting one, so light can't explain the difference.")
+        val (b, r) = lit.firstOrNull { (b, r) -> b.isoLimit > 0 && b.isoKohm < b.isoLimit && r.isoKohm >= r.isoLimit }
+            ?: return no("These readings don't separate waiting from running by the insulation reading. Compare other times.")
         return Verdict(
             true,
             "Recorded: on ${b.day} at ${b.time} (${b.lightWm2} W/m²) the inverter waited with an insulation reading of ${b.isoKohm} kΩ; on ${r.day} at " +

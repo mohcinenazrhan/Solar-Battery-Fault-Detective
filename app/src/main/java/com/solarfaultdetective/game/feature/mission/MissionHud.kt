@@ -158,10 +158,17 @@ internal fun MissionStepper(steps: List<String>, current: Int, compact: Boolean 
 private fun kw(w: Int) = "%.1f kW".format(Locale.US, w / 1000.0)
 private fun pct(d: Double) = "%.1f".format(Locale.US, d).removeSuffix(".0") + "%"
 
+/** Tint for an inverter status: amber for anything that needs attention, coral for a lockout, green only for normal running states. */
+internal fun statusTone(status: String): Color = when (status) {
+    "LOCKOUT" -> Palette.Coral
+    "NORMAL", "STANDBY", "BATTERY MODE" -> Palette.Good
+    else -> Palette.Caution
+}
+
 /** Three-metric strip: PV / SOC / System. Whole strip opens System Info. */
 @Composable
 internal fun TelemetryStrip(t: Telemetry, onOpen: () -> Unit) {
-    val sysColor = when (t.inverterStatus) { "WARNING", "GRID WAIT", "GRID FAULT", "WAITING" -> Palette.Caution; "LOCKOUT" -> Palette.Coral; else -> Palette.Good }
+    val sysColor = statusTone(t.inverterStatus)
     val sysText = t.inverterStatus.lowercase().replaceFirstChar { it.uppercase() }
     val frame = Modifier.fillMaxWidth().panel(Radius.Large, border = Palette.Line, fill = Palette.CardHi)
         .clickable(role = Role.Button, onClickLabel = "Open system info", onClick = onOpen)

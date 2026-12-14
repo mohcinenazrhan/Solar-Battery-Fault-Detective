@@ -71,7 +71,9 @@ class InputVoltageStartCasesTest {
         for (s in c20.field!!.slots) {
             assertEquals(s.id, s.inverterV >= c20.sim.tripVoltageV, s.pvPowerW == 0)
             assertTrue(s.id, s.meterV < c20.sim.tripVoltageV)
-            val rise = if (s.pvPowerW == 0) c20.sim.cableRiseV else Math.round(c20.sim.cableRiseV * s.pvPowerW / c20.sim.pvPowerW.toDouble()).toInt()
+            val out = if (s.pvPowerW == 0) s.preTripW else s.pvPowerW
+            if (s.pvPowerW == 0) assertTrue(s.id, s.preTripW > 0 && !Sim.faulted(c20).isLow(s.lightWm2, s.preTripW))
+            val rise = Math.round(c20.sim.cableRiseV * out / c20.sim.pvPowerW.toDouble()).toInt()
             assertEquals(s.id, s.meterV + rise, s.inverterV)
             if (s.pvPowerW > 0) assertFalse(s.id, Sim.faulted(c20).isLow(s.lightWm2, s.pvPowerW))
         }
@@ -97,7 +99,8 @@ class InputVoltageStartCasesTest {
 
     @Test fun startLogDoesNotFlagWaitingBeforeStartLight() {
         val dawn = Field.sampleAt(c21, "mon-0730")!!
-        assertTrue(dawn.lightWm2 < Field.START_WM2 && dawn.pvW == 0 && !dawn.low)
+        assertTrue(dawn.lightWm2 < Field.START_WM2 && dawn.pvW == 0 && !dawn.low && dawn.belowStart)
+        assertFalse(Field.sampleAt(c21, "mon-0830")!!.belowStart)
         assertTrue(Field.sampleAt(c21, "mon-0830")!!.low)
     }
 
@@ -106,6 +109,37 @@ class InputVoltageStartCasesTest {
         val asked = Engine.reduce(c19, logged, Intent.FieldRecord).state
         val text = Engine.reduce(c19, asked, Intent.FieldInterpret(Field.answer(c19)!!.id)).state.feedback
         assertTrue(text, text.contains("0 W at every reading you logged") && !text.contains("at both"))
+    }
+
+    @Test fun c20ToldToCompareLowerOutputNotMatchingLight() {
+        for (t in listOf(c20.briefing, c20.field!!.instruction)) assertFalse(t, t.contains("same light") || t.contains("matching light"))
+        assertTrue(c20.briefing.contains("lower output"))
+    }
+
+    /** Synthetic slots: rules the bundled data happens to satisfy must still be enforced. */
+    @Test fun verdictRulesHoldBeyondTheBundledSlots() {
+        fun withSlots(c: CaseDef, f: (FieldSlot) -> FieldSlot) = c.copy(field = c.field!!.copy(slots = c.field!!.slots.map(f)))
+        // C21: a running reading brighter than the waiting one (within the match tolerance) is refused.
+        val bright = withSlots(c21) { if (it.id == "tue-0830") it.copy(lightWm2 = 395) else it }
+        assertFalse(records(bright, "mon-0830", "tue-0830"))
+        // C20: a gap only 1 V smaller is refused; 2 V smaller is accepted.
+        val close = withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 245, inverterV = 249) else it }
+        assertFalse(records(close, "t1240", "t0830"))
+        val enough = withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 246, inverterV = 249) else it }
+        assertTrue(records(enough, "t1240", "t0830"))
+        // C20: a dropout whose meter is itself at the limit, or with no meter reading, proves nothing about the cable.
+        assertFalse(records(withSlots(c20) { if (it.id == "t1240") it.copy(meterV = 253, inverterV = 258) else it }, "t1240", "t0830"))
+        assertFalse(records(withSlots(c20) { if (it.id == "t1240") it.copy(meterV = 0) else it }, "t1240", "t0830"))
+        // C20: a running reading at no lower output than before the stop is refused.
+        assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(pvPowerW = 4800) else it }, "t1240", "t0830"))
+        // An authored timeline without slots fails loudly at its default, not with an index error deep in the UI.
+        val empty = c21.copy(field = c21.field!!.copy(slots = emptyList()))
+        assertEquals("C21: a timeline bench needs slots", assertThrows(IllegalArgumentException::class.java) { Field.defaultSlot(empty) }.message)
+    }
+
+    @Test fun startReadingIsConstantWhileRunningOnADay() {
+        for ((day, slots) in c21.field!!.slots.filter { it.pvPowerW > 0 }.groupBy { it.day })
+            if (slots.size > 1 && slots.none { it.weather.contains("drying") || it.weather.contains("lifted") }) assertEquals(day, 1, slots.map { it.isoKohm }.toSet().size)
     }
 
     @Test fun benchesRefuseComparisonsThatProveNothing() {
@@ -138,17 +172,17 @@ class InputVoltageStartCasesTest {
             val (d, r) = if (a.pvPowerW == 0) a to b else b to a
             // METER_AT_LIMIT, GAP_FIXED and VOLT_LOW are each false here.
             assertTrue("${d.id} ${r.id}", r.pvPowerW > 0 && d.meterV < c20.sim.tripVoltageV && d.inverterV >= c20.sim.tripVoltageV && d.inverterV > r.inverterV)
+            assertTrue("${d.id} ${r.id}", r.pvPowerW < d.preTripW)
             assertTrue("${d.id} ${r.id}", (r.inverterV - r.meterV) <= (d.inverterV - d.meterV) - Field.VOLT_GAP_STEP)
         }
         val p21 = pairs(c21).filter { (a, b) -> records(c21, a.id, b.id) }
         assertTrue(p21.isNotEmpty())
-        fun minutes(t: String) = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
         for ((a, b) in p21) {
             val (w, r) = if (a.pvPowerW == 0) a to b else b to a
             assertTrue(w.isoKohm < c21.sim.isoLimitKohm && r.isoKohm >= c21.sim.isoLimitKohm)
             assertTrue(kotlin.math.abs(w.lightWm2 - r.lightWm2) <= maxOf(w.lightWm2, r.lightWm2) / 10)
             assertTrue("MORE_LIGHT is false: it ran with no more light", r.lightWm2 <= w.lightWm2)
-            assertTrue("same time of morning on different days", w.day != r.day && kotlin.math.abs(minutes(w.time) - minutes(r.time)) <= 30)
+            assertTrue("DRY_WAITS is false: damp when waiting, dry when running", w.weather != "Dry" && r.weather == "Dry")
         }
         assertEquals(setOf("mon-0830", "wed-0815"), p21.map { (a, b) -> if (a.pvPowerW == 0) a.id else b.id }.toSet())
         assertNotNull(slot(c21, "tue-0830"))

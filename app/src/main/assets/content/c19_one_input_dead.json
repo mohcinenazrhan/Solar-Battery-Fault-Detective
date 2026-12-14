@@ -98,7 +98,7 @@
   "hypotheses": [
     {"id": "SHADE", "label": "Shade on part of the array", "correct": false, "feedback": "Not shade. The panels are clear, and shade would make the shaded panels read cooler, not warmer, and would change through the day. Input 2 gives 0 W at every light."},
     {"id": "SOILING", "label": "Dirty panels", "correct": false, "feedback": "Not soiling. The panels are clean, and dirt would lower both inputs a little, not take one input to 0 V."},
-    {"id": "INVERTER_INPUT", "label": "The inverter's Input 2 has failed", "correct": false, "feedback": "Not the inverter's input. An input that simply stopped drawing current would still show the string's voltage at its terminals, but Input 2 reads 0 V. And the right half of the array runs warmer, so its panels carry no current at all."},
+    {"id": "INVERTER_INPUT", "label": "The inverter's Input 2 stopped drawing power", "correct": false, "feedback": "Not an input that stopped drawing power. With the string connected, an input drawing nothing would still show the string's voltage at its terminals. Input 2 reads 0 V, so the string's voltage is not arriving."},
     {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Output is {pvW} W and still rises and falls with the light. Clipping would hold a flat ceiling."},
     {"id": "OPEN_STRING", "label": "Input 2's string is open before the inverter", "correct": true, "feedback": "Diagnosis confirmed: Input 2 reads 0 V at the inverter and gives 0 W at every light, while Input 1 follows the light. The right half of the array runs evenly warmer because it carries no current. Its string is open somewhere before the inverter."}
   ],

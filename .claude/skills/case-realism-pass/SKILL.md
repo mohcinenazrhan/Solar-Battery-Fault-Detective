@@ -1,6 +1,6 @@
 ---
 name: case-realism-pass
-description: Audit or change a mission case (C01–C18, C03B) so it matches a real residential solar/battery fault pattern and stays consistent across sim, bench, text, tests and saves. Use when adding a case, changing case numbers or text, or adding a field-bench feature.
+description: Audit or change a mission case (C01–C21, C03B) so it matches a real residential solar/battery fault pattern and stays consistent across sim, bench, text, tests and saves. Use when adding a case, changing case numbers or text, or adding a field-bench feature.
 ---
 
 # Case realism pass

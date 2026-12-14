@@ -598,7 +598,7 @@ object Sim {
             }
             TERMINAL_VOLTAGE -> {
                 val t = case.sim.tripVoltageV
-                fun line(v: SimView) = "${v.terminalV} V while exporting (limit $t V) · output ${v.pvPowerW} W"
+                fun line(v: SimView) = "${v.terminalV} V ${if (v.voltageTripped) "last average before it stopped" else "while exporting"} (limit $t V) · output now ${v.pvPowerW} W"
                 Reading("Inverter AC voltage", line(b), line(a), t > 0 && b.terminalV >= t && a.terminalV < t && a.pvPowerW > 0, role)
             }
             CABLE_RISE -> Reading(
