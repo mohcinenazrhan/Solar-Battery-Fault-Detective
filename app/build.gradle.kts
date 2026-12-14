@@ -50,4 +50,5 @@ dependencies {
 tasks.withType<Test>().configureEach {
     inputs.files(rootProject.file("CLAUDE.md"), rootProject.file("AGENTS.md"))
     inputs.dir(rootProject.file("tools"))
+    inputs.dir(file("src/main/java"))  // source scans (font stops, log buttons) must rerun on comment-only edits too
 }

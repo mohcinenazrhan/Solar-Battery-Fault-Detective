@@ -1,5 +1,8 @@
 package com.solarfaultdetective.game.feature.home
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -148,8 +151,11 @@ private fun ChapterSelector(chapters: List<RoadmapChapter>, states: Map<String, 
                 val shape = RoundedCornerShape(Radius.Medium)
                 val playable = ch.cases.count { it.playable }
                 val label = "Chapter ${ch.number}, ${ch.title}. ${ch.solvedCount(states)} of $playable playable solved"
+                // A scrolling strip opens at its start: bring the selected chapter's tab into view.
+                val bring = remember { BringIntoViewRequester() }
+                if (on && !fitsAll) LaunchedEffect(selectedNumber) { bring.bringIntoView() }
                 Column(
-                    (if (fitsAll) Modifier.weight(1f) else Modifier.widthIn(min = 64.dp)).heightIn(min = 64.dp).clip(shape)
+                    (if (fitsAll) Modifier.weight(1f) else Modifier.widthIn(min = 64.dp)).bringIntoViewRequester(bring).heightIn(min = 64.dp).clip(shape)
                         .background(if (on) HomePalette.PanelBlue else Palette.Card, shape)
                         .border(if (on) 2.dp else 1.dp, if (on) Palette.Gold else Palette.Line, shape)
                         .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })

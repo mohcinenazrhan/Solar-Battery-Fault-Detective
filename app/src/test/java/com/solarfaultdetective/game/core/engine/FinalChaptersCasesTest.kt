@@ -357,10 +357,14 @@ class FinalChaptersCasesTest {
     @Test fun largeTextLayoutsShareTheOnePointThreeStop() {
         val root = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
         // Every fontScale comparison: the primary stop is `>= 1.3f` / `< 1.3f`; 1.15 and 1.5 are the only secondary stops.
-        val allowed = setOf(">= 1.3", "< 1.3", "> 1.15", ">= 1.5")
-        val cmp = Regex("fontScale\\s*(<=|>=|<|>)\\s*([0-9.]+)f|([0-9.]+)f\\s*(<=|>=|<|>)\\s*fontScale")
+        // `fs` is the usual alias for fontScale. The two `fs >` entries are text-size caps, not layout stops.
+        val allowed = setOf(">= 1.3", "< 1.3", "> 1.15", "<= 1.15", ">= 1.5", "< 1.5", "fs > 1.35", "fs > 1.3")
+        val cmp = Regex("\\b(fontScale|fs)\\s*(<=|>=|<|>)\\s*([0-9.]+)f|([0-9.]+)f\\s*(<=|>=|<|>)\\s*(fontScale|fs)\\b")
         val offenders = root.walk().filter { f -> f.extension == "kt" }.flatMap { f ->
-            cmp.findAll(f.readText()).map { m -> if (m.groupValues[1].isNotEmpty()) "${m.groupValues[1]} ${m.groupValues[2]}" else "reversed ${m.value}" }
+            cmp.findAll(f.readText()).map { m ->
+                val g = m.groupValues
+                when { g[1] == "fontScale" -> "${g[2]} ${g[3]}"; g[1] == "fs" -> "fs ${g[2]} ${g[3]}"; else -> "reversed ${m.value}" }
+            }
                 .filter { it !in allowed }.map { "${f.name}: $it" }
         }.toList()
         assertTrue("Use >= 1.3f in $offenders", offenders.isEmpty())
@@ -378,6 +382,15 @@ class FinalChaptersCasesTest {
         val stops = com.solarfaultdetective.game.feature.home.heroFadeStops(300f, 32f, 56f)
         assertEquals(listOf(268f to 0f, 300f to 0.88f, 356f to 0.98f), stops)
         assertEquals(116f, com.solarfaultdetective.game.feature.home.heroCopyTop(100f, 16f), 0.01f)
+    }
+
+    /** A label-only DispatchButton (no onClick) belongs inside a clickable card; only CaseArtCard uses one. */
+    @Test fun labelOnlyDispatchButtonsSitInClickableCards() {
+        val root = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+        val src = root.walk().filter { it.extension == "kt" }.associate { it.name to it.readText() }
+        val uses = src.flatMap { (n, t) -> Regex("onClick = null\\)").findAll(t).map { n to t.lastIndexOf("internal fun ", it.range.first) } }
+        assertTrue(uses.isNotEmpty())
+        uses.forEach { (n, at) -> assertTrue("$n: label-only button outside CaseArtCard", src.getValue(n).startsWith("internal fun CaseArtCard(", at)) }
     }
 
     /** Chips keep an 8dp gap (FlowRow wraps on it) and sit at both ends of the row. */

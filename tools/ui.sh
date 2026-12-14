@@ -13,7 +13,8 @@
 # DEVICE=<adb id> selects the device (default emulator-5590, the project emulator from tools/emu.sh).
 export MSYS_NO_PATHCONV=1
 SDK="${ANDROID_HOME:-${LOCALAPPDATA:-$HOME/AppData/Local}/Android/Sdk}"; ADB="$SDK/platform-tools/adb"; S="-s ${DEVICE:-emulator-5590}"; PKG=com.solarfaultdetective.game
-dump(){ "$ADB" $S shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$ADB" $S exec-out cat /sdcard/u.xml; }
+# Remove the old dump first, so a failed uiautomator dump gives nothing rather than a stale screen.
+dump(){ "$ADB" $S shell rm -f /sdcard/u.xml; "$ADB" $S shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$ADB" $S exec-out cat /sdcard/u.xml 2>/dev/null; }
 case "$1" in
  dump) dump | python -c "
 import sys,re
@@ -56,8 +57,10 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
       # Case cards: the title's own text node, matched literally (titles may contain ? or parentheses). A callout
       # ("<title>, Callout B") also needs "CALLOUT B" on the case label line just above the title.
       T="${3%%, Callout *}"; C=""; case "$3" in *", Callout "*) C="callout ${3##*, Callout }";; esac
+      # cards prints each hit; callout_hit says whether a hit's own case label (the line above) names a callout.
       cards(){ "$0" dump | awk -v t="$T" -v c="$C" '{ l = tolower($0)
         if (index(l, tolower(t) " @ ") == 1 && (c == "" || index(prev, tolower(c)) > 0)) print; prev = l }'; }
+      callout_hit(){ "$0" dump | awk -v t="$T" '{ l = tolower($0); if (index(l, tolower(t) " @ ") == 1 && index(prev, "callout ") > 0) f = 1; prev = l } END { exit !f }'; }
       for i in 1 2 3 4 5 6 7 8; do
         hits=$(cards)
         # A card clipped at the screen edge dumps as "@ 0 0": keep scrolling until it is fully on screen.
@@ -67,7 +70,7 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
       hits=$(cards | grep -v '@ 0 0$')  # fresh bounds after the last swipe; never tap a clipped card
       [ -n "$hits" ] || { echo "case not found: $3"; exit 1; }
       # Case 3 has two callouts with the same title; one may be off screen, so insist on the callout suffix.
-      [ -n "$C" ] || ! "$0" dump | grep -qi "callout [ab] @" || { echo "case 3 has two callouts: add \", Callout A\" or \", Callout B\""; exit 1; }
+      [ -n "$C" ] || ! callout_hit || { echo "case 3 has two callouts: add \", Callout A\" or \", Callout B\""; exit 1; }
       [ "$(printf '%s\n' "$hits" | wc -l)" -eq 1 ] || { echo "ambiguous case title, add more of the label:"; printf '%s\n' "$hits"; exit 1; }
       "$ADB" $S shell input tap $(printf '%s' "$hits" | sed 's/.* @ //'); sleep 4
       "$0" dump | grep -q "^Pause mission" || { echo "the case did not open (solved or diagnosed cases open their results)"; exit 1; }
@@ -89,13 +92,17 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
         "$ADB" $S shell settings put system font_scale "$f" || exit 1
         [ "$("$ADB" $S shell settings get system font_scale | tr -d '\r')" = "$f" ] || { echo "font scale $f not applied"; exit 1; }
         "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null || exit 1
+        sleep 8; "$0" dump | grep -q "^Skip @" && "$0" tap "Skip" >/dev/null  # first-run onboarding
         # The splash covers Home for ~12s while Home's labels already dump, so wait it out, then confirm Home.
         sleep 14; ok=""; for i in 1 2 3; do "$0" dump | grep -q "^Open settings @" && { ok=1; break; }; sleep 2; done
         [ -n "$ok" ] || { echo "Home did not appear at $f"; exit 1; }
-        "$ADB" $S exec-out screencap -p > ".scratch/scale_$f.png"; files+=(".scratch/scale_$f.png"); done
+        "$ADB" $S exec-out screencap -p > ".scratch/scale_$f.png" && [ -s ".scratch/scale_$f.png" ] || { echo "screenshot failed at $f"; exit 1; }; files+=(".scratch/scale_$f.png"); done
       python -c "
 import sys; from PIL import Image
 ims=[Image.open(f) for f in sys.argv[1:]]; w,h=ims[0].size; o=Image.new('RGB',(w*len(ims),h))
 for i,im in enumerate(ims): o.paste(im,(i*w,0))
-o.resize((w*len(ims)//2,h//2)).save('.scratch/scales.png')" "${files[@]}" && echo ".scratch/scales.png (font reset to 1.0)";;
+o.resize((w*len(ims)//2,h//2)).save('.scratch/scales.png')" "${files[@]}" && echo ".scratch/scales.png"
+      # Reset now and verify; the EXIT trap only covers failures before this point.
+      "$ADB" $S shell settings put system font_scale 1.0 && [ "$("$ADB" $S shell settings get system font_scale | tr -d '\r')" = "1.0" ] \
+        || { echo "font reset failed: run tools/ui.sh font 1.0"; exit 1; }; trap - EXIT; echo "font reset to 1.0";;
 esac
