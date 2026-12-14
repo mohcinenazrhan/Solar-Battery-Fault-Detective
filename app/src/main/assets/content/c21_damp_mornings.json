@@ -8,7 +8,7 @@
   "symptom": "Some mornings solar stays at 0 W in daylight, then starts later.",
   "question": "Why does the inverter miss its start on some mornings?",
   "outcomeLabel": "LOW INSULATION CONFIRMED · VIRTUAL REPAIR VERIFIED",
-  "verifyHint": "Prove it worked: at the same light, the start-up insulation reading must now be above the {isoLimitK} kΩ limit and the inverter must run.",
+  "verifyHint": "Prove it worked: at the same light, the start-up insulation reading must now be at or above the {isoLimitK} kΩ limit and the inverter must run.",
   "readout": ["LIGHT", "PV", "BATTERY"],
   "sim": {
     "pvVoltageV": 400, "pvPowerW": 1900, "loadW": 600, "socPercent": 30.0,
@@ -117,7 +117,7 @@
      "wrongText": "That did not help: the new inverter's start check reads the same {isoK} kΩ, because it measures the array. Re-check your evidence."}
   ],
   "checks": [
-    {"id": "INSULATION_STATE", "label": "Insulation reading", "detail": "Is the start-up reading now above the limit?", "role": "REQUIRED"},
+    {"id": "INSULATION_STATE", "label": "Insulation reading", "detail": "Is the start-up reading now at or above the limit?", "role": "REQUIRED"},
     {"id": "PV_COMPARE", "label": "Solar output", "detail": "Does the inverter now run at this light?", "role": "REQUIRED"},
     {"id": "INVERTER_MODE", "label": "Inverter status", "detail": "Supporting: has the inverter left its waiting state?", "role": "SUPPORTING"},
     {"id": "LIGHT_REF", "label": "Same light reference", "detail": "Supporting: is the comparison made in the same light?", "role": "SUPPORTING"},

@@ -34,9 +34,10 @@ object ScenarioLoader {
         "content/c19_one_input_dead.json", "content/c20_noon_dropouts.json", "content/c21_damp_mornings.json",
     )
 
-    fun loadAll(context: Context): List<CaseDef> = FILES.map { path ->
-        context.assets.open(path).use { json.decodeFromString(CaseDef.serializer(), it.readBytes().decodeToString()) }
-    }.onEach { Field.validate(it) }
+    fun loadAll(context: Context): List<CaseDef> = FILES.map { path -> context.assets.open(path).use { parse(it.readBytes().decodeToString()) } }
+
+    /** Decodes one bundled case and checks the authored invariants its bench depends on. */
+    fun parse(text: String): CaseDef = json.decodeFromString(CaseDef.serializer(), text).also { Field.validate(it) }
 }
 
 /** Progress for every callout plus which one is open. */

@@ -1325,7 +1325,11 @@ object Field {
     fun validate(case: CaseDef) {
         val f = case.field ?: return
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
-        if (f.kind == FieldKind.START_LOG) for (s in f.slots) require(s.lightWm2 < START_WM2 || s.isoKohm > 0) { "${case.id} ${s.id}: a daylight start needs its insulation reading" }
+        if (f.kind == FieldKind.START_LOG) for (s in f.slots) {
+            require(s.lightWm2 < START_WM2 || s.isoKohm > 0) { "${case.id} ${s.id}: a daylight start needs its insulation reading" }
+            require(s.lightWm2 >= START_WM2 || s.pvPowerW == 0) { "${case.id} ${s.id}: the bench shows output below the start light as waiting" }
+            require(s.weather.isNotBlank()) { "${case.id} ${s.id}: the start log shows the weather" }
+        }
         if (f.kind == FieldKind.VOLTAGE_TRACE || f.kind == FieldKind.START_LOG) {
             val all = f.slots.mapNotNull { sampleAt(case, it.id) }
             val v = if (f.kind == FieldKind.VOLTAGE_TRACE) ::voltageVerdict else ::startVerdict

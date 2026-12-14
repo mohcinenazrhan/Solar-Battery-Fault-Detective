@@ -261,7 +261,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             primary = primary,
         )
         // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.
-        if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question) + Field.verdict(case, state).pair.let { if (it.isBlank()) "" else "\n\nYour comparison: $it." }, f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
+        if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question).ifBlank { "What do your readings show?" } + Field.verdict(case, state).pair.let { if (it.isBlank()) "" else "\n\nYour comparison: $it." }, f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
         // A refused mat action is shown inline under the slots instead.
         if (acted && state.feedback.isNotBlank() && logRefusal == null && !matRefused && !boardRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord

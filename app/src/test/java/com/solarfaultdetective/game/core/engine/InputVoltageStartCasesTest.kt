@@ -164,10 +164,30 @@ class InputVoltageStartCasesTest {
         assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 247, inverterV = 246) else it }, "t1240", "t0830"))
         // A trace with no provable pair is rejected at load.
         assertThrows(IllegalArgumentException::class.java) { Field.validate(withSlots(c20) { it.copy(preTripW = 0) }) }
-        // The loader runs the validation.
-        val src = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
-            .resolve("com/solarfaultdetective/game/core/data/Data.kt").readText()
-        assertTrue(src.contains(".onEach { Field.validate(it) }"))
+        // The loader's parse path validates: a C21 file whose waiting slots no running slot can match is rejected.
+        val dir = listOf("src/main/assets", "app/src/main/assets").map { java.io.File(it) }.first { it.exists() }
+        val text = dir.resolve("content/c21_damp_mornings.json").readText()
+        ScenarioLoader.parse(text)
+        val noPair = text.replace("\"lightWm2\": 380, \"pvPowerW\": 0", "\"lightWm2\": 250, \"pvPowerW\": 0")
+            .replace("\"lightWm2\": 375, \"pvPowerW\": 0", "\"lightWm2\": 250, \"pvPowerW\": 0")
+        assertNotEquals(text, noPair)
+        assertThrows(IllegalArgumentException::class.java) { ScenarioLoader.parse(noPair) }
+        // C21 load rules: output below the start light, and a missing weather note, are rejected.
+        assertThrows(IllegalArgumentException::class.java) { Field.validate(withSlots(c21) { if (it.id == "mon-0730") it.copy(pvPowerW = 50, isoKohm = 120) else it }) }
+        assertThrows(IllegalArgumentException::class.java) { Field.validate(withSlots(c21) { if (it.id == "tue-0830") it.copy(weather = "") else it }) }
+        // C21 pair text, and no pair on a refused comparison.
+        val wait = listOf("mon-0830", "tue-0830").fold(started(c21)) { s, id -> run(c21, s, Intent.FieldAdjust(id), Intent.FieldLog) }
+        assertEquals("Mon 08:30 (waiting) and Tue 08:30 (running)", Field.verdict(c21, wait).pair)
+        val one = run(c21, started(c21), Intent.FieldAdjust("mon-0830"), Intent.FieldLog)
+        assertEquals("", Field.verdict(c21, one).pair)
+        // A start reading exactly at the limit counts as passing, as the hint and check say.
+        assertTrue(records(withSlots(c21) { if (it.id == "tue-0830") it.copy(isoKohm = c21.sim.isoLimitKohm) else it }, "mon-0830", "tue-0830"))
+        assertFalse(Sim.faulted(c21.copy(sim = c21.sim.copy(isoKohm = c21.sim.isoLimitKohm))).isoBlocked)
+        assertTrue(c21.verifyHint.contains("at or above") && c21.checks.single { it.id == "INSULATION_STATE" }.detail.contains("at or above"))
+        // C20: a running reading with no meter value is refused; outage feedback cites no live reading.
+        assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 0) else it }, "t1240", "t0830"))
+        assertFalse(c20.hypotheses.single { it.id == "OUTAGE" }.feedback.contains("right now"))
+        assertTrue(c20.field!!.interpretations.filter { !it.correct }.all { it.feedback.startsWith("Check your recorded comparison") })
         // The reading question names the recorded pair when more readings were logged.
         val logged = listOf("t1240", "t1330", "t0830").fold(started(c20)) { s, id -> run(c20, s, Intent.FieldAdjust(id), Intent.FieldLog) }
         assertEquals("Sat 12:40 (just before the stop) and Sat 08:30 (running)", Field.verdict(c20, logged).pair)
