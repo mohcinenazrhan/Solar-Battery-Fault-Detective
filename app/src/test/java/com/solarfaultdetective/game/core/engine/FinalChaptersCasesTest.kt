@@ -11,6 +11,8 @@ import org.junit.Test
 import com.solarfaultdetective.game.feature.mission.shadeSceneDescription
 import com.solarfaultdetective.game.feature.mission.shadeQuads
 import com.solarfaultdetective.game.feature.mission.inlineLogRefusal
+import com.solarfaultdetective.game.feature.mission.shouldAnnounceRefusal
+import com.solarfaultdetective.game.feature.mission.LogRefusal
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
@@ -527,7 +529,7 @@ class FinalChaptersCasesTest {
         val dir = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
             .resolve("com/solarfaultdetective/game/feature/mission")
         val src = dir.listFiles()!!.filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
-        val buttons = Regex("onClick = onLog,|\\) \\{ onLog\\(\\) \\}").findAll(src).count()
+        val buttons = LOG_BUTTON.findAll(src).count()
         val notes = Regex("^\\s*LogRefusalNote\\(\\)$", RegexOption.MULTILINE).findAll(src).count()
         assertEquals(FieldKind.entries.count { com.solarfaultdetective.game.feature.mission.benchHasOwnLog(it) }, buttons)
         assertEquals(buttons, notes)
@@ -540,17 +542,26 @@ class FinalChaptersCasesTest {
         for (file in dir.listFiles()!!.filter { it.extension == "kt" }) {
             val lines = file.readLines()
             lines.forEachIndexed { i, l ->
-                if (Regex("onClick\\s*=\\s*onLog\\b|\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(l)) {
-                    // the button call closes on this line or a later one; the next statement must be the note
-                    val close = (i until lines.size).first { j ->
-                        lines[j].trimStart().startsWith(")") || Regex("\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(lines[j]) ||
-                            (j == i && lines[j].trimEnd().endsWith(")"))  // one-line GhostButton(..., onClick = onLog)
-                    }
+                if (LOG_BUTTON.containsMatchIn(l)) {
+                    val close = logButtonClose(lines, i) ?: error("${file.name}:${i + 1}: Log button call never closes")
                     val next = lines.drop(close + 1).first { it.isNotBlank() }.trim()
                     assertEquals("${file.name}:${i + 1}", "LogRefusalNote()", next)
                 }
             }
         }
+    }
+
+    @Test fun logButtonCloseFindsTheButtonsLastLine() {
+        assertEquals(0, logButtonClose(listOf("GhostButton(\"Log\", onClick = onLog) // why", ")"), 0))
+        assertEquals(2, logButtonClose(listOf("GhostButton(", "    onClick = onLog,", ")"), 0))
+        assertEquals(0, logButtonClose(listOf("GhostButton(\"Log\") { onLog() }"), 0))
+        assertEquals(2, LOG_BUTTON.findAll("GhostButton(\"Log\", onClick = onLog)\nGhostButton(\"L\") { onLog() }").count())
+    }
+
+    @Test fun repeatedRefusalIsAnnouncedOnce() {
+        assertFalse(shouldAnnounceRefusal(1, "Pick", LogRefusal("Pick", 1)))   // first show: live region reads it
+        assertTrue(shouldAnnounceRefusal(1, "Pick", LogRefusal("Pick", 2)))    // identical repeat: announce
+        assertFalse(shouldAnnounceRefusal(1, "Pick", LogRefusal("Other", 2)))  // changed text: live region reads it
     }
 
     /** The inline note shows only right after a refused log on a bench with its own Log button. */
@@ -566,4 +577,13 @@ class FinalChaptersCasesTest {
         assertNull(f(FieldKind.CHRONOLOGY, true, Intent.FieldLog, caution, "  ", 1))
         assertEquals(2, f(FieldKind.REQUEST_STEPS, true, Intent.FieldLog, caution, "Pick", 2)!!.tap)
     }
+}
+
+/** An own Log button: `onClick = onLog` or a trailing `{ onLog() }` lambda. */
+private val LOG_BUTTON = Regex("onClick\\s*=\\s*onLog\\b|\\{\\s*onLog\\(\\)\\s*\\}")
+
+/** Index of the line that closes the Log button call starting at [i] (line comments ignored), or null. */
+private fun logButtonClose(lines: List<String>, i: Int): Int? = (i until lines.size).firstOrNull { j ->
+    val code = lines[j].substringBefore("//").trimEnd()
+    code.trimStart().startsWith(")") || Regex("\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(code) || (j == i && code.endsWith(")"))
 }

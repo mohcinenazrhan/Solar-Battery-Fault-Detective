@@ -95,6 +95,10 @@ internal fun inlineLogRefusal(kind: FieldKind, acted: Boolean, last: Intent?, to
     feedback.takeIf { benchHasOwnLog(kind) && acted && last == Intent.FieldLog && tone == Tone.Caution && it.isNotBlank() }
         ?.let { LogRefusal(it, tap) }
 
+/** Announce a refusal only when it repeats the shown one: a first show or a changed reason is read by the live region. */
+internal fun shouldAnnounceRefusal(shownTap: Int, shownReason: String, refusal: LogRefusal): Boolean =
+    refusal.tap != shownTap && refusal.reason == shownReason
+
 /** The engine's reason for a refused log, placed under a bench's own Log button so it shows where the player tapped. */
 @Composable
 internal fun LogRefusalNote() {
@@ -103,9 +107,13 @@ internal fun LogRefusalNote() {
     val bring = remember { BringIntoViewRequester() }
     val view = LocalView.current
     var shownTap by remember { mutableIntStateOf(refusal.tap) }
+    var shownReason by remember { mutableStateOf(refusal.reason) }
     LaunchedEffect(refusal.tap) {
-        // The live region reads the note when it first appears; an identical repeat changes no text, so announce it.
-        if (refusal.tap != shownTap) { shownTap = refusal.tap; view.announceForAccessibility("Not conclusive yet. ${refusal.reason}") }
+        // The live region reads new text; an identical repeat changes no text, so announce it.
+        // Deprecated at API 36, but a live region cannot fire for unchanged text.
+        @Suppress("DEPRECATION")
+        if (shouldAnnounceRefusal(shownTap, shownReason, refusal)) view.announceForAccessibility("Not conclusive yet. ${refusal.reason}")
+        shownTap = refusal.tap; shownReason = refusal.reason
         bring.bringIntoView()
     }
     FeedbackPanel(

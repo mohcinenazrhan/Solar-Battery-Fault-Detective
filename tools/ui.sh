@@ -42,14 +42,16 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
       "$0" dump | grep -q "^Skip @" && "$0" tap "Skip" >/dev/null  # first-run onboarding
       "$0" find "Casebook" >/dev/null || { echo "Casebook button not found on the home screen"; exit 1; }
       # Chapter tabs may scroll sideways at large font: use a visible tab, else swipe the row left once and look again.
-      tab() { "$0" dump | grep -F "$2 @" | grep "^$2 @" | grep -v '@ 0 0$' | head -1; }
+      tab() { "$0" dump | awk -v t="$2 @" 'index($0, t) == 1 && $0 !~ /@ 0 0$/' | head -1; }
       T=$(tab "$@")
       if [ -z "$T" ]; then
-        Y=$("$0" dump | grep '^Ch [0-9] @' | grep -v '@ 0 0$' | head -1 | awk '{print $NF}'); Y=${Y:-800}
-        "$ADB" $S shell input swipe 900 "$Y" 100 "$Y" 300; sleep 1
+        # swipe from the rightmost visible tab to the leftmost one, at the row's height
+        R=$("$0" dump | grep '^Ch [0-9] @' | grep -v '@ 0 0$' | awk 'NR==1{l=$(NF-1)} {r=$(NF-1); y=$NF} END{if (NR) print r, y, l}')
+        set -- "$@" $R; [ -n "$R" ] || set -- "$@" 900 800 100
+        "$ADB" $S shell input swipe "$4" "$5" "$6" "$5" 300; sleep 1
         T=$(tab "$@"); [ -n "$T" ] || { echo "chapter tab not found: $2"; exit 1; }
       fi
-      "$ADB" $S shell input tap $(echo "$T" | awk '{print $(NF-1), $NF}')
+      "$ADB" $S shell input tap $(echo "$T" | awk '{print $(NF-1), $NF}'); sleep 2
       # Case cards: "<Start|Resume|Replay|Results> <title>…", matched literally (titles may contain ? or parentheses).
       T="$3"; cards(){ "$0" dump | awk -v t="$T" '{ l = tolower($0); n = split("start resume replay results", v, " ")
         for (i = 1; i <= n; i++) if (index(l, v[i] " " tolower(t)) == 1) { print; break } }'; }

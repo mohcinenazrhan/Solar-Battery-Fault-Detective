@@ -13,5 +13,6 @@ mkdir -p .scratch; : > ".scratch/$name.md"
 rc=0
 timeout --kill-after=30 "${CODEX_TIMEOUT:-1800}" codex exec -s "$sb" --skip-git-repo-check -o ".scratch/$name.md" - < "$prompt" > ".scratch/$name.log" 2>&1 || rc=$?
 [ $rc -eq 124 ] && echo "codex timed out after ${CODEX_TIMEOUT:-1800}s (see .scratch/$name.log)"
+[ $rc -eq 137 ] && echo "codex timed out after ${CODEX_TIMEOUT:-1800}s and was killed (see .scratch/$name.log)"
 echo ".scratch/$name.md"
 exit $rc

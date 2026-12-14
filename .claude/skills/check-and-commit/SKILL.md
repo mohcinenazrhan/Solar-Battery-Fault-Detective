@@ -11,4 +11,4 @@ description: Run the full build, test and lint check, report the results, update
 3. Count- or order-based tests (`FinalChaptersCasesTest` casebook order, case totals) need updating after content changes; change an expectation only when the new value is intended.
 4. README.md describes each pass: add a short bullet when the playable scope, a case or a bench changed. New or replaced images go in ARTWORK.md (see `codex-art`).
 5. Commit only when the user asked, on `main` (no feature branches unless asked); push only when asked. Stage the files you changed, never `.scratch/`. Message: one-line summary, a short body (what and why), then the attribution line from the session's system reminder.
-6. Report the commit hash, that build/tests/lint passed, and anything not verified (for example a screen not checked on the emulator).
+6. Report the commit hash if you committed, that build/tests/lint passed, and anything not verified (for example a screen not checked on the emulator).
