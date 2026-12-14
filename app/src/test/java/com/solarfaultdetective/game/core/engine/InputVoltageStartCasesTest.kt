@@ -88,10 +88,13 @@ class InputVoltageStartCasesTest {
         val s19 = c19.field!!.slots
         assertTrue(log(c19).contains("from ${s19.minOf { it.stringW[0] }} W in weak light to ${s19.maxOf { it.stringW[0] }} W"))
         val s20 = c20.field!!.slots
-        assertTrue(s20.filter { it.pvPowerW == 0 }.all { it.meterV == 249 && it.inverterV == 254 } && log(c20).contains("meter at 249 V and the inverter at 254 V"))
+        val drops = s20.filter { it.pvPowerW == 0 }
+        assertTrue(drops.all { it.meterV == 249 && it.inverterV == 254 } && log(c20).contains("the meter read 249 V and the inverter 254 V"))
+        assertTrue(log(c20).contains("at ${drops.minOf { it.preTripW }} to ${drops.maxOf { it.preTripW }} W"))
+        assertTrue("running slots carry no pre-stop output", s20.filter { it.pvPowerW > 0 }.all { it.preTripW == 0 })
         val early = s20.single { it.time == "08:30" }
         assertTrue(log(c20).contains("Running at ${early.pvPowerW} W at 08:30, the meter read ${early.meterV} V and the inverter ${early.inverterV} V"))
-        assertTrue(c20.guide.any { it.meaning.contains("the meter read 249 V and the inverter 254 V") })
+        assertTrue(c20.guide.any { it.meaning.contains("before each dropout, near full output, the meter read 249 V and the inverter 254 V") })
         val s21 = c21.field!!.slots
         assertEquals(listOf(1600, 1700), listOf("tue-0830", "thu-0830").map { id -> s21.single { it.id == id }.isoKohm })
         assertTrue(log(c21).contains("1600 and 1700 kΩ"))
@@ -100,6 +103,7 @@ class InputVoltageStartCasesTest {
     @Test fun startLogDoesNotFlagWaitingBeforeStartLight() {
         val dawn = Field.sampleAt(c21, "mon-0730")!!
         assertTrue(dawn.lightWm2 < Field.START_WM2 && dawn.pvW == 0 && !dawn.low && dawn.belowStart)
+        assertEquals("no start check before the start light", 0, dawn.isoKohm)
         assertFalse(Field.sampleAt(c21, "mon-0830")!!.belowStart)
         assertTrue(Field.sampleAt(c21, "mon-0830")!!.low)
     }
@@ -113,7 +117,9 @@ class InputVoltageStartCasesTest {
 
     @Test fun c20ToldToCompareLowerOutputNotMatchingLight() {
         for (t in listOf(c20.briefing, c20.field!!.instruction)) assertFalse(t, t.contains("same light") || t.contains("matching light"))
-        assertTrue(c20.briefing.contains("lower output"))
+        assertTrue(c20.field!!.instruction.contains("lower output"))
+        // The briefing stays neutral: it names no mechanism before any clue.
+        for (w in listOf("voltage", "output", "cable")) assertFalse(w, c20.briefing.substringAfter("Inspect").contains(w))
     }
 
     /** Synthetic slots: rules the bundled data happens to satisfy must still be enforced. */
@@ -132,9 +138,33 @@ class InputVoltageStartCasesTest {
         assertFalse(records(withSlots(c20) { if (it.id == "t1240") it.copy(meterV = 0) else it }, "t1240", "t0830"))
         // C20: a running reading at no lower output than before the stop is refused.
         assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(pvPowerW = 4800) else it }, "t1240", "t0830"))
+        // C20: with two dropouts logged, the order doesn't matter; a running reading with missing voltages proves nothing.
+        val lowDrop = withSlots(c20) { if (it.id == "t1120") it.copy(preTripW = 3000) else it }
+        assertTrue(records(lowDrop, "t1120", "t1240", "t1000"))
+        assertTrue(records(lowDrop, "t1240", "t1120", "t1000"))
+        assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 0, inverterV = 0) else it }, "t1240", "t0830"))
+        assertFalse(records(withSlots(c20) { if (it.id == "t1240") it.copy(preTripW = 0) else it }, "t1240", "t0830"))
+        // C21: the first light-matched pair failing the insulation test does not hide a later pair that passes.
+        val wet = withSlots(c21) { if (it.id == "tue-0830") it.copy(isoKohm = 80) else it }
+        assertTrue(records(wet, "mon-0830", "tue-0830", "thu-0830"))
         // An authored timeline without slots fails loudly at its default, not with an index error deep in the UI.
         val empty = c21.copy(field = c21.field!!.copy(slots = emptyList()))
-        assertEquals("C21: a timeline bench needs slots", assertThrows(IllegalArgumentException::class.java) { Field.defaultSlot(empty) }.message)
+        assertEquals("C21: a timeline bench needs slots", assertThrows(IllegalArgumentException::class.java) { Field.validate(empty) }.message)
+        for (c in ScenarioLoader.FILES.map { loadCase(it.removePrefix("content/")) }) Field.validate(c)
+    }
+
+    @Test fun solutionPathRecordsForEachBench() {
+        for (c in all) {
+            val demo = Field.demo(c)
+            val asked = run(c, started(c), *demo.dropLast(1).toTypedArray())
+            assertTrue(c.id, asked.fieldAsk)
+        }
+    }
+
+    @Test fun terminalVoltageWordingFollowsTheTrip() {
+        val r = Sim.reading(c20, c20.checks.single { it.id == Sim.TERMINAL_VOLTAGE })
+        assertTrue(r.before, r.before.contains("last average before it stopped"))
+        assertTrue(r.after, r.after.contains("while exporting"))
     }
 
     @Test fun startReadingIsConstantWhileRunningOnADay() {

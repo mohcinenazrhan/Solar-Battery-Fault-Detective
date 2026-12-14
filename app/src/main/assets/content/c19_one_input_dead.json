@@ -96,7 +96,7 @@
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
-    {"id": "SHADE", "label": "Shade on part of the array", "correct": false, "feedback": "Not shade. The panels are clear, and shade would make the shaded panels read cooler, not warmer, and would change through the day. Input 2 gives 0 W at every light."},
+    {"id": "SHADE", "label": "Shade on part of the array", "correct": false, "feedback": "Not shade. The panels are clear, and shade would move through the day. Input 2 gives 0 W at every light and reads 0 V at the inverter."},
     {"id": "SOILING", "label": "Dirty panels", "correct": false, "feedback": "Not soiling. The panels are clean, and dirt would lower both inputs a little, not take one input to 0 V."},
     {"id": "INVERTER_INPUT", "label": "The inverter's Input 2 stopped drawing power", "correct": false, "feedback": "Not an input that stopped drawing power. With the string connected, an input drawing nothing would still show the string's voltage at its terminals. Input 2 reads 0 V, so the string's voltage is not arriving."},
     {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Output is {pvW} W and still rises and falls with the light. Clipping would hold a flat ceiling."},

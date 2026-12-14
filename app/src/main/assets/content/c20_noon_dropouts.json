@@ -4,7 +4,7 @@
   "callout": "",
   "guidedDefault": false,
   "title": "C20 · Noon Dropouts",
-  "briefing": "On sunny days the homeowner's app shows solar dropping to zero for a minute or two around midday, then coming back, several times over. Mornings and evenings run smoothly. Inspect the virtual house, compare the voltages before a dropout with a running time at lower output, then decide what stops the inverter. Everything here is a simulation.",
+  "briefing": "On sunny days the homeowner's app shows solar dropping to zero for a minute or two around midday, then coming back, several times over. Mornings and evenings run smoothly. Inspect the virtual house, compare a dropout with a time when it kept running, then decide what stops the inverter. Everything here is a simulation.",
   "symptom": "On sunny days, solar drops to zero around midday and comes back.",
   "question": "Why does solar keep dropping out around midday?",
   "outcomeLabel": "CABLE VOLTAGE RISE CONFIRMED · VIRTUAL REPAIR VERIFIED",
@@ -23,16 +23,16 @@
     "intro": "Yesterday's log, also sunny: light, output, the supply at the meter and the inverter's AC voltage (10-minute averages). At a dropout the voltages and the before-stop output are the last average before it stopped.",
     "cta": "Open voltage trace",
     "instruction": "Open the voltage trace. Log a dropout and a running time with clearly lower output, record the comparison, then say what your readings show.",
-    "question": "Compare the meter and the inverter voltage at the dropout and at the running time. What do they show?",
+    "question": "Compare the meter and the inverter voltage just before the dropout and at the running time in your recorded comparison. What do they show?",
     "interpretations": [
       {"id": "GAP_GROWS", "label": "The meter stays below the limit; the gap up to the inverter grows with output and reaches it", "correct": true,
        "feedback": "Right."},
       {"id": "METER_AT_LIMIT", "label": "The supply at the meter itself reaches the limit", "correct": false,
-       "feedback": "Check your log: at the dropout the meter read below the trip limit. Only the inverter reached it."},
+       "feedback": "Check your log: just before the dropout the meter read below the trip limit. Only the inverter reached it."},
       {"id": "GAP_FIXED", "label": "The meter-to-inverter gap is the same at every output", "correct": false,
        "feedback": "Check your log: the gap was clearly smaller at the running time, with lower output, than in the last average before the stop."},
       {"id": "VOLT_LOW", "label": "Output stops when the inverter's AC voltage falls too low", "correct": false,
-       "feedback": "Check your log: at the dropout the inverter's voltage was at or above its limit, higher than at the running time."}
+       "feedback": "Check your log: just before the dropout the inverter's voltage was at or above its limit, higher than at the running time."}
     ],
     "slots": [
       {"id": "t0830", "day": "Sat", "time": "08:30", "lightWm2": 300, "pvPowerW": 1600, "meterV": 246, "inverterV": 248},
@@ -74,7 +74,7 @@
     {"hotspot": "inverter", "tool": "multimeter", "question": "What does the inverter read at its own terminals?", "cta": "Read the inverter", "nextLabel": "Next: read the inverter",
      "meaning": "The inverter shows {inverter}. Its last 10-minute average at its AC terminals was {termV} V."},
     {"hotspot": "pv", "tool": "log", "question": "What did the meter and the inverter read around yesterday's dropouts?", "cta": "Read output history", "nextLabel": "Next: read output history",
-     "meaning": "At each dropout the meter read 249 V and the inverter 254 V. In weaker light the gap was smaller."}
+     "meaning": "In the last average before each dropout, near full output, the meter read 249 V and the inverter 254 V. At lower output the gap was smaller."}
   ],
   "observations": [
     {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Supply at the meter", "text": "Supply at the meter: {meterV} V AC right now. Inverter grid status: {grid}.", "clue": "METER_BELOW"},
@@ -88,7 +88,7 @@
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "PV reading", "text": "Array voltage {pvV} V with no current drawn. Weather display: {irr} W/m² at {time}."},
     {"id": "pv_thermal", "hotspot": "pv", "tool": "thermal", "title": "Panel heat", "text": "Panels evenly warm. No cool patches and no hot spots."},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "{pvA} A from the array right now."},
-    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Yesterday's output dropped to 0 W at 11:20, 12:40 and 13:10, each time with the meter at 249 V and the inverter at 254 V. Running at 1600 W at 08:30, the meter read 246 V and the inverter 248 V: a 2 V gap against 5 V near full output.", "clue": "TRIPS_AT_LIMIT"},
+    {"id": "pv_log", "hotspot": "pv", "tool": "log", "title": "Output history", "text": "Yesterday's output dropped to 0 W at 11:20, 12:40 and 13:10. In the last average before each stop, at 4660 to 4800 W, the meter read 249 V and the inverter 254 V. Running at 1600 W at 08:30, the meter read 246 V and the inverter 248 V: a 2 V gap against 5 V near full output.", "clue": "TRIPS_AT_LIMIT"},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "One string feeds the inverter. Everything it makes reaches the house through the AC cable to the meter."},
     {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Importing for the house right now."},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "The network supply stayed on all day. No outage is logged."},
@@ -99,11 +99,11 @@
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
-    {"id": "STREET_HIGH", "label": "The network supply is too high", "correct": false, "feedback": "Not the network supply. At every dropout the meter read {meterV} V, below the {tripV} V limit. The extra voltage appears between the meter and the inverter, and it grows with output."},
+    {"id": "STREET_HIGH", "label": "The network supply is too high", "correct": false, "feedback": "Not the network supply. Just before every dropout the meter read {meterV} V, below the {tripV} V limit. The extra voltage appears between the meter and the inverter, and it grows with output."},
     {"id": "INVERTER_FAULT", "label": "A failing inverter", "correct": false, "feedback": "Not a failing inverter. It reconnects by itself after each dropout and runs normally between them. It stops only when its own measured voltage reaches the limit."},
     {"id": "OUTAGE", "label": "Short grid outages", "correct": false, "feedback": "Not outages. The network supply stayed on all day and the meter reads {meterV} V right now."},
     {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Clipping holds output at a flat ceiling. Here output drops to 0 W."},
-    {"id": "VOLTAGE_RISE", "label": "Voltage rise on the AC cable trips the inverter", "correct": true, "feedback": "Diagnosis confirmed: at each dropout the meter read {meterV} V, below the {tripV} V limit, while the inverter's terminals reached {termV} V, {riseV} V higher. The gap grows with output, so it comes from the current in the long, light AC cable."}
+    {"id": "VOLTAGE_RISE", "label": "Voltage rise on the AC cable trips the inverter", "correct": true, "feedback": "Diagnosis confirmed: just before each dropout the meter read {meterV} V, below the {tripV} V limit, while the inverter's terminals reached {termV} V, {riseV} V higher. The gap grows with output, so it comes from the current in the long, light AC cable."}
   ],
   "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
   "repairs": [

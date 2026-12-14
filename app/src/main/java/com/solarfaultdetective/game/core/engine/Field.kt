@@ -1302,11 +1302,11 @@ object Field {
         val runs = xs.filter { it.pvW > 0 }
         if (drops.isEmpty()) return no("None of your readings is a dropout. Scrub to a time when output fell to 0 W in daylight.")
         if (runs.isEmpty()) return no("Every reading is a dropout. Log a time when the inverter was running, to compare.")
-        val d = drops.firstOrNull { it.tripV > 0 && it.meterV in 1 until it.tripV && it.inverterV >= it.tripV }
-            ?: return no("None of your dropouts shows the meter below the trip limit and the inverter at or above it. Compare other times.")
-        val dGap = d.inverterV - d.meterV
-        val r = runs.filter { it.inverterV < it.tripV && it.pvW < d.preTripW && it.inverterV - it.meterV <= dGap - VOLT_GAP_STEP }.minByOrNull { it.pvW }
+        val good = drops.filter { it.tripV > 0 && it.preTripW > 0 && it.meterV in 1 until it.tripV && it.inverterV >= it.tripV }
+        if (good.isEmpty()) return no("None of your dropouts shows the meter below the trip limit and the inverter at or above it. Compare other times.")
+        val (d, r) = good.flatMap { d -> runs.filter { voltagePair(d, it) }.map { d to it } }.minByOrNull { it.second.pvW }
             ?: return no("Your running readings show about the same meter-to-inverter gap as the dropout. Log a running time with clearly lower output than before the stop.")
+        val dGap = d.inverterV - d.meterV
         return Verdict(
             true,
             "Recorded: in the last average before the ${d.time} stop, output was ${d.preTripW} W with the meter at ${d.meterV} V and the inverter at ${d.inverterV} V, " +
@@ -1314,6 +1314,17 @@ object Field {
                 "${r.inverterV - r.meterV} V at lower output: it grows with output and takes the inverter to its limit while the meter stays below it.",
         )
     }
+
+    /** C20: [r] ran below the limit, at lower output than [d]'s last pre-stop average, with a gap at least [VOLT_GAP_STEP] smaller. */
+    private fun voltagePair(d: Sample, r: Sample) = r.pvW > 0 && r.meterV > 0 && r.inverterV > 0 && r.inverterV < r.tripV &&
+        r.pvW < d.preTripW && r.inverterV - r.meterV <= (d.inverterV - d.meterV) - VOLT_GAP_STEP
+
+    /** Timeline benches must have slots to show; checked when the bundled cases load. */
+    fun validate(case: CaseDef) {
+        val f = case.field ?: return
+        if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
+    }
+    private val SLOT_KINDS = setOf(FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE, FieldKind.DAYLIGHT_DIAL, FieldKind.INPUT_COMPARE, FieldKind.VOLTAGE_TRACE, FieldKind.START_LOG)
 
     /** C21: a missed start and a start at matching light, with the start-up insulation reading at each. */
     private fun startVerdict(xs: List<Sample>): Verdict {
@@ -1697,14 +1708,12 @@ object Field {
             }
             FieldKind.VOLTAGE_TRACE -> {
                 val all = f.slots.mapNotNull { sampleAt(case, it.id) }
-                val d = all.first { it.pvW == 0 && it.lightWm2 >= DAY_WM2 && it.meterV in 1 until it.tripV && it.inverterV >= it.tripV }
-                val r = all.filter { it.pvW > 0 }.minBy { it.pvW }
+                val (d, r) = all.flatMap { d -> all.map { d to it } }.first { (d, r) -> voltageVerdict(listOf(d, r)).ok }
                 listOf(d, r).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
             }
             FieldKind.START_LOG -> {
                 val all = f.slots.mapNotNull { sampleAt(case, it.id) }
-                val b = all.first { it.pvW == 0 && it.lightWm2 >= START_WM2 && all.any { r -> r.pvW > 0 && matches(it, r) && it.lightWm2 >= r.lightWm2 } }
-                val r = all.first { it.pvW > 0 && matches(b, it) && b.lightWm2 >= it.lightWm2 }
+                val (b, r) = all.flatMap { b -> all.map { b to it } }.first { (b, r) -> startVerdict(listOf(b, r)).ok }
                 listOf(b, r).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
             }
             FieldKind.RECOVERY_TIMELINE -> {

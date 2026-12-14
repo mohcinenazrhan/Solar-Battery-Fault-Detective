@@ -3,6 +3,7 @@ package com.solarfaultdetective.game.core.data
 import android.content.Context
 import android.util.AtomicFile
 import com.solarfaultdetective.game.core.engine.CaseDef
+import com.solarfaultdetective.game.core.engine.Field
 import com.solarfaultdetective.game.core.engine.MissionState
 import com.solarfaultdetective.game.core.engine.ModelRefresh
 import com.solarfaultdetective.game.core.engine.Phase
@@ -35,7 +36,7 @@ object ScenarioLoader {
 
     fun loadAll(context: Context): List<CaseDef> = FILES.map { path ->
         context.assets.open(path).use { json.decodeFromString(CaseDef.serializer(), it.readBytes().decodeToString()) }
-    }
+    }.onEach { Field.validate(it) }
 }
 
 /** Progress for every callout plus which one is open. */

@@ -17,6 +17,13 @@ class StatusToneTest {
             val expected = when (s) { "LOCKOUT" -> Palette.Coral; in healthy -> Palette.Good; else -> Palette.Caution }
             assertEquals(s, expected, statusTone(s))
         }
-        for (s in listOf("GRID FAULT", "WAITING", "WARNING", "GRID WAIT")) assertEquals(s, Palette.Caution, statusTone(s))
+        // Literal map over every status Sim.inverterStatus can emit, lockout included.
+        val literal = mapOf(
+            "LOCKOUT" to Palette.Coral, "GRID FAULT" to Palette.Caution, "WAITING" to Palette.Caution, "WARNING" to Palette.Caution,
+            "GRID WAIT" to Palette.Caution, "BATTERY MODE" to Palette.Good, "STANDBY" to Palette.Good, "NORMAL" to Palette.Good,
+        )
+        for ((s, tone) in literal) assertEquals(s, tone, statusTone(s))
+        val c = cases.first { it.repairs.isNotEmpty() }
+        assertEquals("LOCKOUT", com.solarfaultdetective.game.core.engine.SimView(c.sim, faultActive = true, lockout = true, minutes = 0).inverterStatus)
     }
 }

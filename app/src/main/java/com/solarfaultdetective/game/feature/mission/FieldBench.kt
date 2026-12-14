@@ -463,9 +463,11 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
     if (cur.isoLimit > 0) {
         Spacer(Modifier.height(8.dp))
         ReadoutRow(
-            "Weather ${cur.weather}. Insulation reading ${cur.isoKohm} kilo-ohms, start limit ${cur.isoLimit} kilo-ohms", big,
+            "Weather ${cur.weather}. " + (if (cur.isoKohm > 0) "Insulation reading ${cur.isoKohm} kilo-ohms" else "No start check yet") +
+                ", start limit ${cur.isoLimit} kilo-ohms", big,
             Triple("WEATHER", cur.weather, Palette.Text),
-            Triple("INSULATION", "${cur.isoKohm} kΩ", if (cur.isoKohm < cur.isoLimit) Palette.Coral else Palette.Text),
+            if (cur.isoKohm > 0) Triple("INSULATION", "${cur.isoKohm} kΩ", if (cur.isoKohm < cur.isoLimit) Palette.Coral else Palette.Text)
+            else Triple("INSULATION", "—", Palette.Muted),
             Triple("START LIMIT", "${cur.isoLimit} kΩ", Palette.Muted),
         )
     }
@@ -1151,6 +1153,10 @@ private fun FrameBench(case: CaseDef, f: FieldDef, state: MissionState, onSelect
 internal fun ReadoutRow(desc: String, big: Boolean, vararg cells: Triple<String, String, Color>) {
     val m = Modifier.fillMaxWidth().panel(Radius.Medium, fill = Palette.CardHi).padding(12.dp).clearAndSetSemantics { contentDescription = desc }
     if (big) Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) { cells.forEach { (l, v, c) -> BigValue(l, v, c, Modifier) } }
+    // Four cells don't fit one row on a phone: two rows of two.
+    else if (cells.size > 3) Column(m, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        cells.toList().chunked(2).forEach { pair -> Row { pair.forEach { (l, v, c) -> BigValue(l, v, c, Modifier.weight(1f)) } } }
+    }
     else Row(m, verticalAlignment = Alignment.CenterVertically) { cells.forEach { (l, v, c) -> BigValue(l, v, c, Modifier.weight(1f)) } }
 }
 
@@ -1280,7 +1286,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                     r.label, "${r.lightWm2} W/m² · ${if (r.preTripW > 0) "before stop ${r.preTripW} W · " else ""}meter ${r.meterV} V · inverter ${r.inverterV} V", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.START_LOG -> Quad(
-                    "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · insulation ${r.isoKohm} kΩ", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                    "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · ${if (r.isoKohm > 0) "insulation ${r.isoKohm} kΩ" else "no start check yet"}", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.TRIAL_BENCH -> Quad(
                     r.label, "Solar ${r.pvW} W · spare ${Field.spareW(r)} W", Field.flow(r.batteryW).replaceFirstChar { it.uppercase() },

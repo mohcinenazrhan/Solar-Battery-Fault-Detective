@@ -23,19 +23,19 @@
     "intro": "Last week's mornings: light, output, the weather noted, and the inverter's last start-up insulation reading. Scrub the mornings and compare.",
     "cta": "Open start log",
     "instruction": "Open the start log. Log a morning time when the inverter waited in daylight and a time when it ran with matching or less light, record the comparison, then say what your readings show.",
-    "question": "Compare the waiting time with the running time in your readings. What do they show?",
+    "question": "Your recorded comparison names a waiting time and a running time at matching light. What do they show?",
     "interpretations": [
       {"id": "ISO_ABOVE", "label": "It runs only when the insulation reading is at or above the start limit", "correct": true,
        "feedback": "Right."},
       {"id": "MORE_LIGHT", "label": "It waits until there is more light", "correct": false,
-       "feedback": "Check your log: it ran with no more light than it had while waiting."},
+       "feedback": "Check your recorded comparison: it ran with no more light than it had while waiting."},
       {"id": "DRY_WAITS", "label": "It waits on dry mornings and runs on damp ones", "correct": false,
        "feedback": "Check your log: the weather was damp when it waited and dry when it ran."},
       {"id": "ISO_HIGH", "label": "It waits when the insulation reading is high", "correct": false,
        "feedback": "Check your log: the reading was below the limit when it waited and above it when it ran."}
     ],
     "slots": [
-      {"id": "mon-0730", "day": "Mon", "time": "07:30", "lightWm2": 90, "pvPowerW": 0, "weather": "Heavy dew", "isoKohm": 40},
+      {"id": "mon-0730", "day": "Mon", "time": "07:30", "lightWm2": 90, "pvPowerW": 0, "weather": "Heavy dew", "isoKohm": 0},
       {"id": "mon-0830", "day": "Mon", "time": "08:30", "lightWm2": 380, "pvPowerW": 0, "weather": "Heavy dew", "isoKohm": 60},
       {"id": "mon-1030", "day": "Mon", "time": "10:30", "lightWm2": 600, "pvPowerW": 3000, "weather": "Dew drying", "isoKohm": 450},
       {"id": "tue-0830", "day": "Tue", "time": "08:30", "lightWm2": 370, "pvPowerW": 1850, "weather": "Dry", "isoKohm": 1600},
@@ -99,10 +99,10 @@
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
     {"id": "LOW_LIGHT", "label": "Not enough light yet", "correct": false, "feedback": "Not the light. The array gives {pvV} V at {irr} W/m², and on dry mornings the inverter runs at this light."},
-    {"id": "INVERTER_FAULT", "label": "A failing inverter", "correct": false, "feedback": "Not a failing inverter. It runs normally once it starts, and it refuses each start because its own insulation check reads {isoK} kΩ, below {isoLimitK} kΩ."},
+    {"id": "INVERTER_FAULT", "label": "A failing inverter", "correct": false, "feedback": "Not a failing inverter. It runs normally once it starts, and its last start check read the insulation at {isoK} kΩ, below the {isoLimitK} kΩ limit."},
     {"id": "GRID_LOSS", "label": "The grid is not available", "correct": false, "feedback": "Not the grid. The grid is {grid} and no outage is logged."},
-    {"id": "BATTERY", "label": "The battery is blocking solar", "correct": false, "feedback": "Not the battery. Charging is permitted, and each start attempt ends with an insulation reading of {isoK} kΩ, below the {isoLimitK} kΩ start limit."},
-    {"id": "INSULATION_LOW", "label": "Damp pulls the array's DC insulation below the start limit", "correct": true, "feedback": "Diagnosis confirmed: the array has voltage in daylight, but each start check reads {isoK} kΩ, below the {isoLimitK} kΩ limit. At matching light it runs only when the reading is above the limit, which happens once the array dries. Damp shows up a weak spot in the array's DC insulation."}
+    {"id": "BATTERY", "label": "The battery is blocking solar", "correct": false, "feedback": "Not the battery. Charging is permitted, and the last start attempt read the insulation at {isoK} kΩ, below the {isoLimitK} kΩ start limit."},
+    {"id": "INSULATION_LOW", "label": "Damp pulls the array's DC insulation below the start limit", "correct": true, "feedback": "Diagnosis confirmed: the array has voltage in daylight, but the last start check read {isoK} kΩ, below the {isoLimitK} kΩ limit. At matching light it runs only when the reading is at or above the limit, which happens once the array dries. Damp shows up a weak spot in the array's DC insulation."}
   ],
   "safeStateText": "Virtual safe state set: the simulated inverter is virtually isolated and locked out, so solar, charge and export read 0 W while the utility still supplies the house. This is a symbolic step only.",
   "repairs": [
@@ -124,7 +124,7 @@
     {"id": "HOUSE_LOAD", "label": "House load", "detail": "Was the house load the same?", "role": "WEAK",
      "why": "The house load was the same in both samples, so it cannot show why the inverter now starts."}
   ],
-  "debrief": "At {time}, with {irr} W/m², the array gave {pvV} V but the inverter waited: each start check read the array's insulation at {isoK} kΩ, below its {isoLimitK} kΩ limit. At matching light on dry mornings it read well above the limit and ran. Damp on the array had exposed a weak spot in its DC insulation, likely where the route notes show a cable resting on a roof edge. After the virtual repair, the reading was {fixedIsoK} kΩ in the same damp and solar ran at {afterPvW} W.",
+  "debrief": "At {time}, with {irr} W/m², the array gave {pvV} V but the inverter waited: its last start check read the array's insulation at {isoK} kΩ, below its {isoLimitK} kΩ limit. At matching light on dry mornings it read well above the limit and ran. Damp on the array had exposed a weak spot in its DC insulation, likely where the route notes show a cable resting on a roof edge. After the virtual repair, the reading was {fixedIsoK} kΩ in the same damp and solar ran at {afterPvW} W.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions.",
   "realWorld": {
     "headline": "A start check that damp can fail",
