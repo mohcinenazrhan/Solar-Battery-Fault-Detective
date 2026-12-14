@@ -86,7 +86,7 @@
     {"id": "pv_multimeter", "hotspot": "pv", "tool": "multimeter", "title": "Light reading", "text": "Weather display: {irr} W/m² at {time}. The installer's estimate for this light is about {availW} W."},
     {"id": "pv_clamp", "hotspot": "pv", "tool": "clamp", "title": "PV current", "text": "About {pvA} A DC arriving at the inverter, steady."},
     {"id": "pv_diagram", "hotspot": "pv", "tool": "diagram", "title": "PV in the diagram", "text": "Sixteen panels in two strings of eight. Each string runs down to its own inverter input."},
-    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Exporting {exportW} W."},
+    {"id": "grid_clamp", "hotspot": "grid", "tool": "clamp", "title": "Grid flow", "text": "Grid cable {gridA} A AC. Export {exportW} W: the house load and the battery take all the solar."},
     {"id": "grid_log", "hotspot": "grid", "tool": "log", "title": "Grid events", "text": "Grid {grid} all day. No disconnection logged."},
     {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Grid supply", "text": "Steady AC voltage at the grid connection. Inverter grid status: {grid}."},
     {"id": "grid_visual", "hotspot": "grid", "tool": "visual", "title": "Grid at a glance", "text": "Meter display shows normal operation."},
@@ -96,7 +96,7 @@
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
-    {"id": "SHADE", "label": "Shade on part of the array", "correct": false, "feedback": "Not shade. The panels are clear, and shade would move through the day. Input 2 gives 0 W at every light and reads 0 V at the inverter."},
+    {"id": "SHADE", "label": "Shade on part of the array", "correct": false, "feedback": "Not shade. The panels are clear, and Input 2 reads 0 V at the inverter and gives 0 W at every light logged."},
     {"id": "SOILING", "label": "Dirty panels", "correct": false, "feedback": "Not soiling. The panels are clean, and dirt would lower both inputs a little, not take one input to 0 V."},
     {"id": "INVERTER_INPUT", "label": "The inverter's Input 2 stopped drawing power", "correct": false, "feedback": "Not an input that stopped drawing power. With the string connected, an input drawing nothing would still show the string's voltage at its terminals. Input 2 reads 0 V, so the string's voltage is not arriving."},
     {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Output is {pvW} W and still rises and falls with the light. Clipping would hold a flat ceiling."},

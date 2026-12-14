@@ -390,7 +390,8 @@ object Field {
         val shade: Float get() = if (expectedPvW > 0) (1f - pvW.toFloat() / expectedPvW).coerceIn(0f, 1f) else 0f
     }
 
-    data class Verdict(val ok: Boolean, val text: String)
+    /** [pair] names the readings an accepted comparison rests on, shown with the reading question when more were logged. */
+    data class Verdict(val ok: Boolean, val text: String, val pair: String = "")
 
     /** One load step's share of a ledger window: [watts] for [minutes] between [from] and [to] is [wh] watt-hours. */
     data class Part(val from: String, val to: String, val minutes: Int, val watts: Int, val wh: Int)
@@ -1312,17 +1313,24 @@ object Field {
             "Recorded: in the last average before the ${d.time} stop, output was ${d.preTripW} W with the meter at ${d.meterV} V and the inverter at ${d.inverterV} V, " +
                 "at or above its ${d.tripV} V limit. At ${r.time}, running at ${r.pvW} W, the meter read ${r.meterV} V and the inverter ${r.inverterV} V. The gap was $dGap V at ${d.preTripW} W and " +
                 "${r.inverterV - r.meterV} V at lower output: it grows with output and takes the inverter to its limit while the meter stays below it.",
+            pair = "${d.day} ${d.time} (just before the stop) and ${r.day} ${r.time} (running)",
         )
     }
 
     /** C20: [r] ran below the limit, at lower output than [d]'s last pre-stop average, with a gap at least [VOLT_GAP_STEP] smaller. */
-    private fun voltagePair(d: Sample, r: Sample) = r.pvW > 0 && r.meterV > 0 && r.inverterV > 0 && r.inverterV < r.tripV &&
+    private fun voltagePair(d: Sample, r: Sample) = r.pvW > 0 && r.meterV in 1 until r.tripV && r.inverterV in r.meterV until r.tripV &&
         r.pvW < d.preTripW && r.inverterV - r.meterV <= (d.inverterV - d.meterV) - VOLT_GAP_STEP
 
     /** Timeline benches must have slots to show; checked when the bundled cases load. */
     fun validate(case: CaseDef) {
         val f = case.field ?: return
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
+        if (f.kind == FieldKind.START_LOG) for (s in f.slots) require(s.lightWm2 < START_WM2 || s.isoKohm > 0) { "${case.id} ${s.id}: a daylight start needs its insulation reading" }
+        if (f.kind == FieldKind.VOLTAGE_TRACE || f.kind == FieldKind.START_LOG) {
+            val all = f.slots.mapNotNull { sampleAt(case, it.id) }
+            val v = if (f.kind == FieldKind.VOLTAGE_TRACE) ::voltageVerdict else ::startVerdict
+            require(all.any { a -> all.any { b -> v(listOf(a, b)).ok } }) { "${case.id}: no pair of slots proves the comparison" }
+        }
     }
     private val SLOT_KINDS = setOf(FieldKind.TIME_SCRUB, FieldKind.CLIP_CURVE, FieldKind.DAYLIGHT_DIAL, FieldKind.INPUT_COMPARE, FieldKind.VOLTAGE_TRACE, FieldKind.START_LOG)
 
@@ -1335,12 +1343,13 @@ object Field {
         if (running.isEmpty()) return no("Every reading shows the inverter waiting. Log a time when it was running, to compare.")
         val lit = blocked.flatMap { b -> running.filter { matches(b, it) && b.lightWm2 >= it.lightWm2 }.map { b to it } }
         if (lit.isEmpty()) return no("Pick a running time with matching light, no brighter than the waiting one, so light can't explain the difference.")
-        val (b, r) = lit.firstOrNull { (b, r) -> b.isoLimit > 0 && b.isoKohm < b.isoLimit && r.isoKohm >= r.isoLimit }
+        val (b, r) = lit.firstOrNull { (b, r) -> b.isoLimit > 0 && b.isoKohm in 1 until b.isoLimit && r.isoKohm >= r.isoLimit }
             ?: return no("These readings don't separate waiting from running by the insulation reading. Compare other times.")
         return Verdict(
             true,
             "Recorded: on ${b.day} at ${b.time} (${b.lightWm2} W/m²) the inverter waited with an insulation reading of ${b.isoKohm} kΩ; on ${r.day} at " +
                 "${r.time} (${r.lightWm2} W/m²) it ran at ${r.pvW} W with ${r.isoKohm} kΩ. At matching light it waited below the ${b.isoLimit} kΩ start limit and ran at or above it.",
+            pair = "${b.day} ${b.time} (waiting) and ${r.day} ${r.time} (running)",
         )
     }
 

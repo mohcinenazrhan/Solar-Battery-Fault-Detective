@@ -30,9 +30,9 @@
       {"id": "MORE_LIGHT", "label": "It waits until there is more light", "correct": false,
        "feedback": "Check your recorded comparison: it ran with no more light than it had while waiting."},
       {"id": "DRY_WAITS", "label": "It waits on dry mornings and runs on damp ones", "correct": false,
-       "feedback": "Check your log: the weather was damp when it waited and dry when it ran."},
+       "feedback": "Check your recorded comparison: the weather was damp when it waited and dry when it ran."},
       {"id": "ISO_HIGH", "label": "It waits when the insulation reading is high", "correct": false,
-       "feedback": "Check your log: the reading was below the limit when it waited and above it when it ran."}
+       "feedback": "Check your recorded comparison: the reading was below the limit when it waited and at or above it when it ran."}
     ],
     "slots": [
       {"id": "mon-0730", "day": "Mon", "time": "07:30", "lightWm2": 90, "pvPowerW": 0, "weather": "Heavy dew", "isoKohm": 0},

@@ -261,7 +261,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
             primary = primary,
         )
         // A valid comparison on a bench with interpretations: the player says what it shows before the clue is recorded.
-        if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question), f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
+        if (!done && state.fieldAsk && f.interpretations.isNotEmpty()) InterpretPanel(Engine.render(case, f.question) + Field.verdict(case, state).pair.let { if (it.isBlank()) "" else "\n\nYour comparison: $it." }, f, state) { act(Intent.FieldInterpret(it), Tone.Caution) }
         // A refused mat action is shown inline under the slots instead.
         if (acted && state.feedback.isNotBlank() && logRefusal == null && !matRefused && !boardRefused && !(state.fieldAsk && last == Intent.FieldRecord)) {
             val recorded = done && state.feedback == state.fieldRecord
@@ -454,7 +454,8 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
         ReadoutRow(
             (if (cur.preTripW > 0) "Last average before the stop: output ${cur.preTripW} watts, " else "") +
                 "meter ${cur.meterV} volts, inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
-            *listOfNotNull(cur.preTripW.takeIf { it > 0 }?.let { Triple("BEFORE STOP", kw(it), Palette.Text) }).toTypedArray(),
+            // Every voltage-trace slot shows four cells, so the layout doesn't jump while scrubbing.
+            Triple("BEFORE STOP", if (cur.preTripW > 0) kw(cur.preTripW) else "—", if (cur.preTripW > 0) Palette.Text else Palette.Muted),
             Triple("METER", "${cur.meterV} V", Palette.Text),
             Triple("INVERTER AC", "${cur.inverterV} V", if (cur.inverterV >= cur.tripV) Palette.Coral else Palette.Text),
             Triple("TRIP LIMIT", "${cur.tripV} V", Palette.Muted),

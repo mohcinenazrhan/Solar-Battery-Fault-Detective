@@ -70,15 +70,15 @@
   ],
   "guide": [
     {"hotspot": "grid", "tool": "multimeter", "question": "What does the supply read at the meter?", "cta": "Read the meter", "nextLabel": "Next: read the meter",
-     "meaning": "The supply at the meter reads {meterV} V."},
+     "meaning": "In the 10-minute average just before the stop, the supply at the meter read {meterV} V."},
     {"hotspot": "inverter", "tool": "multimeter", "question": "What does the inverter read at its own terminals?", "cta": "Read the inverter", "nextLabel": "Next: read the inverter",
-     "meaning": "The inverter shows {inverter}. Its last 10-minute average at its AC terminals was {termV} V."},
+     "meaning": "The inverter shows {inverter}. In the same 10-minute average just before the stop, its AC terminals read {termV} V."},
     {"hotspot": "pv", "tool": "log", "question": "What did the meter and the inverter read around yesterday's dropouts?", "cta": "Read output history", "nextLabel": "Next: read output history",
      "meaning": "In the last average before each dropout, near full output, the meter read 249 V and the inverter 254 V. At lower output the gap was smaller."}
   ],
   "observations": [
-    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Supply at the meter", "text": "Supply at the meter: {meterV} V AC right now. Inverter grid status: {grid}.", "clue": "METER_BELOW"},
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter AC voltage", "text": "Inverter display: {inverter}. Last 10-minute average at its AC terminals, just before it stopped: {termV} V.", "clue": "RISE_ON_CABLE"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Supply at the meter", "text": "The meter's logged 10-minute average just before the {time} stop: {meterV} V AC, the same window as the inverter's last average. Inverter grid status now: {grid}.", "clue": "METER_BELOW"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter AC voltage", "text": "Inverter display: {inverter}. Its 10-minute average at its AC terminals, in the same window just before the {time} stop: {termV} V.", "clue": "RISE_ON_CABLE"},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at {time} today. Yesterday the same event at 11:20, 12:40 and 13:10, each followed by a reconnect about a minute later.", "clue": "RECONNECTS"},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "AC cable run", "text": "The inverter sits in the garage. Its AC cable runs about 35 m to the meter, in a light cable size, with the house load tapped off near the meter.", "clue": "LONG_RUN"},
     {"id": "inverter_thermal", "hotspot": "inverter", "tool": "thermal", "title": "Inverter heat", "text": "Case warm, within its normal range. No hot spot. No thermal derate is shown."},
@@ -99,7 +99,7 @@
   ],
   "fallbackObservation": "Nothing notable with this combination. Try another tool or component.",
   "hypotheses": [
-    {"id": "STREET_HIGH", "label": "The network supply is too high", "correct": false, "feedback": "Not the network supply. Just before every dropout the meter read {meterV} V, below the {tripV} V limit. The extra voltage appears between the meter and the inverter, and it grows with output."},
+    {"id": "STREET_HIGH", "label": "The network supply is too high", "correct": false, "feedback": "Not the network supply. Just before every dropout the meter read {meterV} V, below the {tripV} V limit. The supply moves a couple of volts through the day but stays below the limit; the extra voltage between the meter and the inverter grows with output and carries the inverter over it."},
     {"id": "INVERTER_FAULT", "label": "A failing inverter", "correct": false, "feedback": "Not a failing inverter. It reconnects by itself after each dropout and runs normally between them. It stops only when its own measured voltage reaches the limit."},
     {"id": "OUTAGE", "label": "Short grid outages", "correct": false, "feedback": "Not outages. The network supply stayed on all day and the meter reads {meterV} V right now."},
     {"id": "CLIPPING", "label": "Inverter clipping at its rating", "correct": false, "feedback": "Not clipping. Clipping holds output at a flat ceiling. Here output drops to 0 W."},
@@ -125,7 +125,7 @@
     {"id": "HOUSE_LOAD", "label": "House load", "detail": "Was the house load the same?", "role": "WEAK",
      "why": "The house load was the same in both samples, so it cannot show what stopped the dropouts."}
   ],
-  "debrief": "At {time}, with {irr} W/m², the inverter had stopped with {event}. The supply at the meter read {meterV} V, below the {tripV} V limit, but near full output the inverter's terminals reached {termV} V: the long, light AC cable added {riseV} V, and less at lower output. After the virtual cable upgrade, the rise at full output fell to about 2 V, the terminals stayed at {fixedTermV} V and solar ran at {afterPvW} W.",
+  "debrief": "At {time}, with {irr} W/m², the inverter had stopped with {event}. The supply at the meter read {meterV} V, below the {tripV} V limit, but near full output the inverter's terminals reached {termV} V: the long, light AC cable added {riseV} V, and less at lower output. The supply moves a couple of volts through the day without reaching the limit; the cable's rise is what carries the inverter over it. After the virtual cable upgrade, the rise at full output fell to about 2 V, the terminals stayed at {fixedTermV} V and solar ran at {afterPvW} W.",
   "disclaimer": "Simulation only. All actions are virtual and symbolic. Readings are fictional model values. This game gives no real electrical, wiring or repair instructions.",
   "realWorld": {
     "headline": "Exporting raises the voltage",

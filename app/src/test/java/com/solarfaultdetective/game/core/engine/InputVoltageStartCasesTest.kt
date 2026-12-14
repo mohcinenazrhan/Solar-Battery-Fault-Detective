@@ -153,6 +153,32 @@ class InputVoltageStartCasesTest {
         for (c in ScenarioLoader.FILES.map { loadCase(it.removePrefix("content/")) }) Field.validate(c)
     }
 
+    @Test fun reviewRoundFourRules() {
+        fun withSlots(c: CaseDef, f: (FieldSlot) -> FieldSlot) = c.copy(field = c.field!!.copy(slots = c.field!!.slots.map(f)))
+        // C21: a daylight wait with no recorded start check proves nothing, and such content is rejected at load.
+        val missing = withSlots(c21) { if (it.id == "mon-0830") it.copy(isoKohm = 0) else it }
+        assertFalse(records(missing, "mon-0830", "tue-0830"))
+        assertThrows(IllegalArgumentException::class.java) { Field.validate(missing) }
+        // C20: a running reading with the meter at the limit, or the inverter below the meter, is refused.
+        assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 253, inverterV = 248) else it }, "t1240", "t0830"))
+        assertFalse(records(withSlots(c20) { if (it.id == "t0830") it.copy(meterV = 247, inverterV = 246) else it }, "t1240", "t0830"))
+        // A trace with no provable pair is rejected at load.
+        assertThrows(IllegalArgumentException::class.java) { Field.validate(withSlots(c20) { it.copy(preTripW = 0) }) }
+        // The loader runs the validation.
+        val src = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+            .resolve("com/solarfaultdetective/game/core/data/Data.kt").readText()
+        assertTrue(src.contains(".onEach { Field.validate(it) }"))
+        // The reading question names the recorded pair when more readings were logged.
+        val logged = listOf("t1240", "t1330", "t0830").fold(started(c20)) { s, id -> run(c20, s, Intent.FieldAdjust(id), Intent.FieldLog) }
+        assertEquals("Sat 12:40 (just before the stop) and Sat 08:30 (running)", Field.verdict(c20, logged).pair)
+        // C19: nothing is exported; the house and battery take all the solar, as the grid clamp says.
+        val b19 = Sim.faulted(c19)
+        assertEquals(0, b19.exportW); assertEquals(b19.pvPowerW - b19.loadW, b19.chargeW)
+        // C20: meter and inverter readings are from the same pre-stop window.
+        for (id in listOf("grid_multimeter", "inverter_multimeter"))
+            assertTrue(id, c20.observations.single { it.id == id }.text.contains("just before the {time} stop"))
+    }
+
     @Test fun solutionPathRecordsForEachBench() {
         for (c in all) {
             val demo = Field.demo(c)
