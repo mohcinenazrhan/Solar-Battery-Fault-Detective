@@ -1096,6 +1096,8 @@ object Field {
         if (dark.isEmpty()) return no("None of your samples is dark yet. Slide the sun below the horizon (night) and log that time too.")
         if (day.isEmpty()) return no("None of your samples is in real daylight yet. Slide to a time with strong light and log it. Dawn and dusk are too dim to compare.")
         val d = dark.first(); val l = day.maxBy { it.lightWm2 }
+        // The answers rely on these flows: no solar and the battery supplying in the dark; solar and the battery charging by day.
+        if (d.pvW != 0 || d.batteryW >= 0 || l.pvW <= 0 || l.batteryW <= 0) return no("These samples don't show the usual dark and daylight flows. Log another dark time and another daylight time.")
         return Verdict(
             true,
             "Recorded: at ${d.time} the light was ${d.lightWm2} W/m², solar made ${d.pvW} W and the battery was ${flow(d.batteryW)}. At ${l.time} the light was " +
@@ -1335,7 +1337,8 @@ object Field {
     /** Timeline benches must have slots to show; checked when the bundled cases load. */
     fun validate(case: CaseDef) {
         val f = case.field ?: return
-        if (f.interpretations.isNotEmpty()) require(f.interpretations.map { it.id }.distinct().size == f.interpretations.size && f.interpretations.count { it.correct } == 1) {
+        require(f.question.isBlank() || f.interpretations.isNotEmpty()) { "${case.id}: a reading question needs its answers" }
+        if (f.interpretations.isNotEmpty()) require(f.interpretations.map { it.id }.distinct().size == f.interpretations.size && f.interpretations.map { it.label }.distinct().size == f.interpretations.size && f.interpretations.count { it.correct } == 1) {
             "${case.id}: the reading question needs unique answers and exactly one correct"
         }
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
@@ -1362,6 +1365,7 @@ object Field {
                 kotlin.math.abs(Sim.faulted(case).pvPowerW - ref.pvPowerW) <= 10) {
                 "${case.id}: the simulator's Input 1 matches the logged reading at the inspected light"
             }
+            require(Sim.afterWindow(case).let { a -> a.gridConnected && a.pvPowerW > Sim.faulted(case).pvPowerW && a.input2W > 0 }) { "${case.id}: the repair restores Input 2 and delivered output" }
             require(risesWithLight(f.slots.map { it.lightWm2 to it.stringW[1 - dead[0]] })) { "${case.id}: the working input gives more power at every brighter time" }
             val all = f.slots.mapNotNull { sampleAt(case, it.id) }
             require(all.any { a -> all.any { b -> inputVerdict(f, listOf(a, b)).ok } }) { "${case.id}: no pair of slots proves the comparison" }
@@ -1392,17 +1396,20 @@ object Field {
             if (f.kind == FieldKind.VOLTAGE_TRACE) {
                 fun hm(t: String) = clockMinutes(case, t)
                 require(Sim.faulted(case).terminalV == case.sim.tripVoltageV) { "${case.id}: the faulted inverter's average sits at the trip limit, like the logged stops" }
-                require(Sim.faulted(case).voltageTripped && Sim.afterWindow(case).let { it.gridConnected && it.terminalV < case.sim.tripVoltageV && it.pvPowerW > 0 }) { "${case.id}: the repair brings the inverter below the limit and running" }
+                require(Sim.faulted(case).voltageTripped && Sim.afterWindow(case).let { it.gridConnected && it.terminalV < case.sim.tripVoltageV && it.pvPowerW > 0 && it.exportW > 0 }) { "${case.id}: the repair brings the inverter below the limit and running" }
                 // The hint promises the same light after the repair.
                 require(case.sim.afterIrradianceWm2 < 0 || case.sim.afterIrradianceWm2 == case.sim.irradianceWm2) { "${case.id}: the repair is verified at the same light" }
                 // A stop shown on the bench (pre-stop output) is a daylight dropout, the same stop the overlap rule checks.
                 for (s in f.slots) require(s.preTripW == 0 || (s.pvPowerW == 0 && s.lightWm2 >= DAY_WM2)) { "${case.id} ${s.id}: a stop with pre-stop output is a daylight dropout" }
-                // A 0 W time that isn't a stop is before the start light; otherwise the bench would show an unexplained 0 W.
+                // The voltage trace has no dark times: a 0 W time is a daylight stop, or the bench would show an unexplained 0 W.
                 for (s in f.slots) require(s.pvPowerW > 0 || s.preTripW > 0) { "${case.id} ${s.id}: a 0 W time on the voltage trace is a daylight stop ($DAY_WM2 W/m² or more) with pre-stop output" }
                 require(hm(case.sim.afterTimeLabel) - hm(case.sim.timeLabel) >= AVG_CLEAR_MIN) { "${case.id}: the verify time must clear the stop's averaging window" }
                 // A running time's averaging window must not include a stop and its reconnect.
                 for (r in f.slots.filter { it.pvPowerW > 0 || it.preTripW > 0 }) for (d in f.slots.filter { it.pvPowerW == 0 && it.day == r.day && it.lightWm2 >= DAY_WM2 && it.id != r.id })
                     require(hm(r.time) - hm(d.time) !in 0 until AVG_CLEAR_MIN) { "${case.id} ${r.id}: its 10-minute window overlaps the ${d.time} stop" }
+                // The text quotes the sim ({meterV}, {riseV}, {time}): it must be the logged stops' numbers.
+                for (s in f.slots.filter { it.preTripW > 0 }) require(s.meterV == case.sim.gridVoltageV) { "${case.id} ${s.id}: a stop's meter reading is the sim's grid voltage" }
+                require(f.slots.any { it.time == case.sim.timeLabel && it.preTripW == case.sim.pvPowerW && it.lightWm2 == case.sim.irradianceWm2 }) { "${case.id}: the inspected stop is a logged stop at the sim's output and light" }
             }
         }
         if (f.kind in SLOT_KINDS) {
@@ -1469,7 +1476,8 @@ object Field {
         val normals = xs.filter { !it.low }
         for (r in xs.filter { it.low }.groupBy { it.time }.values) for (a in r) for (b in r) {
             if (a.day == b.day) continue
-            val n = normals.firstOrNull { matches(a, it) && matches(b, it) } ?: continue
+            // The normal time matches both dips' light and gave more than either: "same light, less output".
+            val n = normals.firstOrNull { matches(a, it) && matches(b, it) && it.pvW > a.pvW && it.pvW > b.pvW } ?: continue
             return Triple(a, b, n)
         }
         return null

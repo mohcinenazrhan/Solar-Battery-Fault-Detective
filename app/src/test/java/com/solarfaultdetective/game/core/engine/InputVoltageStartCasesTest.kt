@@ -254,8 +254,25 @@ class InputVoltageStartCasesTest {
         rejects(c19.copy(sim = c19.sim.copy(irradianceWm2 = 810)), "matches the logged reading")
         rejects(c20.copy(field = c20.field!!.copy(interpretations = c20.field!!.interpretations.map { it.copy(correct = false) })), "exactly one correct")
         rejects(c20.copy(field = c20.field!!.copy(interpretations = c20.field!!.interpretations + c20.field!!.interpretations.last())), "exactly one correct")
-        rejects(c20.copy(sim = c20.sim.copy(afterGridConnected = false, backupCircuit = true, fixedRiseV = 5)), "below the limit and running")
+        rejects(c20.copy(sim = c20.sim.copy(afterGridConnected = false, backupCircuit = true)), "below the limit and running")
+        rejects(c20.copy(sim = c20.sim.copy(afterPvPowerW = 400)), "below the limit and running")
+        rejects(c19.copy(sim = c19.sim.copy(afterGridConnected = false)), "restores Input 2 and delivered output")
+        rejects(c20.copy(sim = c20.sim.copy(gridVoltageV = 249, cableRiseV = 4)), "the sim's grid voltage")
+        rejects(c20.copy(field = c20.field!!.copy(interpretations = emptyList())), "needs its answers")
         rejects(c19.copy(sim = c19.sim.copy(gridConnected = false)), "matches the logged reading")
+        val ints = c20.field!!.interpretations
+        rejects(c20.copy(field = c20.field!!.copy(interpretations = ints.mapIndexed { i, it -> if (i == 1) it.copy(correct = true) else it })), "exactly one correct")
+        rejects(c20.copy(field = c20.field!!.copy(interpretations = ints.mapIndexed { i, it -> if (i == 2) it.copy(label = ints[1].label) else it })), "exactly one correct")
+        rejects(c20.copy(sim = c20.sim.copy(gridVoltageV = 247, cableRiseV = 6)), "the sim's grid voltage")
+        rejects(c20.copy(sim = c20.sim.copy(pvPowerW = 4700)), "inspected stop")
+        // C10: two dips at one time, but no normal time matches both lights: refused with its own message.
+        val c10b = loadCase("c10_the_hidden_shade.json").let { c -> c.copy(field = c.field!!.copy(slots = c.field!!.slots.map { if (it.id == "tue-1215") it.copy(lightWm2 = 950) else it })) }
+        val dips = listOf("mon-1215", "tue-1215", "mon-1030").fold(started(c10b)) { st, id -> run(c10b, st, Intent.FieldAdjust(id), Intent.FieldLog) }
+        assertTrue(Field.verdict(c10b, dips).text, Field.verdict(c10b, dips).text.contains("aren't both at light matching a normal time"))
+        // Dips that out-produce the "normal" time are not "less output".
+        val c10c = loadCase("c10_the_hidden_shade.json").let { c -> c.copy(field = c.field!!.copy(slots = c.field!!.slots.map { if (it.id == "mon-1030") it.copy(pvPowerW = 1600, stringW = listOf(800, 800)) else it })) }
+        val st10 = listOf("mon-1215", "tue-1215", "mon-1030").fold(started(c10c)) { st, id -> run(c10c, st, Intent.FieldAdjust(id), Intent.FieldLog) }
+        assertFalse(Field.verdict(c10c, st10).ok)
         val c01 = loadCase("c01_no_sun_no_solar.json")
         assertFalse(c01.field!!.interpretations.any { it.feedback.contains("{afterPvKw}") || it.feedback.contains("{afterIrr}") })
         rejects(c01.copy(field = c01.field!!.copy(slots = c01.field!!.slots.filter { it.lightWm2 > 0 })), "no two or three logged times")

@@ -594,12 +594,12 @@ object Sim {
             }
             INPUT_SPLIT -> {
                 fun line(v: SimView) = "Input 1 ${v.input1W} W · Input 2 ${v.input2W} W"
-                Reading("Inverter inputs", line(b), line(a), b.input2W == 0 && a.input2W > 0 && a.input1W > 0, role)
+                Reading("Inverter inputs", line(b), line(a), b.input2W == 0 && a.input2W > 0 && a.input1W > 0 && a.pvPowerW > b.pvPowerW, role)
             }
             TERMINAL_VOLTAGE -> {
                 val t = case.sim.tripVoltageV
                 fun line(v: SimView) = "${v.terminalV} V, 10-minute average ${if (v.voltageTripped) "just before it stopped" else "while exporting"} (limit $t V) · ${if (v.voltageTripped) "output at the stop" else "output"} ${v.pvPowerW} W"
-                Reading("Inverter AC voltage", line(b), line(a), t > 0 && b.terminalV >= t && a.terminalV < t && a.pvPowerW > 0, role)
+                Reading("Inverter AC voltage", line(b), line(a), t > 0 && b.terminalV >= t && a.terminalV < t && a.pvPowerW > 0 && a.exportW > 0, role)
             }
             CABLE_RISE -> Reading(
                 "Meter to inverter, 10-minute averages", "${b.params.gridVoltageV} V → ${b.terminalV} V (+${b.riseV} V) ${if (b.voltageTripped) "just before it stopped" else "while exporting"}",
