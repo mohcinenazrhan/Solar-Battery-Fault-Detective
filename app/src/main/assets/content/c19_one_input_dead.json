@@ -25,12 +25,12 @@
     "question": "Compare each input with the light in your readings. What do they show?",
     "stringLabels": ["Input 1", "Input 2"],
     "interpretations": [
-      {"id": "ONE_DEAD", "label": "One input gives nothing at any light; the other follows the light", "correct": true,
+      {"id": "ONE_DEAD", "label": "At every reading you logged, one input gives nothing and the other follows the light", "correct": true,
        "feedback": "Right."},
       {"id": "BOTH_FOLLOW", "label": "Both inputs rise and fall with the light", "correct": false,
        "feedback": "Check your log: Input 2 read 0 W at every time you logged, at weak and strong light alike."},
-      {"id": "SOME_HOURS", "label": "Input 2 drops out only at some times of day", "correct": false,
-       "feedback": "Check your log: Input 2 read 0 W at every time you logged, not only at some of them."},
+      {"id": "IN2_BRIGHT", "label": "Input 2 gives power at the brighter time you logged", "correct": false,
+       "feedback": "Check your log: Input 2 read 0 W at every time you logged, the brighter one included."},
       {"id": "BOTH_HALF", "label": "Both inputs give about half of what they should", "correct": false,
        "feedback": "Check your log: Input 1 gave real output that rose with the light, and Input 2 gave 0 W."}
     ],

@@ -182,10 +182,24 @@ class InputVoltageStartCasesTest {
         // C20 per-slot rules hold even when another pair still proves the comparison.
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(meterV = 0) else it }, "meter and inverter voltages")
         rejects(withSlots(c20) { if (it.id == "t1120") it.copy(preTripW = 0) else it }, "pre-stop output")
-        // The loader goes through parse.
-        val dataSrc = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
-            .resolve("com/solarfaultdetective/game/core/data/Data.kt").readText()
-        assertTrue(dataSrc.substringAfter("fun loadAll").substringBefore("\n\n").contains("parse("))
+        // The production load path validates: a broken C21 asset fails it with the rule's message.
+        val assets = listOf("src/main/assets", "app/src/main/assets").map { java.io.File(it) }.first { it.exists() }
+        assertEquals(22, ScenarioLoader.loadWith { assets.resolve(it).readText() }.size)
+        val bad = assertThrows(IllegalArgumentException::class.java) {
+            ScenarioLoader.loadWith { p -> assets.resolve(p).readText().let { if ("c21" in p) it.replace("\"isoKohm\": 1600", "\"isoKohm\": 80") else it } }
+        }
+        assertTrue(bad.message, bad.message!!.contains("at or above the limit"))
+        // Each half of the weather rule, and each C20 running-time rule, on its own.
+        rejects(withSlots(c21) { if (it.id == "tue-0830") it.copy(weather = "Heavy dew") else it }, "wait damp and run dry")
+        rejects(withSlots(c21) { if (it.id == "mon-0830") it.copy(weather = "Clear") else it }, "wait damp and run dry")
+        rejects(withSlots(c21) { if (it.id == "thu-1200") it.copy(isoKohm = 80) else it }, "at or above the limit")
+        rejects(withSlots(c20) { if (it.id == "t1530") it.copy(inverterV = 245) else it }, "meter and inverter voltages")
+        rejects(withSlots(c20) { if (it.id == "t1530") it.copy(preTripW = 3000) else it }, "no pre-stop output")
+        rejects(withSlots(c20) { if (it.id == "t1530") it.copy(meterV = 249, inverterV = 253) else it }, "below the limit")
+        // Below daylight, a 0 W time needs no pre-stop output.
+        Field.validate(c20.copy(field = c20.field!!.copy(slots = c20.field!!.slots + FieldSlot("t0600", "Sat", "06:00", 100, 0, meterV = 245, inverterV = 245))))
+        // C21's {isoK} today matches last Monday's logged reading the history quotes.
+        assertEquals(c21.sim.isoKohm, c21.field!!.slots.single { it.id == "mon-0830" }.isoKohm)
         // The practice cue asks for the comparison the bench accepts.
         val cue = com.solarfaultdetective.game.feature.home.handsOnCue(FieldKind.VOLTAGE_TRACE)
         assertTrue(cue, cue.contains("lower output") && !cue.contains("matching light"))

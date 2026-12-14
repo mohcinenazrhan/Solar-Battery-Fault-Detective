@@ -242,6 +242,8 @@ object Field {
     const val START_WM2 = 100
     /** C21: the weather note for a dry morning. */
     const val DRY = "Dry"
+    /** C21: weather notes that count as damp for a missed start. */
+    val DAMP = setOf("Heavy dew", "Fog", "Rain", "Drizzle")
     /** C20: a running reading's meter-to-inverter gap must be at least this much smaller than the dropout's to show the gap grows with output. */
     const val VOLT_GAP_STEP = 2
     /** C01: a sample at or below this light is dark; at or above [DAY_WM2] it is real daylight. Dawn and dusk count as neither. */
@@ -1331,6 +1333,9 @@ object Field {
             require(s.lightWm2 < START_WM2 || s.isoKohm > 0) { "${case.id} ${s.id}: a daylight start needs its insulation reading" }
             require(s.lightWm2 >= START_WM2 || (s.pvPowerW == 0 && s.isoKohm == 0)) { "${case.id} ${s.id}: below the start light there is no output and no start check" }
             require(s.weather.isNotBlank()) { "${case.id} ${s.id}: the start log shows the weather" }
+            if (s.lightWm2 >= START_WM2) require((s.pvPowerW > 0) == (s.isoKohm >= case.sim.isoLimitKohm)) {
+                "${case.id} ${s.id}: in daylight it runs exactly when the start reading is at or above the limit"
+            }
         }
         if (f.kind == FieldKind.VOLTAGE_TRACE || f.kind == FieldKind.START_LOG) {
             val all = f.slots.mapNotNull { sampleAt(case, it.id) }
@@ -1339,11 +1344,12 @@ object Field {
             if (f.kind == FieldKind.START_LOG) for (a in all) for (b in all) if (startVerdict(listOf(a, b)).ok) {
                 val (w, r) = if (a.pvW == 0) a to b else b to a
                 // The weather distractor's feedback says it was damp while waiting and dry while running.
-                require(w.weather != DRY && r.weather == DRY) { "${case.id} ${w.key}/${r.key}: an accepted pair must wait damp and run dry" }
+                require(w.weather in DAMP && r.weather == DRY) { "${case.id} ${w.key}/${r.key}: an accepted pair must wait damp and run dry" }
             }
             if (f.kind == FieldKind.VOLTAGE_TRACE) for (s in all) {
                 require(s.meterV > 0 && s.inverterV >= s.meterV) { "${case.id} ${s.key}: every trace time needs meter and inverter voltages" }
                 require(s.pvW > 0 || s.lightWm2 < DAY_WM2 || s.preTripW > 0) { "${case.id} ${s.key}: a dropout needs its pre-stop output" }
+                if (s.pvW > 0) require(s.inverterV < s.tripV && s.preTripW == 0) { "${case.id} ${s.key}: a running time is below the limit and has no pre-stop output" }
             }
         }
     }
