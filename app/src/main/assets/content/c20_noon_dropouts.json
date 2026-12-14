@@ -77,7 +77,7 @@
      "meaning": "In the last average before each dropout, near full output, the meter read 248 V and the inverter 253 V. At 08:30, at 1600 W, they read 246 V and 248 V."}
   ],
   "observations": [
-    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Supply at the meter", "text": "The meter's logged 10-minute average just before the {time} stop: {meterV} V AC, the same window as the inverter's last average. Inverter grid status now: {grid}.", "clue": "METER_BELOW"},
+    {"id": "grid_multimeter", "hotspot": "grid", "tool": "multimeter", "title": "Supply at the meter", "text": "The meter's logged 10-minute average just before the {time} stop: {meterV} V AC, the same window as the inverter's last average. Utility supply at the meter now: {grid}.", "clue": "METER_BELOW"},
     {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter AC voltage", "text": "Inverter display: {inverter}. Its 10-minute average at its AC terminals, in the same window just before the {time} stop: {termV} V.", "clue": "RISE_ON_CABLE"},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code) at {time} today. Yesterday the same event at 11:20, 12:40 and 13:10, each followed by a reconnect about five minutes later.", "clue": "RECONNECTS"},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "AC cable run", "text": "The inverter sits in the garage. Its AC cable runs about 35 m to the meter, in a light cable size, with the house load tapped off near the meter.", "clue": "LONG_RUN"},

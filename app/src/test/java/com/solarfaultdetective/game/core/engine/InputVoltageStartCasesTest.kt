@@ -198,7 +198,7 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(preTripW = 3000) else it }, "no pre-stop output")
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(meterV = 249, inverterV = 253) else it }, "below the limit")
         // Below daylight, a 0 W time needs no pre-stop output.
-        Field.validate(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0600", "Sat", "06:00", 100, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)))
+        Field.validate(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0600", "Sat", "06:00", 50, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)))
         // Each direction of the C21 daylight rule, and each C20 dropout rule, on its own; the stop window; C19's dead input.
         rejects(withSlots(c21) { if (it.id == "wed-0815") it.copy(isoKohm = 500) else it }, "at or above the limit")
         rejects(withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 252) else it }, "inverter at the limit")
@@ -210,7 +210,7 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c19) { if (it.id == "mon-0830") it.copy(stringW = listOf(560, 20)) else it }, "same input is dead")
         rejects(withSlots(c19) { it.copy(stringW = listOf(0, 0)) }, "same input is dead")
         rejects(withSlots(c19) { if (it.id == "tue-1630") it.copy(stringW = listOf(0, 0), pvPowerW = 0) else it }, "working input gives power")
-        rejects(withSlots(c19) { it.copy(stringW = listOf(500, 0), pvPowerW = 500) }, "more power at every brighter time")
+        rejects(withSlots(c19) { if (it.id == "mon-1300") it else it.copy(stringW = listOf(500, 0), pvPowerW = 500) }, "more power at every brighter time")
         rejects(withSlots(c19) { if (it.id == "mon-1000") it.copy(pvPowerW = 1000) else it }, "sum of its inputs")
         rejects(c19.copy(field = c19.field!!.copy(stringLabels = listOf("Input 1"))), "names both inputs")
         // A middle reading that falls with more light is refused, even with the dimmest and brightest in order.
@@ -245,6 +245,16 @@ class InputVoltageStartCasesTest {
         rejects(c20.copy(field = c20.field!!.copy(slots = (c20.field!!.slots + FieldSlot("t1235", "Sat", "12:35", 299, 0, preTripW = 1580, meterV = 248, inverterV = 253)).sortedBy { it.time })), "daylight dropout")
         rejects(withSlots(c19) { it.copy(stringW = it.stringW.reversed()) }.let { it.copy(sim = it.sim.copy(openInputPercent = 0)) }, "open Input 2")
         rejects(c19.copy(sim = c19.sim.copy(openInputPercent = 100)), "open Input 2")
+        rejects(c19.copy(sim = c19.sim.copy(openInputPercent = 0)), "open Input 2")
+        rejects(c19.copy(sim = c19.sim.copy(openInputPercent = 25)), "matches the logged reading")
+        rejects(c20.copy(sim = c20.sim.copy(fixedRiseV = 5)), "below the limit and running")
+        rejects(withSlots(c21) { if (it.id == "tue-0830") it.copy(time = "8:30") else it }, "must be HH:MM")
+        assertTrue(c20.observations.single { it.id == "grid_multimeter" }.text.contains("Utility supply at the meter now"))
+        // Older timelines: a bench whose slots can't earn the clue is refused (C10 without a second day).
+        val c10 = loadCase("c10_the_hidden_shade.json")
+        rejects(c10.copy(field = c10.field!!.copy(slots = c10.field!!.slots.filter { it.day == c10.field!!.slots.first().day })), "no two or three logged times")
+        rejects(c20.copy(sim = c20.sim.copy(afterTimeLabel = "24:00")), "must be HH:MM")
+        rejects(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0700", "Sat", "07:00", 200, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)), "0 W at start light")
         // A pre-stop average must clear an earlier stop too: 12:40 then 12:50.
         rejects(withSlots(c20) { if (it.id == "t1310") it.copy(time = "12:50") else it }, "overlaps the 12:40 stop")
         assertTrue(Sim.reading(c20, c20.checks.single { it.id == "TERMINAL_VOLTAGE" }).let { it.before.contains("10-minute average") && it.after.contains("10-minute average") })
@@ -324,7 +334,7 @@ class InputVoltageStartCasesTest {
         assertTrue(r.before, r.before.contains("10-minute average just before it stopped"))
         assertTrue(r.after, r.after.contains("10-minute average while exporting"))
         assertTrue(r.before, r.before.contains("output at the stop 0 W"))
-        assertTrue(Sim.reading(c20, c20.checks.single { it.id == Sim.CABLE_RISE }).label.contains("10-minute averages"))
+        Sim.reading(c20, c20.checks.single { it.id == Sim.CABLE_RISE }).let { assertTrue(it.label.contains("10-minute averages") && it.before.endsWith("just before it stopped") && it.after.endsWith("while exporting")) }
     }
 
     @Test fun startReadingIsConstantWhileRunningOnADay() {

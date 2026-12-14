@@ -453,8 +453,7 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
     if (cur.tripV > 0) {
         Spacer(Modifier.height(8.dp))
         ReadoutRow(
-            (if (cur.preTripW > 0) "10-minute average before the stop: output ${cur.preTripW} watts, " else "10-minute averages: ") +
-                "meter ${cur.meterV} volts, inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
+            voltageReadoutDescription(cur.preTripW, cur.meterV, cur.inverterV, cur.tripV), big,
             // Every voltage-trace slot shows four cells, so the layout doesn't jump while scrubbing.
             Triple("BEFORE STOP", if (cur.preTripW > 0) kw(cur.preTripW) else "—", if (cur.preTripW > 0) Palette.Text else Palette.Muted),
             Triple("METER", "${cur.meterV} V", Palette.Text),
@@ -462,7 +461,7 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
             Triple("TRIP LIMIT", "${cur.tripV} V", Palette.Muted),
         )
         Text(
-            if (cur.preTripW > 0) "Before stop, meter and inverter: 10-minute averages before the stop." else "Meter and inverter: 10-minute averages.",
+            voltageReadoutCaption(cur.preTripW),
             color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { },
         )
     }
@@ -1276,7 +1275,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
         return
     }
     // C20 rows carry their averaging window, too long for a third of the row: stack them at every scale.
-    val big = LocalDensity.current.fontScale >= 1.3f || f.kind == FieldKind.VOLTAGE_TRACE
+    val big = stackLoggedRows(LocalDensity.current.fontScale, f.kind)
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).panel(Radius.Medium).padding(horizontal = 12.dp, vertical = 4.dp)) {
         rows.forEachIndexed { i, r ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.LineSoft))
@@ -1454,3 +1453,15 @@ internal fun outputWords(kind: FieldKind, preTripW: Int): OutputWords = when {
 internal fun voltageRowDetail(lightWm2: Int, preTripW: Int, meterV: Int, inverterV: Int): String =
     if (preTripW > 0) "$lightWm2 W/m² · 10-min average before the stop: $preTripW W, meter $meterV V, inverter $inverterV V"
     else "$lightWm2 W/m² · 10-min average: meter $meterV V, inverter $inverterV V"
+
+/** C20 live readout, spoken: which window the output and voltages average. */
+internal fun voltageReadoutDescription(preTripW: Int, meterV: Int, inverterV: Int, tripV: Int): String =
+    (if (preTripW > 0) "10-minute average before the stop: output $preTripW watts, " else "10-minute averages: ") +
+        "meter $meterV volts, inverter AC voltage $inverterV volts. Trip limit, a fixed setting: $tripV volts"
+
+/** C20 live readout caption under the four cells. */
+internal fun voltageReadoutCaption(preTripW: Int): String =
+    if (preTripW > 0) "Before stop, meter and inverter: 10-minute averages before the stop." else "Meter and inverter: 10-minute averages."
+
+/** Logged rows stack at large text, and always on the voltage trace, whose rows carry their averaging window. */
+internal fun stackLoggedRows(fontScale: Float, kind: FieldKind): Boolean = fontScale >= 1.3f || kind == FieldKind.VOLTAGE_TRACE

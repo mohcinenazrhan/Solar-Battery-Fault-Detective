@@ -602,8 +602,8 @@ object Sim {
                 Reading("Inverter AC voltage", line(b), line(a), t > 0 && b.terminalV >= t && a.terminalV < t && a.pvPowerW > 0, role)
             }
             CABLE_RISE -> Reading(
-                "Meter to inverter, 10-minute averages while exporting", "${b.params.gridVoltageV} V → ${b.terminalV} V (+${b.riseV} V)",
-                "${a.params.gridVoltageV} V → ${a.terminalV} V (+${a.riseV} V)", a.riseV < b.riseV, role,
+                "Meter to inverter, 10-minute averages", "${b.params.gridVoltageV} V → ${b.terminalV} V (+${b.riseV} V) ${if (b.voltageTripped) "just before it stopped" else "while exporting"}",
+                "${a.params.gridVoltageV} V → ${a.terminalV} V (+${a.riseV} V) ${if (a.voltageTripped) "just before it stopped" else "while exporting"}", a.riseV < b.riseV, role,
             )
             INSULATION_STATE -> {
                 val lim = case.sim.isoLimitKohm
