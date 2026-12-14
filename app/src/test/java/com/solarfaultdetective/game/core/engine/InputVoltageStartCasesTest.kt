@@ -198,7 +198,7 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(preTripW = 3000) else it }, "no pre-stop output")
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(meterV = 249, inverterV = 253) else it }, "below the limit")
         // Below daylight, a 0 W time needs no pre-stop output.
-        Field.validate(c20.copy(field = c20.field!!.copy(slots = c20.field!!.slots + FieldSlot("t0600", "Sat", "06:00", 100, 0, meterV = 245, inverterV = 245))))
+        Field.validate(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0600", "Sat", "06:00", 100, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)))
         // Each direction of the C21 daylight rule, and each C20 dropout rule, on its own; the stop window; C19's dead input.
         rejects(withSlots(c21) { if (it.id == "wed-0815") it.copy(isoKohm = 500) else it }, "at or above the limit")
         rejects(withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 252) else it }, "inverter at the limit")
@@ -222,7 +222,7 @@ class InputVoltageStartCasesTest {
         rejects(c19.copy(field = c19.field!!.copy(stringLabels = emptyList())), "names both inputs")
         rejects(c19.copy(field = c19.field!!.copy(stringLabels = listOf("Input 1", " "))), "names both inputs")
         rejects(withSlots(c19) { it.copy(stringW = it.stringW.reversed()) }, "simulator's open Input 2")
-        // Equal-light readings: the verdict doesn't depend on logging order.
+        // Equal-light readings: validate refuses them (below), but the verdict must still not depend on logging order.
         val tie = withSlots(c19) { when (it.id) { "mon-1000" -> it.copy(stringW = listOf(500, 0), pvPowerW = 500); "tue-0900" -> it.copy(lightWm2 = 520, stringW = listOf(1000, 0), pvPowerW = 1000); else -> it } }
         for (order in listOf(listOf("mon-0830", "mon-1000", "tue-0900", "mon-1300"), listOf("mon-0830", "tue-0900", "mon-1000", "mon-1300"))) {
             val st = order.fold(started(tie)) { st, id -> run(tie, st, Intent.FieldAdjust(id), Intent.FieldLog) }
@@ -235,6 +235,16 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c19) { if (it.id == "tue-0900") it.copy(lightWm2 = 520, stringW = listOf(1170, 0), pvPowerW = 1170) else it }, "its own light level")
         rejects(c20.copy(sim = c20.sim.copy(afterTimeLabel = "13:20")), "verify time must clear")
         rejects(withSlots(c19) { if (it.id == "tue-1630") it.copy(id = "mon-0830") else it }, "its own id")
+        rejects(withSlots(c19) { if (it.id == "tue-1630") it.copy(id = " ") else it }, "its own id")
+        rejects(withSlots(c19) { if (it.id == "tue-1630") it.copy(day = "Tue", time = "09:00") else it }, "its own day and time")
+        rejects(withSlots(c19) { if (it.id == "mon-1000") it.copy(time = "07:00") else it }, "time order")
+        rejects(withSlots(c19) { if (it.id == "mon-1000") it.copy(time = "10h") else it }, "must be HH:MM")
+        rejects(c20.copy(sim = c20.sim.copy(afterTimeLabel = "1:25 pm")), "must be HH:MM")
+        rejects(c20.copy(sim = c20.sim.copy(afterTimeLabel = "13:75")), "must be HH:MM")
+        rejects(c20.copy(sim = c20.sim.copy(afterIrradianceWm2 = 600, afterPvPowerW = 3180)), "same light")
+        rejects(c20.copy(field = c20.field!!.copy(slots = (c20.field!!.slots + FieldSlot("t1235", "Sat", "12:35", 299, 0, preTripW = 1580, meterV = 248, inverterV = 253)).sortedBy { it.time })), "daylight dropout")
+        rejects(withSlots(c19) { it.copy(stringW = it.stringW.reversed()) }.let { it.copy(sim = it.sim.copy(openInputPercent = 0)) }, "open Input 2")
+        rejects(c19.copy(sim = c19.sim.copy(openInputPercent = 100)), "open Input 2")
         // A pre-stop average must clear an earlier stop too: 12:40 then 12:50.
         rejects(withSlots(c20) { if (it.id == "t1310") it.copy(time = "12:50") else it }, "overlaps the 12:40 stop")
         assertTrue(Sim.reading(c20, c20.checks.single { it.id == "TERMINAL_VOLTAGE" }).let { it.before.contains("10-minute average") && it.after.contains("10-minute average") })
@@ -257,7 +267,7 @@ class InputVoltageStartCasesTest {
         // The stop window's edges: a 10-minute window plus the five-minute reconnect; 14 minutes after a stop overlaps it; 15 after, or before the stop, is clear.
         rejects(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:34") else it }, "overlaps the 11:20 stop")
         Field.validate(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:35") else it })
-        Field.validate(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:15") else it })
+        Field.validate(c20.copy(field = c20.field!!.copy(slots = c20.field!!.slots.map { if (it.id == "t1140") it.copy(time = "11:15") else it }.sortedBy { it.time })))
         // A 10-minute-average trip acts when the average reaches the limit, so a dropout's last average is the limit itself.
         rejects(withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 254) else it }, "inverter at the limit")
         // The guide quotes the same slots as the log.
@@ -313,6 +323,8 @@ class InputVoltageStartCasesTest {
         val r = Sim.reading(c20, c20.checks.single { it.id == Sim.TERMINAL_VOLTAGE })
         assertTrue(r.before, r.before.contains("10-minute average just before it stopped"))
         assertTrue(r.after, r.after.contains("10-minute average while exporting"))
+        assertTrue(r.before, r.before.contains("output at the stop 0 W"))
+        assertTrue(Sim.reading(c20, c20.checks.single { it.id == Sim.CABLE_RISE }).label.contains("10-minute averages"))
     }
 
     @Test fun startReadingIsConstantWhileRunningOnADay() {

@@ -453,13 +453,17 @@ private fun TimeBench(case: CaseDef, f: FieldDef, state: MissionState, showScene
     if (cur.tripV > 0) {
         Spacer(Modifier.height(8.dp))
         ReadoutRow(
-            (if (cur.preTripW > 0) "Last average before the stop: output ${cur.preTripW} watts, " else "") +
+            (if (cur.preTripW > 0) "10-minute average before the stop: output ${cur.preTripW} watts, " else "10-minute averages: ") +
                 "meter ${cur.meterV} volts, inverter AC voltage ${cur.inverterV} volts, trip limit ${cur.tripV} volts", big,
             // Every voltage-trace slot shows four cells, so the layout doesn't jump while scrubbing.
             Triple("BEFORE STOP", if (cur.preTripW > 0) kw(cur.preTripW) else "—", if (cur.preTripW > 0) Palette.Text else Palette.Muted),
             Triple("METER", "${cur.meterV} V", Palette.Text),
             Triple("INVERTER AC", "${cur.inverterV} V", if (cur.inverterV >= cur.tripV) Palette.Coral else Palette.Text),
             Triple("TRIP LIMIT", "${cur.tripV} V", Palette.Muted),
+        )
+        Text(
+            if (cur.preTripW > 0) "Before stop, meter and inverter: 10-minute averages before the stop." else "Meter and inverter: 10-minute averages.",
+            color = Palette.Muted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { },
         )
     }
     if (cur.isoLimit > 0) {
@@ -1271,7 +1275,8 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
         Text(emptyLogHint(f.kind), color = Palette.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         return
     }
-    val big = LocalDensity.current.fontScale >= 1.3f
+    // C20 rows carry their averaging window, too long for a third of the row: stack them at every scale.
+    val big = LocalDensity.current.fontScale >= 1.3f || f.kind == FieldKind.VOLTAGE_TRACE
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).panel(Radius.Medium).padding(horizontal = 12.dp, vertical = 4.dp)) {
         rows.forEachIndexed { i, r ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.LineSoft))

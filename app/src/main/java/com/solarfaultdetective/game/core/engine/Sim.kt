@@ -598,11 +598,11 @@ object Sim {
             }
             TERMINAL_VOLTAGE -> {
                 val t = case.sim.tripVoltageV
-                fun line(v: SimView) = "${v.terminalV} V, 10-minute average ${if (v.voltageTripped) "just before it stopped" else "while exporting"} (limit $t V) · output ${v.pvPowerW} W"
+                fun line(v: SimView) = "${v.terminalV} V, 10-minute average ${if (v.voltageTripped) "just before it stopped" else "while exporting"} (limit $t V) · ${if (v.voltageTripped) "output at the stop" else "output"} ${v.pvPowerW} W"
                 Reading("Inverter AC voltage", line(b), line(a), t > 0 && b.terminalV >= t && a.terminalV < t && a.pvPowerW > 0, role)
             }
             CABLE_RISE -> Reading(
-                "Meter to inverter", "${b.params.gridVoltageV} V → ${b.terminalV} V (+${b.riseV} V)",
+                "Meter to inverter, 10-minute averages while exporting", "${b.params.gridVoltageV} V → ${b.terminalV} V (+${b.riseV} V)",
                 "${a.params.gridVoltageV} V → ${a.terminalV} V (+${a.riseV} V)", a.riseV < b.riseV, role,
             )
             INSULATION_STATE -> {

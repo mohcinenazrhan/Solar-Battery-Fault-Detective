@@ -23,8 +23,12 @@ class ProjectFilesTest {
         val agents = File(root, ".agents/skills").listFiles()!!.filter { File(it, "SKILL.md").exists() }.map { it.name }.sorted()
         assertEquals(claude, agents)
         for (n in claude) {
-            fun text(dir: String) = File(root, "$dir/skills/$n/SKILL.md").readText().replace("\r\n", "\n")
-            assertEquals(n, text(".claude").replace("CLAUDE.md", "AGENTS.md"), text(".agents"))
+            fun files(dir: String) = File(root, "$dir/skills/$n").walk().filter { it.isFile }.map { it.relativeTo(File(root, "$dir/skills/$n")).invariantSeparatorsPath }.sorted().toList()
+            assertEquals(n, files(".claude"), files(".agents"))
+            for (p in files(".claude")) {
+                fun text(dir: String) = File(root, "$dir/skills/$n/$p").readText().replace("\r\n", "\n")
+                assertEquals("$n/$p", text(".claude").replace("CLAUDE.md", "AGENTS.md"), text(".agents"))
+            }
         }
     }
 

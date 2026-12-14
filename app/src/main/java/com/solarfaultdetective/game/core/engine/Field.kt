@@ -1333,7 +1333,12 @@ object Field {
     fun validate(case: CaseDef) {
         val f = case.field ?: return
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
-        if (f.kind in SLOT_KINDS) require(f.slots.none { it.id.isBlank() } && f.slots.map { it.id }.distinct().size == f.slots.size) { "${case.id}: every slot needs its own id" }
+        if (f.kind in SLOT_KINDS) {
+            require(f.slots.none { it.id.isBlank() } && f.slots.map { it.id }.distinct().size == f.slots.size) { "${case.id}: every slot needs its own id" }
+            require(f.slots.map { it.day to it.time }.distinct().size == f.slots.size) { "${case.id}: every slot needs its own day and time" }
+            // Chips and the scrub slider follow slot order, so each day's times run forward.
+            for ((_, day) in f.slots.groupBy { it.day }) require(day.zipWithNext().all { (a, b) -> clockMinutes(case, a.time) < clockMinutes(case, b.time) }) { "${case.id}: each day's slots run in time order" }
+        }
         if (f.kind == FieldKind.INPUT_COMPARE) {
             require(f.slots.all { it.stringW.size == 2 }) { "${case.id}: every logged time reads both inputs" }
             val dead = (0..1).filter { i -> f.slots.all { it.stringW[i] == 0 } }
@@ -1344,7 +1349,7 @@ object Field {
             require(f.stringLabels == listOf("Input 1", "Input 2")) { "${case.id}: the bench names both inputs Input 1 and Input 2" }
             require(f.slots.map { it.lightWm2 }.distinct().size == f.slots.size) { "${case.id}: each logged time has its own light level" }
             // The simulator opens Input 2's string, and the case text names Input 2.
-            require(case.sim.openInputPercent <= 0 || dead[0] == 1) { "${case.id}: the logged dead input is the simulator's open Input 2" }
+            require(case.sim.openInputPercent in 1..99 && dead[0] == 1) { "${case.id}: the logged dead input is the simulator's open Input 2" }
             require(risesWithLight(f.slots.map { it.lightWm2 to it.stringW[1 - dead[0]] })) { "${case.id}: the working input gives more power at every brighter time" }
             val all = f.slots.mapNotNull { sampleAt(case, it.id) }
             require(all.any { a -> all.any { b -> inputVerdict(f, listOf(a, b)).ok } }) { "${case.id}: no pair of slots proves the comparison" }
@@ -1373,15 +1378,25 @@ object Field {
                 if (s.pvW == 0 && s.lightWm2 >= DAY_WM2) require(s.inverterV == s.tripV && s.meterV < s.tripV) { "${case.id} ${s.key}: a dropout has the inverter at the limit and the meter below it" }
             }
             if (f.kind == FieldKind.VOLTAGE_TRACE) {
-                fun hm(t: String) = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
+                fun hm(t: String) = clockMinutes(case, t)
+                // The hint promises the same light after the repair.
+                require(case.sim.afterIrradianceWm2 < 0 || case.sim.afterIrradianceWm2 == case.sim.irradianceWm2) { "${case.id}: the repair is verified at the same light" }
+                // A stop shown on the bench (pre-stop output) is a daylight dropout, the same stop the overlap rule checks.
+                for (s in f.slots) require(s.preTripW == 0 || (s.pvPowerW == 0 && s.lightWm2 >= DAY_WM2)) { "${case.id} ${s.id}: a stop with pre-stop output is a daylight dropout" }
                 require(hm(case.sim.afterTimeLabel) - hm(case.sim.timeLabel) >= AVG_CLEAR_MIN) { "${case.id}: the verify time must clear the stop's averaging window" }
                 // A running time's averaging window must not include a stop and its reconnect.
-                fun min(t: String) = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
                 for (r in f.slots.filter { it.pvPowerW > 0 || it.preTripW > 0 }) for (d in f.slots.filter { it.pvPowerW == 0 && it.day == r.day && it.lightWm2 >= DAY_WM2 && it.id != r.id })
-                    require(min(r.time) - min(d.time) !in 0 until AVG_CLEAR_MIN) { "${case.id} ${r.id}: its 10-minute window overlaps the ${d.time} stop" }
+                    require(hm(r.time) - hm(d.time) !in 0 until AVG_CLEAR_MIN) { "${case.id} ${r.id}: its 10-minute window overlaps the ${d.time} stop" }
             }
         }
     }
+    /** Minutes since midnight for an "HH:MM" time, refusing any other form with the case id. */
+    private fun clockMinutes(case: CaseDef, t: String): Int {
+        val ok = Regex("\\d{2}:\\d{2}").matches(t) && t.take(2).toInt() < 24 && t.takeLast(2).toInt() < 60
+        require(ok) { "${case.id}: time \"$t\" must be HH:MM" }
+        return t.take(2).toInt() * 60 + t.takeLast(2).toInt()
+    }
+
     /** (light, watts) readings: every reading at a brighter light gives more than every reading at a dimmer one, in any logging order. */
     private fun risesWithLight(xs: List<Pair<Int, Int>>): Boolean =
         xs.groupBy({ it.first }, { it.second }).toSortedMap().values.zipWithNext().all { (a, b) -> b.min() > a.max() }
