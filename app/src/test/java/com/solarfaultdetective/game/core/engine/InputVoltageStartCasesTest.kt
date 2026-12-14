@@ -209,12 +209,24 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c19) { it.copy(stringW = listOf(0)) }, "reads both inputs")
         rejects(withSlots(c19) { if (it.id == "mon-0830") it.copy(stringW = listOf(560, 20)) else it }, "same input is dead")
         rejects(withSlots(c19) { it.copy(stringW = listOf(0, 0)) }, "same input is dead")
-        rejects(withSlots(c19) { if (it.id == "mon-1000") it.copy(stringW = listOf(0, 0)) else it }, "working input gives power")
+        rejects(withSlots(c19) { if (it.id == "tue-1630") it.copy(stringW = listOf(0, 0), pvPowerW = 0) else it }, "working input gives power")
         rejects(withSlots(c19) { it.copy(stringW = listOf(500, 0), pvPowerW = 500) }, "no pair of slots proves")
+        rejects(withSlots(c19) { if (it.id == "mon-1000") it.copy(pvPowerW = 1000) else it }, "sum of its inputs")
+        rejects(c19.copy(field = c19.field!!.copy(stringLabels = listOf("Input 1"))), "names both inputs")
+        // A middle reading that falls with more light is refused, even with the dimmest and brightest in order.
+        val dip = withSlots(c19) { if (it.id == "mon-1000") it.copy(stringW = listOf(100, 0), pvPowerW = 100) else it }
+        val dipLog = listOf("mon-0830", "mon-1000", "mon-1300").fold(started(dip)) { st, id -> run(dip, st, Intent.FieldAdjust(id), Intent.FieldLog) }
+        assertFalse(Field.verdict(dip, dipLog).text, Field.verdict(dip, dipLog).ok)
+        // C20 dropouts sit at the sim's numbers, and its text never puts the inverter over the limit.
+        for (s in c20.field!!.slots.filter { it.pvPowerW == 0 }) {
+            assertEquals(c20.sim.gridVoltageV, s.meterV); assertEquals(c20.sim.gridVoltageV + c20.sim.cableRiseV, s.inverterV); assertEquals(c20.sim.tripVoltageV, s.inverterV)
+        }
+        val words = (c20.hypotheses.map { it.feedback } + c20.debrief).joinToString(" ")
+        assertFalse(words, words.contains("over it") || words.contains("above"))
         assertEquals("the dead input the text names is Input 2", 1, (0..1).single { i -> c19.field!!.slots.all { it.stringW[i] == 0 } })
-        // The stop window's edges: 11 minutes after a stop overlaps it; 12 after, or before the stop, is clear.
-        rejects(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:31") else it }, "overlaps the 11:20 stop")
-        Field.validate(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:32") else it })
+        // The stop window's edges: a 10-minute window plus the five-minute reconnect; 14 minutes after a stop overlaps it; 15 after, or before the stop, is clear.
+        rejects(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:34") else it }, "overlaps the 11:20 stop")
+        Field.validate(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:35") else it })
         Field.validate(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:15") else it })
         // A 10-minute-average trip acts when the average reaches the limit, so a dropout's last average is the limit itself.
         rejects(withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 254) else it }, "inverter at the limit")

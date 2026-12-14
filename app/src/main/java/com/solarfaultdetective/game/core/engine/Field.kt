@@ -243,7 +243,7 @@ object Field {
     /** C21: the weather note for a dry morning. */
     const val DRY = "Dry"
     /** C20: a running time this many minutes after a stop has a 10-minute window clear of the stop and its reconnect. */
-    const val AVG_CLEAR_MIN = 12
+    const val AVG_CLEAR_MIN = 15
     /** C21: weather notes that count as damp for a missed start. */
     val DAMP = setOf("Heavy dew", "Fog", "Rain", "Drizzle")
     /** C20: a running reading's meter-to-inverter gap must be at least this much smaller than the dropout's to show the gap grows with output. */
@@ -1292,7 +1292,9 @@ object Field {
         val dead = (0..1).firstOrNull { i -> split.all { it.stringW[i] == 0 } }
             ?: return no("Both inputs give output in your readings. Compare what each input gives across the light.")
         val live = 1 - dead
-        if (split.any { it.stringW[live] <= 0 } || hi.stringW[live] <= lo.stringW[live])
+        val byLight = split.sortedBy { it.lightWm2 }
+        if (split.any { it.stringW[live] <= 0 } || hi.stringW[live] <= lo.stringW[live] ||
+            byLight.zipWithNext().any { (a, b) -> b.lightWm2 > a.lightWm2 && b.stringW[live] <= a.stringW[live] })
             return no("The working input doesn't rise with the light in your readings yet. Log a weak-light and a strong-light time.")
         val names = f.stringLabels.ifEmpty { listOf("Input 1", "Input 2") }
         return Verdict(
@@ -1309,7 +1311,7 @@ object Field {
         val runs = xs.filter { it.pvW > 0 }
         if (drops.isEmpty()) return no("None of your readings is a dropout. Scrub to a time when output fell to 0 W in daylight.")
         if (runs.isEmpty()) return no("Every reading is a dropout. Log a time when the inverter was running, to compare.")
-        val good = drops.filter { it.tripV > 0 && it.preTripW > 0 && it.meterV in 1 until it.tripV && it.inverterV >= it.tripV }
+        val good = drops.filter { it.tripV > 0 && it.preTripW > 0 && it.meterV in 1 until it.tripV && it.inverterV == it.tripV }
         if (good.isEmpty()) return no("None of your dropouts shows the meter below the trip limit and the inverter at it. Compare other times.")
         val (d, r) = good.flatMap { d -> runs.filter { voltagePair(d, it) }.map { d to it } }.minByOrNull { it.second.pvW }
             ?: return no("Your running readings show about the same meter-to-inverter gap as the dropout. Log a running time with clearly lower output than before the stop.")
@@ -1335,7 +1337,9 @@ object Field {
             require(f.slots.all { it.stringW.size == 2 }) { "${case.id}: every logged time reads both inputs" }
             val dead = (0..1).filter { i -> f.slots.all { it.stringW[i] == 0 } }
             require(dead.size == 1) { "${case.id}: the same input is dead at every logged time" }
-            require(f.slots.all { it.lightWm2 < DAY_WM2 || it.stringW[1 - dead[0]] > 0 }) { "${case.id}: the working input gives power at every daylight time" }
+            require(f.slots.all { it.stringW[1 - dead[0]] > 0 }) { "${case.id}: the working input gives power at every logged time" }
+            require(f.slots.all { it.pvPowerW == it.stringW.sum() }) { "${case.id}: each time's output is the sum of its inputs" }
+            require(f.stringLabels.isEmpty() || f.stringLabels.size == 2) { "${case.id}: the bench names both inputs" }
             val all = f.slots.mapNotNull { sampleAt(case, it.id) }
             require(all.any { a -> all.any { b -> inputVerdict(f, listOf(a, b)).ok } }) { "${case.id}: no pair of slots proves the comparison" }
         }
