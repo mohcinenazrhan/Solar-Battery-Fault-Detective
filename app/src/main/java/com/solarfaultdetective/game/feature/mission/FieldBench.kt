@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -100,7 +101,13 @@ internal fun LogRefusalNote() {
     val refusal = LocalLogRefusal.current ?: return
     // The button may sit at the bottom edge: bring the note into view on every refused tap (focus stays on the button).
     val bring = remember { BringIntoViewRequester() }
-    LaunchedEffect(refusal.tap) { bring.bringIntoView() }
+    val view = LocalView.current
+    var shownTap by remember { mutableIntStateOf(refusal.tap) }
+    LaunchedEffect(refusal.tap) {
+        // The live region reads the note when it first appears; an identical repeat changes no text, so announce it.
+        if (refusal.tap != shownTap) { shownTap = refusal.tap; view.announceForAccessibility("Not conclusive yet. ${refusal.reason}") }
+        bring.bringIntoView()
+    }
     FeedbackPanel(
         "Not conclusive yet",
         Modifier.fillMaxWidth().padding(top = 8.dp).bringIntoViewRequester(bring).semantics { liveRegion = LiveRegionMode.Polite },

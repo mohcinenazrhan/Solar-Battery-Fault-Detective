@@ -542,7 +542,10 @@ class FinalChaptersCasesTest {
             lines.forEachIndexed { i, l ->
                 if (Regex("onClick\\s*=\\s*onLog\\b|\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(l)) {
                     // the button call closes on this line or a later one; the next statement must be the note
-                    val close = (i until lines.size).first { j -> lines[j].trimStart().startsWith(")") || Regex("\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(lines[j]) }
+                    val close = (i until lines.size).first { j ->
+                        lines[j].trimStart().startsWith(")") || Regex("\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(lines[j]) ||
+                            (j == i && lines[j].trimEnd().endsWith(")"))  // one-line GhostButton(..., onClick = onLog)
+                    }
                     val next = lines.drop(close + 1).first { it.isNotBlank() }.trim()
                     assertEquals("${file.name}:${i + 1}", "LogRefusalNote()", next)
                 }
@@ -560,6 +563,7 @@ class FinalChaptersCasesTest {
         assertNull(f(FieldKind.CHRONOLOGY, true, Intent.FieldClear, caution, "x", 1))
         assertNull(f(FieldKind.CHRONOLOGY, true, Intent.FieldLog, neutral, "Logged: board.", 1))
         assertNull(f(FieldKind.CHRONOLOGY, false, Intent.FieldLog, caution, "x", 1))
+        assertNull(f(FieldKind.CHRONOLOGY, true, Intent.FieldLog, caution, "  ", 1))
         assertEquals(2, f(FieldKind.REQUEST_STEPS, true, Intent.FieldLog, caution, "Pick", 2)!!.tap)
     }
 }

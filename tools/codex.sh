@@ -11,7 +11,7 @@ mode=$1; prompt=$2; name=${3:-codex_$mode}
 case $mode in review) sb=read-only;; write) sb=workspace-write;; *) echo "mode must be review or write"; exit 1;; esac
 mkdir -p .scratch; : > ".scratch/$name.md"
 rc=0
-timeout "${CODEX_TIMEOUT:-1800}" codex exec -s "$sb" --skip-git-repo-check -o ".scratch/$name.md" - < "$prompt" > ".scratch/$name.log" 2>&1 || rc=$?
+timeout --kill-after=30 "${CODEX_TIMEOUT:-1800}" codex exec -s "$sb" --skip-git-repo-check -o ".scratch/$name.md" - < "$prompt" > ".scratch/$name.log" 2>&1 || rc=$?
 [ $rc -eq 124 ] && echo "codex timed out after ${CODEX_TIMEOUT:-1800}s (see .scratch/$name.log)"
 echo ".scratch/$name.md"
 exit $rc

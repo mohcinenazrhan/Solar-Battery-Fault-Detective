@@ -14,12 +14,12 @@ Read CLAUDE.md first. Copy the nearest existing case (same bench kind) rather th
 
 ## Touchpoints
 - `app/src/main/assets/content/cNN_<slug>.json`: sim, field (bench), observations, clues, hypotheses with feedback, repairs, checks, debrief, `realWorld` (no procedure), `scene` and `afterScene`.
-- `ScenarioLoader.FILES` in `core/data`: add the file.
+- `ScenarioLoader.FILES` in `core/data`: add the file. A case added for the casebook only also goes in `Drill.NOT_IN_DAILY` (`core/engine/Daily.kt`), so the Daily rotation and decoys stay unchanged; extend the `NOT_IN_DAILY` assertions in `ColdAndRecorderBenchesTest` and `HandsOnMissionsTest`.
 - Behaviour the text relies on goes in `Sim.kt` / `Field.kt` (new bench kind: `FieldKind`, verdict, `demo`/`answer`, `logBlocked` if it has a log precondition; a bench with its own Log button goes in `benchHasOwnLog` and calls `LogRefusalNote()` under it).
-- Casebook: `PREVIEW` in `feature/home/HomeCatalog.kt`, placed by difficulty after the cases whose ideas it combines; case ids never change. Update `FinalChaptersCasesTest` order and counts.
+- Casebook: `PREVIEW` in `feature/home/HomeCatalog.kt`, placed by difficulty after the cases whose ideas it combines; case ids never change. Update `FinalChaptersCasesTest` order and counts and the file count in `RealWorldNotesTest`.
 - Art through `codex-art`: scene (and a shadow-free or fixed `afterScene` when the bench draws its own overlay), `home_case_NN` thumbnail, `field_*` debrief photo (1080x720). Record each in ARTWORK.md.
 - README: a bullet for the new case.
 
 ## Tests and checks
 - Engine tests: wrong diagnosis feedback, required clue gate, duplicate clue, the bench verdict for right and wrong comparisons, every bench reading question's wrong answers false at every accepted point, successful verification.
-- Then `check-and-commit`, `device-check` on `emulator-5590` at 1.0 and 1.3 font (`tools/ui.sh bench "Ch N" "<title>"` opens the bench), and `dual-review`.
+- Order: build and tests (step 1–2 of `check-and-commit`), then `device-check` on `emulator-5590` at 1.0 and 1.3 font (`tools/ui.sh bench "Ch N" "<title>"` opens the bench), then `dual-review`; commit last, and only when the user asked.
