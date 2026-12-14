@@ -1335,6 +1335,9 @@ object Field {
     /** Timeline benches must have slots to show; checked when the bundled cases load. */
     fun validate(case: CaseDef) {
         val f = case.field ?: return
+        if (f.interpretations.isNotEmpty()) require(f.interpretations.map { it.id }.distinct().size == f.interpretations.size && f.interpretations.count { it.correct } == 1) {
+            "${case.id}: the reading question needs unique answers and exactly one correct"
+        }
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
         if (f.kind in SLOT_KINDS) {
             for (s in f.slots) clockMinutes(case, s.time)
@@ -1355,7 +1358,8 @@ object Field {
             // The simulator opens Input 2's string, and the case text names Input 2.
             require(case.sim.openInputPercent in 1..99 && dead[0] == 1) { "${case.id}: the logged dead input is the simulator's open Input 2" }
             val ref = f.slots.firstOrNull { it.lightWm2 == case.sim.irradianceWm2 }
-            require(case.sim.fault == FaultKind.INPUT_OPEN && ref != null && kotlin.math.abs(Sim.faulted(case).input1W - ref.stringW[0]) <= 10) {
+            require(case.sim.fault == FaultKind.INPUT_OPEN && ref != null && kotlin.math.abs(Sim.faulted(case).input1W - ref.stringW[0]) <= 10 &&
+                kotlin.math.abs(Sim.faulted(case).pvPowerW - ref.pvPowerW) <= 10) {
                 "${case.id}: the simulator's Input 1 matches the logged reading at the inspected light"
             }
             require(risesWithLight(f.slots.map { it.lightWm2 to it.stringW[1 - dead[0]] })) { "${case.id}: the working input gives more power at every brighter time" }
@@ -1387,13 +1391,14 @@ object Field {
             }
             if (f.kind == FieldKind.VOLTAGE_TRACE) {
                 fun hm(t: String) = clockMinutes(case, t)
-                require(Sim.faulted(case).voltageTripped && Sim.afterWindow(case).let { !it.voltageTripped && it.pvPowerW > 0 }) { "${case.id}: the repair brings the inverter below the limit and running" }
+                require(Sim.faulted(case).terminalV == case.sim.tripVoltageV) { "${case.id}: the faulted inverter's average sits at the trip limit, like the logged stops" }
+                require(Sim.faulted(case).voltageTripped && Sim.afterWindow(case).let { it.gridConnected && it.terminalV < case.sim.tripVoltageV && it.pvPowerW > 0 }) { "${case.id}: the repair brings the inverter below the limit and running" }
                 // The hint promises the same light after the repair.
                 require(case.sim.afterIrradianceWm2 < 0 || case.sim.afterIrradianceWm2 == case.sim.irradianceWm2) { "${case.id}: the repair is verified at the same light" }
                 // A stop shown on the bench (pre-stop output) is a daylight dropout, the same stop the overlap rule checks.
                 for (s in f.slots) require(s.preTripW == 0 || (s.pvPowerW == 0 && s.lightWm2 >= DAY_WM2)) { "${case.id} ${s.id}: a stop with pre-stop output is a daylight dropout" }
                 // A 0 W time that isn't a stop is before the start light; otherwise the bench would show an unexplained 0 W.
-                for (s in f.slots) require(s.pvPowerW > 0 || s.preTripW > 0 || s.lightWm2 < START_WM2) { "${case.id} ${s.id}: 0 W at start light is a stop with pre-stop output" }
+                for (s in f.slots) require(s.pvPowerW > 0 || s.preTripW > 0) { "${case.id} ${s.id}: a 0 W time on the voltage trace is a daylight stop ($DAY_WM2 W/m² or more) with pre-stop output" }
                 require(hm(case.sim.afterTimeLabel) - hm(case.sim.timeLabel) >= AVG_CLEAR_MIN) { "${case.id}: the verify time must clear the stop's averaging window" }
                 // A running time's averaging window must not include a stop and its reconnect.
                 for (r in f.slots.filter { it.pvPowerW > 0 || it.preTripW > 0 }) for (d in f.slots.filter { it.pvPowerW == 0 && it.day == r.day && it.lightWm2 >= DAY_WM2 && it.id != r.id })
@@ -1450,13 +1455,24 @@ object Field {
         if (matched.isEmpty()) return no("Your normal sample's light is too different from the dip's light to compare. Pick a normal time with matching light.")
         val recurring = lows.groupBy { it.time }.filterValues { r -> r.map { it.day }.distinct().size >= 2 }
         if (recurring.isEmpty()) return no("The dip shows on one day so far. Log the same time on another day to show it repeats.")
-        val (time, hits) = recurring.entries.first()
-        val (l, n) = matched.firstOrNull { it.first.time == time } ?: matched.first()
+        val (l, l2, n) = dipSet(xs)
+            ?: return no("Your repeated dips aren't both at light matching a normal time. Log dips and a normal time that share similar light.")
         return Verdict(
             true,
             "Recorded: at matching light the array gave ${n.pvW} W at ${n.time} (${n.lightWm2} W/m²) but only ${l.pvW} W at ${l.time} " +
-                "(${l.lightWm2} W/m²), and the $time dip repeats on ${hits.map { it.day }.distinct().joinToString(" and ")}. Same light, less output, same time each day.",
+                "(${l.lightWm2} W/m²), and the ${l.time} dip repeats on ${l.day} and ${l2.day}. Same light, less output, same time each day.",
         )
+    }
+
+    /** C10: two dips at one time on different days, and one normal time whose light matches both. Used by the verdict, validate and demo. */
+    private fun dipSet(xs: List<Sample>): Triple<Sample, Sample, Sample>? {
+        val normals = xs.filter { !it.low }
+        for (r in xs.filter { it.low }.groupBy { it.time }.values) for (a in r) for (b in r) {
+            if (a.day == b.day) continue
+            val n = normals.firstOrNull { matches(a, it) && matches(b, it) } ?: continue
+            return Triple(a, b, n)
+        }
+        return null
     }
 
     private fun meterVerdict(xs: List<Sample>): Verdict {
@@ -1783,9 +1799,8 @@ object Field {
             }
             FieldKind.TIME_SCRUB -> {
                 val all = f.slots.mapNotNull { sampleAt(case, it.id) }
-                val lows = all.filter { it.low }.groupBy { it.time }.values.first { r -> r.map { it.day }.distinct().size >= 2 }.take(2)
-                val normal = all.first { n -> !n.low && matches(lows.first(), n) }
-                (lows + normal).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
+                val (a, b, normal) = dipSet(all)!!
+                listOf(a, b, normal).flatMap { listOf(Intent.FieldAdjust(it.key), Intent.FieldLog) } + Intent.FieldRecord
             }
             FieldKind.METER_COMPARE -> {
                 val lo = f.levels.minBy { it.loadW }

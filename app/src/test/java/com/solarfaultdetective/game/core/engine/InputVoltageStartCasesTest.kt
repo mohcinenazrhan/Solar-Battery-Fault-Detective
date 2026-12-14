@@ -197,8 +197,8 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(inverterV = 245) else it }, "meter and inverter voltages")
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(preTripW = 3000) else it }, "no pre-stop output")
         rejects(withSlots(c20) { if (it.id == "t1530") it.copy(meterV = 249, inverterV = 253) else it }, "below the limit")
-        // Below daylight, a 0 W time needs no pre-stop output.
-        Field.validate(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0600", "Sat", "06:00", 50, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)))
+        // The voltage trace has no dark times: a 0 W time there is a daylight stop.
+        rejects(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0600", "Sat", "06:00", 50, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)), "daylight stop")
         // Each direction of the C21 daylight rule, and each C20 dropout rule, on its own; the stop window; C19's dead input.
         rejects(withSlots(c21) { if (it.id == "wed-0815") it.copy(isoKohm = 500) else it }, "at or above the limit")
         rejects(withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 252) else it }, "inverter at the limit")
@@ -248,13 +248,26 @@ class InputVoltageStartCasesTest {
         rejects(c19.copy(sim = c19.sim.copy(openInputPercent = 0)), "open Input 2")
         rejects(c19.copy(sim = c19.sim.copy(openInputPercent = 25)), "matches the logged reading")
         rejects(c20.copy(sim = c20.sim.copy(fixedRiseV = 5)), "below the limit and running")
+        rejects(c20.copy(sim = c20.sim.copy(cableRiseV = 7)), "sits at the trip limit")
+        rejects(c20.copy(sim = c20.sim.copy(cableRiseV = 4)), "sits at the trip limit")
+        rejects(c19.copy(sim = c19.sim.copy(fault = FaultKind.NONE)), "matches the logged reading")
+        rejects(c19.copy(sim = c19.sim.copy(irradianceWm2 = 810)), "matches the logged reading")
+        rejects(c20.copy(field = c20.field!!.copy(interpretations = c20.field!!.interpretations.map { it.copy(correct = false) })), "exactly one correct")
+        rejects(c20.copy(field = c20.field!!.copy(interpretations = c20.field!!.interpretations + c20.field!!.interpretations.last())), "exactly one correct")
+        rejects(c20.copy(sim = c20.sim.copy(afterGridConnected = false, backupCircuit = true, fixedRiseV = 5)), "below the limit and running")
+        rejects(c19.copy(sim = c19.sim.copy(gridConnected = false)), "matches the logged reading")
+        val c01 = loadCase("c01_no_sun_no_solar.json")
+        assertFalse(c01.field!!.interpretations.any { it.feedback.contains("{afterPvKw}") || it.feedback.contains("{afterIrr}") })
+        rejects(c01.copy(field = c01.field!!.copy(slots = c01.field!!.slots.filter { it.lightWm2 > 0 })), "no two or three logged times")
+        val c16 = loadCase("c16_flat_at_noon.json")
+        rejects(c16.copy(field = c16.field!!.copy(slots = c16.field!!.slots.filter { it.id !in setOf("t1240", "t1310", "t1400") })), "no two or three logged times")
         rejects(withSlots(c21) { if (it.id == "tue-0830") it.copy(time = "8:30") else it }, "must be HH:MM")
         assertTrue(c20.observations.single { it.id == "grid_multimeter" }.text.contains("Utility supply at the meter now"))
         // Older timelines: a bench whose slots can't earn the clue is refused (C10 without a second day).
         val c10 = loadCase("c10_the_hidden_shade.json")
         rejects(c10.copy(field = c10.field!!.copy(slots = c10.field!!.slots.filter { it.day == c10.field!!.slots.first().day })), "no two or three logged times")
         rejects(c20.copy(sim = c20.sim.copy(afterTimeLabel = "24:00")), "must be HH:MM")
-        rejects(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0700", "Sat", "07:00", 200, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)), "0 W at start light")
+        rejects(c20.copy(field = c20.field!!.copy(slots = listOf(FieldSlot("t0700", "Sat", "07:00", 200, 0, meterV = 245, inverterV = 245)) + c20.field!!.slots)), "daylight stop")
         // A pre-stop average must clear an earlier stop too: 12:40 then 12:50.
         rejects(withSlots(c20) { if (it.id == "t1310") it.copy(time = "12:50") else it }, "overlaps the 12:40 stop")
         assertTrue(Sim.reading(c20, c20.checks.single { it.id == "TERMINAL_VOLTAGE" }).let { it.before.contains("10-minute average") && it.after.contains("10-minute average") })

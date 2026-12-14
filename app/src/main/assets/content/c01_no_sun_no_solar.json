@@ -39,11 +39,11 @@
     "interpretations": [
       {"id": "SUN_ONLY", "label": "Only the light changed, and the solar output followed it", "correct": true, "feedback": "Right."},
       {"id": "INVERTER_RECOVERED", "label": "The inverter was faulty at night and recovered by day", "correct": false,
-       "feedback": "Look at your readings again: the house used the same {loadW} W in both, and the only thing that moved was the light, from {irr} W/m² to {afterIrr} W/m². Nothing in them points at the inverter."},
+       "feedback": "Look at your readings again: the house used the same {loadW} W in both, and the only thing that moved was the light, from {irr} W/m² to the daylight you logged. Nothing in them points at the inverter."},
       {"id": "BATTERY_BROKEN", "label": "The battery stopped working at night", "correct": false,
        "feedback": "At night the battery supplied the house; by day it took the spare solar. It worked in both samples."},
       {"id": "PANELS_DISCONNECTED", "label": "The panels were disconnected at night", "correct": false,
-       "feedback": "A disconnected array would still read 0 W in daylight. This one gave {afterPvKw} at {afterIrr} W/m²."}
+       "feedback": "A disconnected array would still read 0 W in daylight. Your daylight reading shows this one producing."}
     ]
   },
   "proofClue": "NIGHT_TIME",
