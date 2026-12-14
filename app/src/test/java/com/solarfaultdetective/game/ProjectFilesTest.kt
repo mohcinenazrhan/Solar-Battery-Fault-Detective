@@ -44,10 +44,10 @@ class ProjectFilesTest {
 
     /** Skills name tools too (review_brief.py, sync_agents.py): each one they cite exists. */
     @Test fun scriptsNamedInSkillsExist() {
-        val re = Regex("(?:bash |python )(?:tools/)([\\w-]+\\.(?:sh|ps1|py))")
+        val re = Regex("(?:bash |python )?(?:\\.\\\\)?tools[/\\\\]([\\w-]+\\.(?:sh|ps1|py))")
         val skills = File(root, ".claude/skills").listFiles()!!.map { File(it, "SKILL.md") }.filter { it.exists() }
         val named = skills.flatMap { f -> re.findAll(f.readText()).map { it.groupValues[1] }.toList() }.toSet()
-        assertTrue("review_brief.py is cited by dual-review: $named", "review_brief.py" in named)
+        assertTrue("review_brief.py, ui.sh and build.ps1 are cited by skills: $named", named.containsAll(listOf("review_brief.py", "ui.sh", "build.ps1")))
         val missing = named.filterNot { File(root, "tools/$it").exists() }
         assertTrue("missing tools: $missing", missing.isEmpty())
     }

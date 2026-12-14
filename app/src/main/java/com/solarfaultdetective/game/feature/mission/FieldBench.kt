@@ -1285,7 +1285,7 @@ private fun LoggedTable(case: CaseDef, f: FieldDef, state: MissionState) {
                     if (r.stringW.any { it == 0 }) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.VOLTAGE_TRACE -> Quad(
-                    r.label, "${r.lightWm2} W/m² · ${if (r.preTripW > 0) "before stop ${r.preTripW} W · " else ""}meter ${r.meterV} V · inverter ${r.inverterV} V", "${r.pvW} W${outputWords(f.kind, r.preTripW).rowSuffix}", if (r.pvW == 0) Palette.Coral else Palette.Gold,
+                    r.label, voltageRowDetail(r.lightWm2, r.preTripW, r.meterV, r.inverterV), "${r.pvW} W${outputWords(f.kind, r.preTripW).rowSuffix}", if (r.pvW == 0) Palette.Coral else Palette.Gold,
                 )
                 FieldKind.START_LOG -> Quad(
                     "${r.label} · ${r.weather}", "${r.lightWm2} W/m² · ${if (r.isoKohm > 0) "insulation ${r.isoKohm} kΩ" else "no start check yet"}", "${r.pvW} W", if (r.pvW == 0) Palette.Coral else Palette.Gold,
@@ -1444,3 +1444,8 @@ internal fun outputWords(kind: FieldKind, preTripW: Int): OutputWords = when {
     preTripW > 0 -> OutputWords("AT STOP", "output at the stop", " at stop")
     else -> OutputWords("10-MIN OUTPUT", "10-minute average output", " avg")
 }
+
+/** C20 logged row: the voltages always say which 10-minute window they average, on screen and to TalkBack. */
+internal fun voltageRowDetail(lightWm2: Int, preTripW: Int, meterV: Int, inverterV: Int): String =
+    if (preTripW > 0) "$lightWm2 W/m² · 10-min average before the stop: $preTripW W, meter $meterV V, inverter $inverterV V"
+    else "$lightWm2 W/m² · 10-min average: meter $meterV V, inverter $inverterV V"

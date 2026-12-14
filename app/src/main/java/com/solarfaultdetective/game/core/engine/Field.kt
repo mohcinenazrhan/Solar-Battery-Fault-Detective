@@ -1333,13 +1333,16 @@ object Field {
     fun validate(case: CaseDef) {
         val f = case.field ?: return
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
+        if (f.kind in SLOT_KINDS) require(f.slots.none { it.id.isBlank() } && f.slots.map { it.id }.distinct().size == f.slots.size) { "${case.id}: every slot needs its own id" }
         if (f.kind == FieldKind.INPUT_COMPARE) {
             require(f.slots.all { it.stringW.size == 2 }) { "${case.id}: every logged time reads both inputs" }
             val dead = (0..1).filter { i -> f.slots.all { it.stringW[i] == 0 } }
             require(dead.size == 1) { "${case.id}: the same input is dead at every logged time" }
             require(f.slots.all { it.stringW[1 - dead[0]] > 0 }) { "${case.id}: the working input gives power at every logged time" }
             require(f.slots.all { it.pvPowerW == it.stringW.sum() }) { "${case.id}: each time's output is the sum of its inputs" }
-            require(f.stringLabels.size == 2 && f.stringLabels.none { it.isBlank() } && f.stringLabels.distinct().size == 2) { "${case.id}: the bench names both inputs" }
+            // The case text names the inputs "Input 1" and "Input 2"; one reading per light keeps "follows the light" unambiguous.
+            require(f.stringLabels == listOf("Input 1", "Input 2")) { "${case.id}: the bench names both inputs Input 1 and Input 2" }
+            require(f.slots.map { it.lightWm2 }.distinct().size == f.slots.size) { "${case.id}: each logged time has its own light level" }
             // The simulator opens Input 2's string, and the case text names Input 2.
             require(case.sim.openInputPercent <= 0 || dead[0] == 1) { "${case.id}: the logged dead input is the simulator's open Input 2" }
             require(risesWithLight(f.slots.map { it.lightWm2 to it.stringW[1 - dead[0]] })) { "${case.id}: the working input gives more power at every brighter time" }
@@ -1370,9 +1373,11 @@ object Field {
                 if (s.pvW == 0 && s.lightWm2 >= DAY_WM2) require(s.inverterV == s.tripV && s.meterV < s.tripV) { "${case.id} ${s.key}: a dropout has the inverter at the limit and the meter below it" }
             }
             if (f.kind == FieldKind.VOLTAGE_TRACE) {
+                fun hm(t: String) = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
+                require(hm(case.sim.afterTimeLabel) - hm(case.sim.timeLabel) >= AVG_CLEAR_MIN) { "${case.id}: the verify time must clear the stop's averaging window" }
                 // A running time's averaging window must not include a stop and its reconnect.
                 fun min(t: String) = t.substringBefore(':').toInt() * 60 + t.substringAfter(':').toInt()
-                for (r in f.slots.filter { it.pvPowerW > 0 }) for (d in f.slots.filter { it.pvPowerW == 0 && it.day == r.day && it.lightWm2 >= DAY_WM2 })
+                for (r in f.slots.filter { it.pvPowerW > 0 || it.preTripW > 0 }) for (d in f.slots.filter { it.pvPowerW == 0 && it.day == r.day && it.lightWm2 >= DAY_WM2 && it.id != r.id })
                     require(min(r.time) - min(d.time) !in 0 until AVG_CLEAR_MIN) { "${case.id} ${r.id}: its 10-minute window overlaps the ${d.time} stop" }
             }
         }

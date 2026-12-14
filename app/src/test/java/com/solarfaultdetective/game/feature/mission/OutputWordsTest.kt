@@ -11,4 +11,9 @@ class OutputWordsTest {
         assertEquals(OutputWords("10-MIN OUTPUT", "10-minute average output", " avg"), outputWords(FieldKind.VOLTAGE_TRACE, 0))
         assertEquals(OutputWords("OUTPUT", "output", ""), outputWords(FieldKind.INPUT_COMPARE, 0))
     }
+
+    @Test fun loggedVoltagesNameTheirWindow() {
+        assertEquals("880 W/m² · 10-min average before the stop: 4660 W, meter 248 V, inverter 253 V", voltageRowDetail(880, 4660, 248, 253))
+        assertEquals("300 W/m² · 10-min average: meter 246 V, inverter 248 V", voltageRowDetail(300, 0, 246, 248))
+    }
 }

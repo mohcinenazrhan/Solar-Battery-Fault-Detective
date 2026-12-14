@@ -228,9 +228,16 @@ class InputVoltageStartCasesTest {
             val st = order.fold(started(tie)) { st, id -> run(tie, st, Intent.FieldAdjust(id), Intent.FieldLog) }
             assertFalse(order.toString(), Field.verdict(tie, st).ok)
         }
-        rejects(tie, "more power at every brighter time")
+        rejects(tie, "its own light level")
         // The verify hint is shown with its numbers filled in.
-        for (c in listOf(c19, c20, c21)) assertFalse(c.id, Engine.verifyHint(c).contains('{'))
+        for (c in ScenarioLoader.FILES.map { loadCase(it.removePrefix("content/")) }) assertFalse(c.id, Engine.verifyHint(c).contains('{') || Engine.verifyHint(c).contains('}'))
+        rejects(c19.copy(field = c19.field!!.copy(stringLabels = listOf("Input 2", "Input 1"))), "Input 1 and Input 2")
+        rejects(withSlots(c19) { if (it.id == "tue-0900") it.copy(lightWm2 = 520, stringW = listOf(1170, 0), pvPowerW = 1170) else it }, "its own light level")
+        rejects(c20.copy(sim = c20.sim.copy(afterTimeLabel = "13:20")), "verify time must clear")
+        rejects(withSlots(c19) { if (it.id == "tue-1630") it.copy(id = "mon-0830") else it }, "its own id")
+        // A pre-stop average must clear an earlier stop too: 12:40 then 12:50.
+        rejects(withSlots(c20) { if (it.id == "t1310") it.copy(time = "12:50") else it }, "overlaps the 12:40 stop")
+        assertTrue(Sim.reading(c20, c20.checks.single { it.id == "TERMINAL_VOLTAGE" }).let { it.before.contains("10-minute average") && it.after.contains("10-minute average") })
         assertTrue(Engine.verifyHint(c20).contains("below the ${c20.sim.tripVoltageV} V limit"))
         // The bench verdict itself (not only validate) needs a dropout exactly at the limit.
         val over = withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 254) else it }
@@ -304,8 +311,8 @@ class InputVoltageStartCasesTest {
 
     @Test fun terminalVoltageWordingFollowsTheTrip() {
         val r = Sim.reading(c20, c20.checks.single { it.id == Sim.TERMINAL_VOLTAGE })
-        assertTrue(r.before, r.before.contains("last average before it stopped"))
-        assertTrue(r.after, r.after.contains("while exporting"))
+        assertTrue(r.before, r.before.contains("10-minute average just before it stopped"))
+        assertTrue(r.after, r.after.contains("10-minute average while exporting"))
     }
 
     @Test fun startReadingIsConstantWhileRunningOnADay() {

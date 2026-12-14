@@ -19,7 +19,7 @@
     "kind": "INPUT_COMPARE",
     "clue": "INPUT_DEAD",
     "title": "Input log",
-    "intro": "Logged output of the inverter's two inputs over two days, each as its share of the AC output. Scrub the log and compare each input across the light.",
+    "intro": "Logged output of the inverter's two inputs over two days, each input's part of the AC output, in watts. Scrub the log and compare each input across the light.",
     "cta": "Open input log",
     "instruction": "Open the input log. Log a weak-light time and a strong-light time, record the comparison, then say what your readings show.",
     "question": "Compare each input with the light in your readings. What do they show?",

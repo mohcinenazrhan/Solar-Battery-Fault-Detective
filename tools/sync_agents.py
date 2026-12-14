@@ -22,10 +22,16 @@ def text(p):
 write((root / "AGENTS.md"), text(root / "CLAUDE.md"))
 src, dst = root / ".claude" / "skills", root / ".agents" / "skills"
 names = sorted(d.name for d in src.iterdir() if (d / "SKILL.md").exists())
-for d in dst.iterdir() if dst.exists() else []:
-    if d.is_dir() and d.name not in names:
-        shutil.rmtree(d)
+extra = sorted(d.name for d in dst.iterdir() if d.is_dir() and d.name not in names) if dst.exists() else []
+if extra:
+    print(f"left alone (no Claude copy): {extra}")
 for n in names:
-    (dst / n).mkdir(parents=True, exist_ok=True)
-    write((dst / n / "SKILL.md"), text(src / n / "SKILL.md").replace("CLAUDE.md", "AGENTS.md"))
+    for f in (src / n).rglob("*"):
+        if f.is_file():
+            out = dst / n / f.relative_to(src / n)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if f.suffix == ".md":
+                write(out, text(f).replace("CLAUDE.md", "AGENTS.md"))
+            else:
+                shutil.copyfile(f, out)
 print(f"synced AGENTS.md and {len(names)} skills")
