@@ -10,6 +10,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import com.solarfaultdetective.game.feature.mission.shadeSceneDescription
 import com.solarfaultdetective.game.feature.mission.shadeQuads
+import com.solarfaultdetective.game.feature.mission.inlineLogRefusal
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
@@ -530,5 +531,35 @@ class FinalChaptersCasesTest {
         val notes = Regex("^\\s*LogRefusalNote\\(\\)$", RegexOption.MULTILINE).findAll(src).count()
         assertEquals(FieldKind.entries.count { com.solarfaultdetective.game.feature.mission.benchHasOwnLog(it) }, buttons)
         assertEquals(buttons, notes)
+    }
+
+    /** Each own Log button is immediately followed by its refusal note (not just the same count somewhere). */
+    @Test fun everyOwnLogButtonIsFollowedByItsNote() {
+        val dir = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
+            .resolve("com/solarfaultdetective/game/feature/mission")
+        for (file in dir.listFiles()!!.filter { it.extension == "kt" }) {
+            val lines = file.readLines()
+            lines.forEachIndexed { i, l ->
+                if (Regex("onClick\\s*=\\s*onLog\\b|\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(l)) {
+                    // the button call closes on this line or a later one; the next statement must be the note
+                    val close = (i until lines.size).first { j -> lines[j].trimStart().startsWith(")") || Regex("\\{\\s*onLog\\(\\)\\s*\\}").containsMatchIn(lines[j]) }
+                    val next = lines.drop(close + 1).first { it.isNotBlank() }.trim()
+                    assertEquals("${file.name}:${i + 1}", "LogRefusalNote()", next)
+                }
+            }
+        }
+    }
+
+    /** The inline note shows only right after a refused log on a bench with its own Log button. */
+    @Test fun inlineLogRefusalOnlyForOwnLogRefusals() {
+        val f = ::inlineLogRefusal
+        val caution = com.solarfaultdetective.game.designsystem.Tone.Caution
+        val neutral = com.solarfaultdetective.game.designsystem.Tone.Neutral
+        assertNotNull(f(FieldKind.CHRONOLOGY, true, Intent.FieldLog, caution, "Place at least one", 1))
+        assertNull(f(FieldKind.LOAD_TOGGLE, true, Intent.FieldLog, caution, "refused", 1))
+        assertNull(f(FieldKind.CHRONOLOGY, true, Intent.FieldClear, caution, "x", 1))
+        assertNull(f(FieldKind.CHRONOLOGY, true, Intent.FieldLog, neutral, "Logged: board.", 1))
+        assertNull(f(FieldKind.CHRONOLOGY, false, Intent.FieldLog, caution, "x", 1))
+        assertEquals(2, f(FieldKind.REQUEST_STEPS, true, Intent.FieldLog, caution, "Pick", 2)!!.tap)
     }
 }

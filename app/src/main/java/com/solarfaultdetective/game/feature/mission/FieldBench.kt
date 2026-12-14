@@ -86,15 +86,25 @@ private fun signed(w: Int) = (if (w > 0) "+" else "") + "$w W"
 internal fun benchDone(case: CaseDef, s: MissionState) = case.field?.let { it.clue in Engine.cluesFound(case, s) } == true
 
 /** A refused log on a bench with its own Log control, shown right under that control (see [LogRefusalNote]). */
-internal val LocalLogRefusal = compositionLocalOf<String?> { null }
+internal data class LogRefusal(val reason: String, val tap: Int)
+internal val LocalLogRefusal = compositionLocalOf<LogRefusal?> { null }
+
+/** The refusal to show under a bench's own Log button: only right after a refused log on such a bench, else null. */
+internal fun inlineLogRefusal(kind: FieldKind, acted: Boolean, last: Intent?, tone: Tone, feedback: String, tap: Int): LogRefusal? =
+    feedback.takeIf { benchHasOwnLog(kind) && acted && last == Intent.FieldLog && tone == Tone.Caution && it.isNotBlank() }
+        ?.let { LogRefusal(it, tap) }
 
 /** The engine's reason for a refused log, placed under a bench's own Log button so it shows where the player tapped. */
 @Composable
 internal fun LogRefusalNote() {
-    val reason = LocalLogRefusal.current ?: return
+    val refusal = LocalLogRefusal.current ?: return
+    // The button may sit at the bottom edge: bring the note into view on every refused tap (focus stays on the button).
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(refusal.tap) { bring.bringIntoView() }
     FeedbackPanel(
-        "Not conclusive yet", Modifier.fillMaxWidth().padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        tone = Tone.Caution, body = reason,
+        "Not conclusive yet",
+        Modifier.fillMaxWidth().padding(top = 8.dp).bringIntoViewRequester(bring).semantics { liveRegion = LiveRegionMode.Polite },
+        tone = Tone.Caution, body = refusal.reason,
     )
 }
 
@@ -168,7 +178,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     fun log() {
         val refused = Field.logBlocked(case, state) != null
         act(Intent.FieldLog, if (refused) Tone.Caution else Tone.Neutral)
-        if (refused && !benchHasOwnLog(f.kind)) { refusalTap++; scrollPending = true }
+        if (refused) { refusalTap++; scrollPending = !benchHasOwnLog(f.kind) }
     }
     // Mat actions: the engine leaves the setting untouched when it refuses a card; a repeated export check is not a refusal.
     val matAction = f.kind == FieldKind.PROFILE_MAT && acted && (last is Intent.FieldPlace || last == Intent.FieldAdjust(Field.EXPORT))
@@ -177,9 +187,7 @@ internal fun FieldBenchSheet(case: CaseDef, state: MissionState, dispatch: (Inte
     SolarSheet(onDismiss = onClose) {
         SheetTitle(f.title, f.intro) { Pill(if (done) "RECORDED" else "VIRTUAL", if (done) Palette.Good else Palette.Steel) }
         // A refused log on a bench with its own Log button is shown under that button, not in the panel below.
-        val logRefusal = state.feedback.takeIf {
-            benchHasOwnLog(f.kind) && acted && last == Intent.FieldLog && tone == Tone.Caution && it.isNotBlank()
-        }
+        val logRefusal = inlineLogRefusal(f.kind, acted, last, tone, state.feedback, refusalTap)
         CompositionLocalProvider(LocalLogRefusal provides logRefusal) {
             when (f.kind) {
                 FieldKind.LOAD_TOGGLE -> LoadBench(case, f, state) { act(Intent.FieldAdjust(it)) }

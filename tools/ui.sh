@@ -39,9 +39,13 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
  save-restore) "$ADB" $S shell am force-stop $PKG; "$ADB" $S exec-in run-as $PKG tar xf - < .scratch/save_backup.tar && "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null && echo "restored";;
  bench) [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo 'usage: tools/ui.sh bench "Ch N" "<case title>" (add ", Callout A|B" for case 3)'; exit 2; }
       "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; sleep 5
+      "$0" dump | grep -q "^Skip @" && "$0" tap "Skip" >/dev/null  # first-run onboarding
       "$0" find "Casebook" >/dev/null || { echo "Casebook button not found on the home screen"; exit 1; }
-      "$ADB" $S shell input swipe 900 800 100 800 300; sleep 1
-      "$0" dump | grep -q "^$2 @" || { echo "chapter tab not found: $2"; exit 1; }
+      # Chapter tabs may scroll sideways at large font: use a visible tab, else swipe the row left once and look again.
+      if ! "$0" dump | grep "^$2 @" | grep -vq '@ 0 0$'; then
+        "$ADB" $S shell input swipe 900 800 100 800 300; sleep 1
+        "$0" dump | grep "^$2 @" | grep -vq '@ 0 0$' || { echo "chapter tab not found: $2"; exit 1; }
+      fi
       "$0" tap "$2" >/dev/null
       # Case cards: "<Start|Resume|Replay|Results> <title>…", matched literally (titles may contain ? or parentheses).
       T="$3"; cards(){ "$0" dump | awk -v t="$T" '{ l = tolower($0); n = split("start resume replay results", v, " ")
