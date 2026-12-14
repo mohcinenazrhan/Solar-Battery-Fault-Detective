@@ -1310,14 +1310,14 @@ object Field {
         if (drops.isEmpty()) return no("None of your readings is a dropout. Scrub to a time when output fell to 0 W in daylight.")
         if (runs.isEmpty()) return no("Every reading is a dropout. Log a time when the inverter was running, to compare.")
         val good = drops.filter { it.tripV > 0 && it.preTripW > 0 && it.meterV in 1 until it.tripV && it.inverterV >= it.tripV }
-        if (good.isEmpty()) return no("None of your dropouts shows the meter below the trip limit and the inverter at or above it. Compare other times.")
+        if (good.isEmpty()) return no("None of your dropouts shows the meter below the trip limit and the inverter at it. Compare other times.")
         val (d, r) = good.flatMap { d -> runs.filter { voltagePair(d, it) }.map { d to it } }.minByOrNull { it.second.pvW }
             ?: return no("Your running readings show about the same meter-to-inverter gap as the dropout. Log a running time with clearly lower output than before the stop.")
         val dGap = d.inverterV - d.meterV
         return Verdict(
             true,
             "Recorded: in the last average before the ${d.time} stop, output was ${d.preTripW} W with the meter at ${d.meterV} V and the inverter at ${d.inverterV} V, " +
-                "at or above its ${d.tripV} V limit. At ${r.time}, running at ${r.pvW} W, the meter read ${r.meterV} V and the inverter ${r.inverterV} V. The gap was $dGap V at ${d.preTripW} W and " +
+                "at its ${d.tripV} V limit. At ${r.time}, running at ${r.pvW} W, the meter read ${r.meterV} V and the inverter ${r.inverterV} V. The gap was $dGap V at ${d.preTripW} W and " +
                 "${r.inverterV - r.meterV} V at lower output: it grows with output and takes the inverter to its limit while the meter stays below it.",
             pair = "${d.day} ${d.time} (just before the stop) and ${r.day} ${r.time} (running)",
         )
@@ -1332,8 +1332,12 @@ object Field {
         val f = case.field ?: return
         if (f.kind in SLOT_KINDS) require(f.slots.isNotEmpty()) { "${case.id}: a timeline bench needs slots" }
         if (f.kind == FieldKind.INPUT_COMPARE) {
-            val dead = f.slots.map { s -> s.stringW.indexOfFirst { it == 0 } }.toSet()
-            require(dead.size == 1 && -1 !in dead) { "${case.id}: the same input is dead at every logged time" }
+            require(f.slots.all { it.stringW.size == 2 }) { "${case.id}: every logged time reads both inputs" }
+            val dead = (0..1).filter { i -> f.slots.all { it.stringW[i] == 0 } }
+            require(dead.size == 1) { "${case.id}: the same input is dead at every logged time" }
+            require(f.slots.all { it.lightWm2 < DAY_WM2 || it.stringW[1 - dead[0]] > 0 }) { "${case.id}: the working input gives power at every daylight time" }
+            val all = f.slots.mapNotNull { sampleAt(case, it.id) }
+            require(all.any { a -> all.any { b -> inputVerdict(f, listOf(a, b)).ok } }) { "${case.id}: no pair of slots proves the comparison" }
         }
         if (f.kind == FieldKind.START_LOG) for (s in f.slots) {
             require(s.lightWm2 < START_WM2 || s.isoKohm > 0) { "${case.id} ${s.id}: a daylight start needs its insulation reading" }
@@ -1356,7 +1360,7 @@ object Field {
                 require(s.meterV > 0 && s.inverterV >= s.meterV) { "${case.id} ${s.key}: every trace time needs meter and inverter voltages" }
                 require(s.pvW > 0 || s.lightWm2 < DAY_WM2 || s.preTripW > 0) { "${case.id} ${s.key}: a dropout needs its pre-stop output" }
                 if (s.pvW > 0) require(s.inverterV < s.tripV && s.preTripW == 0) { "${case.id} ${s.key}: a running time is below the limit and has no pre-stop output" }
-                if (s.pvW == 0 && s.lightWm2 >= DAY_WM2) require(s.inverterV >= s.tripV && s.meterV < s.tripV) { "${case.id} ${s.key}: a dropout has the inverter at the limit and the meter below it" }
+                if (s.pvW == 0 && s.lightWm2 >= DAY_WM2) require(s.inverterV == s.tripV && s.meterV < s.tripV) { "${case.id} ${s.key}: a dropout has the inverter at the limit and the meter below it" }
             }
             if (f.kind == FieldKind.VOLTAGE_TRACE) {
                 // A running time's averaging window must not include a stop and its reconnect.

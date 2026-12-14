@@ -17,6 +17,17 @@ class ProjectFilesTest {
         assertEquals("AGENTS.md must be a copy of CLAUDE.md", text("CLAUDE.md"), text("AGENTS.md"))
     }
 
+    /** Codex reads .agents/skills, Claude reads .claude/skills: each copy differs only in naming AGENTS.md. */
+    @Test fun agentSkillsMatchClaudeSkills() {
+        val claude = File(root, ".claude/skills").listFiles()!!.filter { File(it, "SKILL.md").exists() }.map { it.name }.sorted()
+        val agents = File(root, ".agents/skills").listFiles()!!.filter { File(it, "SKILL.md").exists() }.map { it.name }.sorted()
+        assertEquals(claude, agents)
+        for (n in claude) {
+            fun text(dir: String) = File(root, "$dir/skills/$n/SKILL.md").readText().replace("\r\n", "\n")
+            assertEquals(n, text(".claude").replace("CLAUDE.md", "AGENTS.md"), text(".agents"))
+        }
+    }
+
     /** Bash fails on CRLF scripts; .gitattributes keeps them LF in git, this keeps the working copy LF too. */
     @Test fun shellScriptsUseLf() {
         val crlf = File(root, "tools").listFiles()!!.filter { it.extension == "sh" && it.readText().contains('\r') }.map { it.name }

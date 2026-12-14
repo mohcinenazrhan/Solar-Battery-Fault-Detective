@@ -74,7 +74,7 @@
      "meaning": "Tuesday at 16:30 (180 W/m²): Input 1 400 W, Input 2 0 W. At 12:00 (870 W/m²): Input 1 1960 W, Input 2 0 W."}
   ],
   "observations": [
-    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter inputs", "text": "Input 1: {pvV} V DC, {in1W} W. Input 2: 0 V DC, 0 W. Inverter display: {inverter}, delivering {pvW} W AC.", "clue": "IN2_NO_VOLTAGE"},
+    {"id": "inverter_multimeter", "hotspot": "inverter", "tool": "multimeter", "title": "Inverter inputs", "text": "Input 1: {pvV} V DC. Input 2: 0 V DC. Inverter display: {inverter}, delivering {pvW} W AC.", "clue": "IN2_NO_VOLTAGE"},
     {"id": "inverter_log", "hotspot": "inverter", "tool": "log", "title": "Inverter events", "text": "Event: {event} (synthetic code). No warning, derate or shutdown is logged today or yesterday.", "clue": "NO_EVENT"},
     {"id": "inverter_diagram", "hotspot": "inverter", "tool": "diagram", "title": "Inverter inputs", "text": "Two strings of eight panels. The left half of the roof feeds Input 1 and the right half feeds Input 2. Each input tracks its own string."},
     {"id": "inverter_clamp", "hotspot": "inverter", "tool": "clamp", "title": "Inverter flow", "text": "Inverter output {pvW} W AC. House feed {loadA} A AC ({loadW} W). Battery charge {chargeW} W, export {exportW} W."},

@@ -48,9 +48,9 @@ class InputVoltageStartCasesTest {
         // C20: the meter is below the limit; the cable's rise takes the terminals to it, and the inverter stops.
         val b20 = Sim.faulted(c20); val a20 = Sim.afterWindow(c20)
         assertTrue(c20.sim.gridVoltageV < c20.sim.tripVoltageV)
-        assertEquals(254, b20.terminalV); assertTrue(b20.voltageTripped); assertEquals(0, b20.pvPowerW)
+        assertEquals(253, b20.terminalV); assertTrue(b20.voltageTripped); assertEquals(0, b20.pvPowerW)
         assertEquals("GRID FAULT", b20.inverterStatus); assertEquals("GRID_DISCONNECT", b20.eventCode)
-        assertEquals(251, a20.terminalV); assertFalse(a20.voltageTripped); assertEquals(4800, a20.pvPowerW)
+        assertEquals(250, a20.terminalV); assertFalse(a20.voltageTripped); assertEquals(4800, a20.pvPowerW)
         assertEquals(2, c20.sim.fixedRiseV) // the debrief says the rise fell to "about 2 V"
         assertTrue(Engine.render(c20, c20.debrief).contains("about 2 V"))
         // C21: daylight, but the start check reads below its limit until the repair.
@@ -90,12 +90,12 @@ class InputVoltageStartCasesTest {
         for (t in listOf(log(c19), c19.guide.last().meaning)) assertFalse(t, t.contains("followed the light") || t.contains("rose and fell") || t.contains("every light"))
         val s20 = c20.field!!.slots
         val drops = s20.filter { it.pvPowerW == 0 }
-        assertTrue(drops.all { it.meterV == 249 && it.inverterV == 254 } && log(c20).contains("the meter read 249 V and the inverter 254 V"))
+        assertTrue(drops.all { it.meterV == 248 && it.inverterV == 253 } && log(c20).contains("the meter read 248 V and the inverter 253 V"))
         assertTrue(log(c20).contains("at ${drops.minOf { it.preTripW }} to ${drops.maxOf { it.preTripW }} W"))
         assertTrue("running slots carry no pre-stop output", s20.filter { it.pvPowerW > 0 }.all { it.preTripW == 0 })
         val early = s20.single { it.time == "08:30" }
         assertTrue(log(c20).contains("At 08:30, at ${early.pvPowerW} W, the meter read ${early.meterV} V and the inverter ${early.inverterV} V"))
-        assertTrue(c20.guide.any { it.meaning.contains("before each dropout, near full output, the meter read 249 V and the inverter 254 V") })
+        assertTrue(c20.guide.any { it.meaning.contains("before each dropout, near full output, the meter read 248 V and the inverter 253 V") })
         val s21 = c21.field!!.slots
         assertEquals(listOf(1600, 1700), listOf("tue-0830", "thu-0830").map { id -> s21.single { it.id == id }.isoKohm })
         assertTrue(log(c21).contains("1600 and 1700 kΩ"))
@@ -205,6 +205,25 @@ class InputVoltageStartCasesTest {
         rejects(withSlots(c20) { if (it.id == "t1120") it.copy(meterV = 253, inverterV = 258) else it }, "inverter at the limit")
         rejects(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:25") else it }, "overlaps the 11:20 stop")
         rejects(withSlots(c19) { if (it.id == "mon-0830") it.copy(stringW = listOf(0, 560)) else it }, "same input is dead")
+        // C19 timelines that can't be played: one reading per time, no dead input, both dead, a dark working input, no rise in light.
+        rejects(withSlots(c19) { it.copy(stringW = listOf(0)) }, "reads both inputs")
+        rejects(withSlots(c19) { if (it.id == "mon-0830") it.copy(stringW = listOf(560, 20)) else it }, "same input is dead")
+        rejects(withSlots(c19) { it.copy(stringW = listOf(0, 0)) }, "same input is dead")
+        rejects(withSlots(c19) { if (it.id == "mon-1000") it.copy(stringW = listOf(0, 0)) else it }, "working input gives power")
+        rejects(withSlots(c19) { it.copy(stringW = listOf(500, 0), pvPowerW = 500) }, "no pair of slots proves")
+        assertEquals("the dead input the text names is Input 2", 1, (0..1).single { i -> c19.field!!.slots.all { it.stringW[i] == 0 } })
+        // The stop window's edges: 11 minutes after a stop overlaps it; 12 after, or before the stop, is clear.
+        rejects(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:31") else it }, "overlaps the 11:20 stop")
+        Field.validate(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:32") else it })
+        Field.validate(withSlots(c20) { if (it.id == "t1140") it.copy(time = "11:15") else it })
+        // A 10-minute-average trip acts when the average reaches the limit, so a dropout's last average is the limit itself.
+        rejects(withSlots(c20) { if (it.id == "t1120") it.copy(inverterV = 254) else it }, "inverter at the limit")
+        // The guide quotes the same slots as the log.
+        val tue = c19.field!!.slots.filter { it.day == "Tue" }
+        for (s in tue.filter { it.time in setOf("16:30", "12:00") }) assertTrue(s.id, c19.guide.last().meaning.contains("${s.time} (${s.lightWm2} W/m²): Input 1 ${s.stringW[0]} W"))
+        val e20 = c20.field!!.slots.single { it.time == "08:30" }
+        assertTrue(c20.guide.last().meaning.contains("At 08:30, at ${e20.pvPowerW} W, they read ${e20.meterV} V and ${e20.inverterV} V"))
+        assertFalse(c19.observations.single { it.id == "inverter_multimeter" }.text.contains("{in1W}"))
         assertFalse(c20.guide.last().meaning.contains("smaller") || c20.observations.single { it.id == "pv_log" }.text.contains("gap"))
         // C21's {isoK} today matches last Monday's logged reading the history quotes.
         assertEquals(c21.sim.isoKohm, c21.field!!.slots.single { it.id == "mon-0830" }.isoKohm)
