@@ -45,3 +45,9 @@ dependencies {
     implementation(libs.serialization.json)
     testImplementation(libs.junit)
 }
+
+// ProjectFilesTest reads these: rerun unit tests when they change, not only when code does.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.file("CLAUDE.md"), rootProject.file("AGENTS.md"))
+    inputs.dir(rootProject.file("tools"))
+}

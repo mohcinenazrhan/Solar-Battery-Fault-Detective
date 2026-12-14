@@ -12,7 +12,7 @@
 #        tools/ui.sh save-restore      put .scratch/save_backup.tar back and relaunch
 # DEVICE=<adb id> selects the device (default emulator-5590, the project emulator from tools/emu.sh).
 export MSYS_NO_PATHCONV=1
-ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb"; S="-s ${DEVICE:-emulator-5590}"; PKG=com.solarfaultdetective.game
+SDK="${ANDROID_HOME:-${LOCALAPPDATA:-$HOME/AppData/Local}/Android/Sdk}"; ADB="$SDK/platform-tools/adb"; S="-s ${DEVICE:-emulator-5590}"; PKG=com.solarfaultdetective.game
 dump(){ "$ADB" $S shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$ADB" $S exec-out cat /sdcard/u.xml; }
 case "$1" in
  dump) dump | python -c "
@@ -53,9 +53,11 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
         T=$(tab "$@"); [ -n "$T" ] || { echo "chapter tab not found: $2"; exit 1; }
       fi
       "$ADB" $S shell input tap $(echo "$T" | awk '{print $(NF-1), $NF}'); sleep 2
-      # Case cards: "<Start|Resume|Replay|Results> <title>…", matched literally (titles may contain ? or parentheses).
-      T="$3"; cards(){ "$0" dump | awk -v t="$T" '{ l = tolower($0); n = split("start resume replay results", v, " ")
-        for (i = 1; i <= n; i++) if (index(l, v[i] " " tolower(t)) == 1) { print; break } }'; }
+      # Case cards: the title's own text node, matched literally (titles may contain ? or parentheses). A callout
+      # ("<title>, Callout B") also needs "CALLOUT B" on the case label line just above the title.
+      T="${3%%, Callout *}"; C=""; case "$3" in *", Callout "*) C="callout ${3##*, Callout }";; esac
+      cards(){ "$0" dump | awk -v t="$T" -v c="$C" '{ l = tolower($0)
+        if (index(l, tolower(t) " @ ") == 1 && (c == "" || index(prev, tolower(c)) > 0)) print; prev = l }'; }
       for i in 1 2 3 4 5 6 7 8; do
         hits=$(cards)
         # A card clipped at the screen edge dumps as "@ 0 0": keep scrolling until it is fully on screen.
@@ -65,11 +67,10 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
       hits=$(cards | grep -v '@ 0 0$')  # fresh bounds after the last swipe; never tap a clipped card
       [ -n "$hits" ] || { echo "case not found: $3"; exit 1; }
       # Case 3 has two callouts with the same title; one may be off screen, so insist on the callout suffix.
-      case "$hits" in *", Callout "*) case "$3" in *Callout*) ;; *) echo "case 3 has two callouts: add \", Callout A\" or \", Callout B\""; exit 1;; esac;; esac
+      [ -n "$C" ] || ! "$0" dump | grep -qi "callout [ab] @" || { echo "case 3 has two callouts: add \", Callout A\" or \", Callout B\""; exit 1; }
       [ "$(printf '%s\n' "$hits" | wc -l)" -eq 1 ] || { echo "ambiguous case title, add more of the label:"; printf '%s\n' "$hits"; exit 1; }
-      case "$hits" in Results*) echo "case is diagnosed or solved (Results card), no bench to open: $hits"; exit 1;; esac
       "$ADB" $S shell input tap $(printf '%s' "$hits" | sed 's/.* @ //'); sleep 4
-      "$0" dump | grep -q "^Pause mission" || { echo "the case did not open"; exit 1; }
+      "$0" dump | grep -q "^Pause mission" || { echo "the case did not open (solved or diagnosed cases open their results)"; exit 1; }
       for i in 1 2 3 4 5 6; do
         xy=$("$0" dump | grep -E '^Open [^.]* @' | grep -v '@ 0 0$' | head -1 | sed 's/.* @ //')
         if [ -n "$xy" ]; then
@@ -82,10 +83,16 @@ for m in re.finditer(r'<node[^>]*?text=\"([^\"]*)\"[^>]*?content-desc=\"([^\"]*)
  font) "$ADB" $S shell settings put system font_scale "${2:-1.0}" && echo "font_scale ${2:-1.0}";;
  # Relaunch at each font scale (default 1.0 1.3 2.0), screenshot after the splash, and join the shots side by side.
  scales) shift; [ $# -gt 0 ] || set -- 1.0 1.3 2.0; mkdir -p .scratch; files=()
-      for f in "$@"; do "$ADB" $S shell settings put system font_scale "$f"; "$ADB" $S shell am force-stop $PKG
-        "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null; sleep 14
+      "$ADB" $S get-state >/dev/null || exit 1
+      trap '"$ADB" $S shell settings put system font_scale 1.0' EXIT  # never leave the device at a large scale
+      for f in "$@"; do
+        "$ADB" $S shell settings put system font_scale "$f" || exit 1
+        [ "$("$ADB" $S shell settings get system font_scale | tr -d '\r')" = "$f" ] || { echo "font scale $f not applied"; exit 1; }
+        "$ADB" $S shell am force-stop $PKG; "$ADB" $S shell am start -n $PKG/.app.MainActivity >/dev/null || exit 1
+        # The splash covers Home for ~12s while Home's labels already dump, so wait it out, then confirm Home.
+        sleep 14; ok=""; for i in 1 2 3; do "$0" dump | grep -q "^Open settings @" && { ok=1; break; }; sleep 2; done
+        [ -n "$ok" ] || { echo "Home did not appear at $f"; exit 1; }
         "$ADB" $S exec-out screencap -p > ".scratch/scale_$f.png"; files+=(".scratch/scale_$f.png"); done
-      "$ADB" $S shell settings put system font_scale 1.0
       python -c "
 import sys; from PIL import Image
 ims=[Image.open(f) for f in sys.argv[1:]]; w,h=ims[0].size; o=Image.new('RGB',(w*len(ims),h))

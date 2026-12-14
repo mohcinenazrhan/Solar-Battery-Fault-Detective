@@ -140,7 +140,7 @@ private fun AtlasHeader(solved: Int, live: Int, previews: Int) {
 private fun ChapterSelector(chapters: List<RoadmapChapter>, states: Map<String, MissionState>, selectedNumber: Int, onSelect: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Equal-weight tabs when every chapter fits at 48dp or more (8dp gaps); otherwise scroll sideways at 64dp minimum width.
-        val fitsAll = maxWidth >= 48.dp * chapters.size + 8.dp * (chapters.size - 1) && LocalDensity.current.fontScale <= 1.3f
+        val fitsAll = maxWidth >= 48.dp * chapters.size + 8.dp * (chapters.size - 1) && LocalDensity.current.fontScale < 1.3f
         val rowModifier = if (fitsAll) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
         Row(rowModifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             chapters.forEachIndexed { i, ch ->

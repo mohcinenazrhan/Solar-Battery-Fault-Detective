@@ -356,9 +356,13 @@ class FinalChaptersCasesTest {
     /** All screens switch to their large-text layout at the same 1.3x stop as ActionRow. */
     @Test fun largeTextLayoutsShareTheOnePointThreeStop() {
         val root = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
-        // Any `fontScale > 1.3f` or `1.3f < fontScale` spelling, in every screen.
-        val strict = Regex("fontScale\\s*>\\s*1\\.3f|1\\.3f\\s*<\\s*fontScale")
-        val offenders = root.walk().filter { f -> f.extension == "kt" }.filter { strict.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        // Every fontScale comparison: the primary stop is `>= 1.3f` / `< 1.3f`; 1.15 and 1.5 are the only secondary stops.
+        val allowed = setOf(">= 1.3", "< 1.3", "> 1.15", ">= 1.5")
+        val cmp = Regex("fontScale\\s*(<=|>=|<|>)\\s*([0-9.]+)f|([0-9.]+)f\\s*(<=|>=|<|>)\\s*fontScale")
+        val offenders = root.walk().filter { f -> f.extension == "kt" }.flatMap { f ->
+            cmp.findAll(f.readText()).map { m -> if (m.groupValues[1].isNotEmpty()) "${m.groupValues[1]} ${m.groupValues[2]}" else "reversed ${m.value}" }
+                .filter { it !in allowed }.map { "${f.name}: $it" }
+        }.toList()
         assertTrue("Use >= 1.3f in $offenders", offenders.isEmpty())
     }
 
@@ -376,25 +380,17 @@ class FinalChaptersCasesTest {
         assertEquals(116f, com.solarfaultdetective.game.feature.home.heroCopyTop(100f, 16f), 0.01f)
     }
 
-    /** A compact action sits inside a card that is itself the button: it must be decorative (one TalkBack stop). */
-    @Test fun compactCardActionsAreDecorative() {
-        val root = listOf("src/main/java", "app/src/main/java").map { java.io.File(it) }.first { it.exists() }
-        val calls = root.walk().filter { it.extension == "kt" }.flatMap { f -> f.readLines().filter { "DispatchButton(" in it && "compact = true" in it }.map { f.name to it } }.toList()
-        assertTrue(calls.isNotEmpty())
-        calls.forEach { (f, l) -> assertTrue("$f: $l", "decorative = true" in l) }
-    }
-
     /** Chips keep an 8dp gap (FlowRow wraps on it) and sit at both ends of the row. */
     @Test fun chipsArrangementKeepsAGapAndBothEnds() {
         val a = com.solarfaultdetective.game.feature.home.ChipsArrangement
         assertEquals(8f, a.spacing.value, 0.01f)
-        val out = IntArray(2)
+        val out = IntArray(2) { -1 }  // sentinel: arrange must write every position
         with(a) { androidx.compose.ui.unit.Density(1f).arrange(100, intArrayOf(30, 40), androidx.compose.ui.unit.LayoutDirection.Ltr, out) }
         assertArrayEquals(intArrayOf(0, 60), out)
         val d = androidx.compose.ui.unit.Density(1f); val rtl = androidx.compose.ui.unit.LayoutDirection.Rtl
         with(a) { d.arrange(100, intArrayOf(30, 40), rtl, out) }
         assertArrayEquals(intArrayOf(70, 0), out)
-        val one = IntArray(1)
+        val one = IntArray(1) { -1 }
         with(a) { d.arrange(100, intArrayOf(30), androidx.compose.ui.unit.LayoutDirection.Ltr, one) }
         assertArrayEquals(intArrayOf(0), one)  // a wrapped chip sits at the start
     }

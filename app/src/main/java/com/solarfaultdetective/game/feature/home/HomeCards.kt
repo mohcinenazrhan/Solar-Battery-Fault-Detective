@@ -389,7 +389,7 @@ internal fun DispatchHero(case: CaseDef, state: MissionState, modifier: Modifier
 
 /** Compact trailing action with a full phase-specific accessibility label. */
 @Composable
-internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, shortLabel: String? = null, compact: Boolean = false, decorative: Boolean = false, onClick: () -> Unit) {
+internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: Modifier, shortLabel: String? = null, compact: Boolean = false, onClick: () -> Unit) {
     val short = shortLabel ?: when (state.phase) {
         Phase.BRIEFING -> "Start callout"
         Phase.DEBRIEF -> "Results"
@@ -401,8 +401,8 @@ internal fun DispatchButton(action: HeroAction, state: MissionState, modifier: M
         modifier.heightIn(min = if (compact) 36.dp else 48.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(HomePalette.EnamelDeep, HomePalette.EnamelHigh)), shape)
             .border(1.dp, Brush.verticalGradient(listOf(HomePalette.PanelEdge.copy(alpha = 0.9f), HomePalette.EnamelDeep)), shape)
-            // Decorative inside a card that is itself the button: one stop for TalkBack and keyboard, not two.
-            .then(if (decorative) Modifier.clearAndSetSemantics { } else Modifier.clickable(role = Role.Button, onClickLabel = action.label, onClick = onClick)
+            // Compact sits inside a card that is itself the button: decorative, so TalkBack and keyboard get one stop, not two.
+            .then(if (compact) Modifier.clearAndSetSemantics { } else Modifier.clickable(role = Role.Button, onClickLabel = action.label, onClick = onClick)
                 .semantics { contentDescription = action.label + (action.subtitle?.let { ". $it" } ?: "") })
             .padding(start = if (compact) 12.dp else 16.dp, end = if (compact) 8.dp else 12.dp, top = if (compact) 6.dp else 9.dp, bottom = if (compact) 6.dp else 9.dp),
         contentAlignment = Alignment.Center,
@@ -465,7 +465,7 @@ internal fun CaseArtCard(case: CaseDef, state: MissionState, art: String, active
                     }
                 }
                 val button: @Composable (Modifier) -> Unit = { m ->
-                    DispatchButton(HeroAction(label, subtitle), state, m, shortLabel = short, compact = true, decorative = true, onClick = onClick)
+                    DispatchButton(HeroAction(label, subtitle), state, m, shortLabel = short, compact = true, onClick = onClick)
                 }
                 if (stack) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     info(Modifier.fillMaxWidth()); button(Modifier.align(Alignment.End))

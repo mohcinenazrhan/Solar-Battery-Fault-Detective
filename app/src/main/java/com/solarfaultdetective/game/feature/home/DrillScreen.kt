@@ -328,7 +328,7 @@ private fun DailyHeader(daily: DailyJob, practiceOnly: Boolean, stage: DailyStag
                 ) {
                     SolarIcon(if (complete) IconKind.Check else s.icon, ink, 13.dp)
                     Spacer(Modifier.width(4.dp))
-                    Text(if (LocalDensity.current.fontScale > 1.35f) (s.ordinal + 1).toString() else s.title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(if (LocalDensity.current.fontScale >= 1.3f) (s.ordinal + 1).toString() else s.title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -379,7 +379,7 @@ private fun ToolRoundCard(q: DailyQuestion, part: String, tried: List<String>, s
     ) {
         Text("VIRTUAL COMPONENT · " + part.uppercase(Locale.US), color = Palette.SolarBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
         Text(q.prompt, color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
-        val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
+        val columns = if (LocalDensity.current.fontScale >= 1.3f) 1 else 2
         q.options.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { o ->

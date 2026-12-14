@@ -112,7 +112,7 @@ internal fun PowerFlowCard(flow: DailyFlow, revealed: Boolean) {
     ) {
         Text(if (revealed) "POWER PICTURE · FROM THE MODEL" else "POWER PICTURE · FIND THE MISSING FLOWS",
             color = Palette.SolarBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-        if (LocalDensity.current.fontScale > 1.35f) {
+        if (LocalDensity.current.fontScale >= 1.3f) {
             val paths = listOf(
                 "Solar to inverter" to flowW(flow.solarW),
                 "House demand" to flowW(flow.loadW),

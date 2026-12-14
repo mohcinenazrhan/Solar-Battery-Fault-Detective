@@ -7,7 +7,9 @@ import java.io.File
 
 /** Project files that tools and AI reviewers read: they must stay in step with each other. */
 class ProjectFilesTest {
-    private val root = listOf(File("."), File("..")).first { File(it, "CLAUDE.md").exists() }
+    /** The Android project root: the first folder up from the working directory that holds CLAUDE.md. */
+    private val root = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "CLAUDE.md").exists() && File(it, "tools").isDirectory }
+        ?: error("CLAUDE.md not found above ${File("").absolutePath}: run tests from the android project")
 
     /** Codex reads AGENTS.md, Claude reads CLAUDE.md: a stale copy sent reviewers after old rules. */
     @Test fun agentsMdMatchesClaudeMd() {
@@ -23,7 +25,8 @@ class ProjectFilesTest {
 
     /** Every tool the instructions name exists. */
     @Test fun scriptsNamedInClaudeMdExist() {
-        val named = Regex("`(?:tools/)?([\\w-]+\\.(?:sh|ps1|py))`").findAll(File(root, "CLAUDE.md").readText()).map { it.groupValues[1] }.toSet()
+        val named = Regex("`(?:bash |python )?(?:\\.\\\\)?(?:tools[/\\\\])?([\\w-]+\\.(?:sh|ps1|py))(?: [^`]*)?`").findAll(File(root, "CLAUDE.md").readText()).map { it.groupValues[1] }.toSet()
+        assertTrue("emu.sh is cited with arguments and must still be found: $named", "emu.sh" in named)
         val missing = named.filterNot { File(root, "tools/$it").exists() }
         assertTrue("missing tools: $missing", missing.isEmpty())
     }
